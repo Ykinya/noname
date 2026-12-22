@@ -4,6 +4,7 @@
 //   pending   正在被询问时断线 18 秒，回来后还能作答
 //   grace     断线超过保留时间，AI 接管；恢复后自动回到原座位
 //   hostdrop  房主断线 18 秒，没有人被踢或被托管
+//             [--players 8 --members 7 --seconds 25]
 //   play      不断线，打完若干回合，比较每位玩家看到的局面，并统计流量
 import os from "node:os";
 import path from "node:path";
@@ -27,10 +28,14 @@ async function join(name) {
 	const page = await launch({ images: !!args.out });
 	page.onDialog = text => !/是否要信任|邀请链接/.test(text);
 	const p = { name, site, page, run: page.run, until: page.until };
+	// 房主实际发出的消息，用来换算“不合并广播”要多少
+	p.sent = [];
+	await page.send("Network.enable");
+	page.onEvent = m => m.method === "Network.webSocketFrameSent" && p.sent.push(m.params.response.payloadData);
 	await prepare(page, site.url, {
 		mode: "identity",
 		config: { connect_nickname: name, last_ip: `ws://127.0.0.1:${site.port}/lobby`, connect_mode: "identity", ...(args.old && { extension_十周年UI_shiliyouhua: true }) },
-		modeConfig: { identity: { connect_player_number: "4", connect_observe: false, connect_choose_timeout: "10" } },
+		modeConfig: { identity: { connect_player_number: String(args.players ?? 4), connect_observe: false, connect_choose_timeout: "10" } },
 	});
 	await page.run(`localStorage.setItem(lib.configprefix + "directstart", true); await game.promises.saveConfig("mode", "connect");`);
 	await page.goto(`${site.url}/?play=1`);
@@ -73,7 +78,7 @@ try {
 	await host.run("setTimeout(() => game.resume(), 0)");
 	for (const m of members) await m.until("_status.gameStarted", "开局");
 	for (const p of everyone) await p.run("_status.auto = true");
-	await host.until("game.players.length === 4 && game.players.every(p => p.name1) && game.phaseNumber > 0", "第一回合", 60_000);
+	await host.until(`game.players.length === ${args.players ?? 4} && game.players.every(p => p.name1) && game.phaseNumber > 0`, "第一回合", 60_000);
 	log("第一回合");
 
 	const result = {};
@@ -168,7 +173,17 @@ try {
 		await sleep(2500);
 		result.都看到结算 = (await Promise.all(everyone.map(p => p.run("return !!_status.over && [...document.querySelectorAll('.dialog')].some(d => /战斗(胜利|失败)|伤害/.test(d.textContent))")))).every(Boolean);
 		if (args.out) for (const p of everyone) await p.page.screenshot(path.join(out, `终局-${p.name}.png`));
-		log("回合数", await host.run("return game.phaseNumber"), "房主发送", JSON.stringify(await host.run("return game.ws.traffic ?? null")));
+		log("回合数", await host.run("return game.phaseNumber"), "");
+		let once = 0, each = 0, casts = 0;
+		for (const text of host.sent) {
+			const bytes = Buffer.byteLength(text), p = JSON.parse(text).p;
+			once += bytes;
+			const m = p?.startsWith('["server","cast"') ? JSON.parse(p) : null;
+			if (m) casts++;
+			each += m ? m[2].reduce((n, id) => n + Buffer.byteLength(JSON.stringify({ t: "msg", seq: 10000, ack: 100, p: JSON.stringify(["server", "send", id, m[3]]) })), 0) : bytes;
+		}
+		const kb = n => (n / 1024).toFixed(0) + " KB";
+		log(`房主上传：逐人发送 ${kb(each)} → 合并广播 ${kb(once)} → 加压缩后实际 ${kb(host.site.traffic.up)}（${casts} 次广播，${members.length} 位接收者）`);
 	}
 	const errors = everyone.flatMap(p => p.page.errors.filter(e => !/play\(\)|骨骼没有加载|特效未加载|播放组件不足|WebSocket connection|Failed to load|ERR_/.test(e)));
 	// 武将技能代码本身也有引用私有变量的（引擎发过来执行时报错），与界面和网络无关，只列出不算失败

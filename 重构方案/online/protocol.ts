@@ -44,7 +44,11 @@ export interface Welcome {
 	heartbeatMs: number;
 	/** 同房间中处于断线状态的人 */
 	peers: PeerState[];
+	/** 网关支持的可选功能。"cast"：一条消息发给多人，见 CastMessage。旧网关没有这个字段 */
+	features?: string[];
 }
+/** 房主 → 网关，放在 Message.p 里：同一内容发给多位玩家，只上传一次。网关拆成每人一条普通消息，接收方无感 */
+export type CastMessage = ["server", "cast", string[], Payload];
 export interface PeerFrame {
 	t: "peer";
 	peer: PeerState;

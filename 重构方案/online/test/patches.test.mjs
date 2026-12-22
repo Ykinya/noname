@@ -77,6 +77,25 @@ test("E2：只有网络中断才延长等待", async () => {
 	assert.deepEqual(held.calls.slice(-2), ["ai", "close"]);
 });
 
+test("E5：能用 cast 时只发一次；不能用、只有一人、或局域网直连时逐人发送", () => {
+	const [, to] = patches["noname/game/index.js"][2];
+	class NodeWS { constructor(id) { this.wsid = id; } }
+	const run = (canCast, clients) => {
+		const out = [];
+		const make = c => ({ inited: true, ws: new NodeWS(c.id), ...c, send: (...a) => out.push(["send", c.id, ...a]) });
+		const lib = { node: { clients: clients.map(make) }, element: { NodeWS } };
+		const game = { ws: { canCast, cast: (ids, m) => out.push(["cast", ids, JSON.parse(m)]) } };
+		const get = { stringifiedResult: x => (typeof x === "function" ? "F" : x) };
+		new Function("lib", "game", "get", "func", "args", to + "}}")(lib, game, get, () => {}, [1, "二"]);
+		return out;
+	};
+	const two = [{ id: "1" }, { id: "2" }, { id: "3", inited: false }, { id: "4", closed: true }];
+	assert.deepEqual(run(true, two), [["cast", ["1", "2"], ["exec", "F", 1, "二"]]]);
+	assert.deepEqual(run(false, two.slice(0, 3)).map(x => x[1]), ["1", "2"]);
+	assert.deepEqual(run(true, [{ id: "1" }]).map(x => x[0]), ["send"]);
+	assert.deepEqual(run(true, [{ id: "1" }, { id: "2", ws: {} }]).map(x => x[0]), ["send", "send"]);
+});
+
 test("发给浏览器的模块不含类型，也不引用 .ts", () => {
 	for (const file of ["client.ts", "protocol.ts"]) {
 		const code = browserModule(file);

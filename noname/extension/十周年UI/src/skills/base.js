@@ -40,6 +40,7 @@ export const baseSkill = {
 	_wjmh_huifushuzi_: {
 		priority: 10,
 		forced: true,
+		popup: false, // 只播动画，不能记成“发动了一次技能”
 		trigger: { player: "changeHp" },
 		filter(event) {
 			const parent = event.getParent?.("recover", true);
@@ -57,6 +58,7 @@ export const baseSkill = {
 	_wjmh_xunishuzi_: {
 		priority: 10,
 		forced: true,
+		popup: false, // 只播动画，不能记成“发动了一次技能”
 		trigger: { player: "damage" },
 		filter(event) {
 			return event.num >= 0 && event.num <= 9 && event.unreal;
@@ -73,6 +75,7 @@ export const baseSkill = {
 	_wjmh_shanghaishuzi_: {
 		priority: 10,
 		forced: true,
+		popup: false, // 只播动画，不能记成“发动了一次技能”
 		trigger: { player: "damage" },
 		filter(event) {
 			return event.num > 1 && event.num <= 9 && !event.unreal && lib.config.extension_十周年UI_newDecadeStyle;

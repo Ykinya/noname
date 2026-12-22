@@ -32,6 +32,8 @@ export const defaults = {
 	/** 非房主每秒允许的消息数，以及可累积的突发量 */
 	messagesPerSecond: 100,
 	messageBurst: 2_000,
+	/** 是否压缩。省房主的上传流量，代价是每个连接约 100 KB 内存 */
+	compress: true,
 };
 export type GatewayOptions = Partial<typeof defaults>;
 
@@ -108,14 +110,15 @@ export function createGateway(options: GatewayOptions = {}) {
 	const sendFrame = (socket: WebSocket | null, frame: ServerFrame) => {
 		if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(frame));
 	};
-	const sendPayload = (s: Session, p: string) => {
+	/** quoted 是 p 的 JSON 形式；同一内容发给多人时只转义一次 */
+	const sendPayload = (s: Session, p: string, quoted = JSON.stringify(p)) => {
 		if (!s.v2) {
 			if (s.socket?.readyState === WebSocket.OPEN) s.socket.send(p);
 			return;
 		}
 		const seq = s.out.push(p);
 		s.sinceAck = 0;
-		sendFrame(s.socket, { t: "msg", seq, ack: s.seqIn, p });
+		if (s.socket?.readyState === WebSocket.OPEN) s.socket.send(`{"t":"msg","seq":${seq},"ack":${s.seqIn},"p":${quoted}}`);
 	};
 	const send = (s: Session, ...args: unknown[]) => sendPayload(s, JSON.stringify(args));
 
@@ -270,6 +273,15 @@ export function createGateway(options: GatewayOptions = {}) {
 		send(s, id, message) {
 			const target = sessions.get(id);
 			if (target?.owner === s && isString(message)) sendPayload(target, message);
+		},
+		/** 同一内容发给多人（引擎补丁 E5）。只发给自己房间里的人，重复的编号只发一次 */
+		cast(s, ids, message) {
+			if (!Array.isArray(ids) || !isString(message)) return;
+			const quoted = JSON.stringify(message);
+			for (const id of new Set(ids)) {
+				const target = sessions.get(id);
+				if (target?.owner === s) sendPayload(target, message, quoted);
+			}
 		},
 		close(s, id) {
 			const target = sessions.get(id);
@@ -435,6 +447,7 @@ export function createGateway(options: GatewayOptions = {}) {
 				resumed: !!missing,
 				ack: s.seqIn,
 				heartbeatMs: cfg.heartbeatMs,
+				features: ["cast"],
 				peers: s.room ? [...sessions.values()].filter(o => o !== s && o.room === s!.room && o.state === "suspended").map(peerState) : [],
 			};
 			sendFrame(socket, welcome);
@@ -510,7 +523,12 @@ export function createGateway(options: GatewayOptions = {}) {
 		const body = JSON.stringify({ sessions: sessions.size, suspended: [...sessions.values()].filter(s => s.state === "suspended").length, rooms: rooms.size, playing: [...rooms.values()].filter(r => r.config?.gameStarted).length, ...stats });
 		res.writeHead(200, { "Content-Type": "application/json" }).end(body);
 	});
-	const wss = new WebSocketServer({ server: http, maxPayload: cfg.maxPayloadBytes });
+	const wss = new WebSocketServer({
+		server: http,
+		maxPayload: cfg.maxPayloadBytes, // 按解压后的大小计算，压缩炸弹同样会被拒绝
+		// 用较小的窗口换内存；短消息不值得压
+		perMessageDeflate: cfg.compress && { threshold: 512, serverMaxWindowBits: 13, clientMaxWindowBits: 13, zlibDeflateOptions: { level: 4, memLevel: 6 }, concurrencyLimit: 4 },
+	});
 	wss.on("connection", (socket, req) => {
 		socket.on("error", () => {}); // 随后必有 close 事件，在那里处理
 		const v2 = new URL(req.url ?? "/", "http://localhost").searchParams.get(VERSION_PARAM) === String(PROTOCOL_VERSION);

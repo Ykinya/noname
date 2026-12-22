@@ -17,7 +17,7 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions });
 	await new Promise(resolve => files.listen(0, "127.0.0.1", resolve));
 	const filesPort = files.address().port;
-	const link = { down: false, sockets: new Set() };
+	const link = { down: false, sockets: new Set() }, traffic = { up: 0, down: 0 };
 	const stats = { requests: 0, bytes: 0, missing: new Set() };
 
 	const server = http.createServer((req, res) => {
@@ -53,6 +53,8 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 		const upstream = net.connect(gatewayPort, "127.0.0.1", () => {
 			upstream.write(`GET ${req.url} HTTP/1.1\r\n${Object.entries(req.headers).map(([k, v]) => `${k}: ${v}\r\n`).join("")}\r\n`);
 			upstream.write(head);
+			socket.on("data", d => (traffic.up += d.length));
+			upstream.on("data", d => (traffic.down += d.length));
 			socket.pipe(upstream).pipe(socket);
 		});
 		for (const s of [socket, upstream]) {
@@ -70,6 +72,7 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 		port: server.address().port,
 		url: `http://127.0.0.1:${server.address().port}`,
 		stats,
+		traffic,
 		cut() {
 			link.down = true;
 			link.sockets.forEach(s => s.destroy());

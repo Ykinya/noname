@@ -42,6 +42,7 @@ export async function launch({ width = 1280, height = 720, mobile = false, image
 			pending.delete(m.id);
 			return m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result);
 		}
+		page.onEvent?.(m);
 		if (m.method === "Page.javascriptDialogOpening") {
 			page.dialogs.push(m.params.message);
 			page.send("Page.handleJavaScriptDialog", { accept: page.onDialog(m.params.message) }).catch(() => {});

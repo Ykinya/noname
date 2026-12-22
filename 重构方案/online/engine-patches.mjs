@@ -14,6 +14,24 @@ export const patches = {
 		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\n`],
 		// E1 用能自动恢复的连接替身
 		[`game.ws = new WebSocket(url);`, `game.ws = createOnlineSocket(url, { isAuto: () => !!_status.auto, toggleAuto: () => ui.click.auto() });`],
+		// E5 广播只序列化一次、只上传一次，由网关分发。原来有几位玩家就重复几次，全压在房主的上传带宽上
+		[
+			`    for (const client of lib.node.clients) {
+      if (client.inited) {
+        client.send(func, ...args);`,
+			`    if (game.ws?.canCast) {
+      const receivers = lib.node.clients.filter((client) => client.inited && !client.closed);
+      if (receivers.length > 1 && receivers.every((client) => client.ws instanceof lib.element.NodeWS)) {
+        const message = typeof func == "function" ? ["exec", func, ...args] : [func, ...args];
+        for (let i = 1; i < message.length; i++) message[i] = get.stringifiedResult(message[i]);
+        game.ws.cast(receivers.map((client) => client.ws.wsid), JSON.stringify(message));
+        return;
+      }
+    }
+    for (const client of lib.node.clients) {
+      if (client.inited) {
+        client.send(func, ...args);`,
+		],
 	],
 	"noname/library/element/player.js": [
 		// E2 等待回应超时后，如果是网络中断造成的，先等对方恢复；恢复不了再按原流程断开并转托管

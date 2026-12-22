@@ -136,7 +136,8 @@ test("重放缓冲：补发、确认、超出上限", () => {
 });
 
 test("反复断网：双向消息不丢、不重、不乱序，引擎没有感知", async () => {
-	const port = await gateway();
+	// 断得比重连还密，退避重试会累积到 2 秒，保留时间要留够
+	const port = await gateway({ peerGraceMs: 8000, hostGraceMs: 8000 });
 	const hostNet = await flakyNet(port), memberNet = await flakyNet(port);
 	const host = await player(hostNet.port, "HOST"), m = await player(memberNet.port, "MEMBER");
 	await room(host, [m]);
@@ -148,7 +149,7 @@ test("反复断网：双向消息不丢、不重、不乱序，引擎没有感�
 		if (i % 50 === 25) hostNet.blip();
 		if (i % 5 === 0) await sleep(4);
 	}
-	await until(() => m.got("down").length >= N && host.got("onmessage").length >= N, "全部送达", 15000);
+	await until(() => m.got("down").length >= N && host.got("onmessage").length >= N, "全部送达", 25000);
 	await sleep(100);
 	const expected = Array.from({ length: N }, (_, i) => i);
 	assert.deepEqual(m.got("down").map(x => x[1]), expected);
@@ -296,6 +297,58 @@ test("伪造凭据不能接管会话", async () => {
 	toMember(host, m, "still-mine");
 	await until(() => m.last("still-mine"), "原主不受影响");
 	raw.terminate();
+});
+
+test("一次广播发给多人：内容、顺序与逐人发送一致，只到本房间的人", async () => {
+	const port = await gateway();
+	const n = await flakyNet(port);
+	const host = await player(port, "HOST"), a = await player(n.port, "A"), old = await legacy(port, "OLD"), stranger = await player(port, "S");
+	await room(host, [a, old]);
+	assert.equal(host.ws.canCast, true);
+	const outsider = stranger.last("roomlist")[4];
+	const text = JSON.stringify(["x", '引号"、换行\n、反斜杠\\', { 中文: ["嵌套"] }]);
+	toMember(host, a, "before");
+	host.ws.cast([a.connId, old.connId, a.connId, outsider, "没有这个人"], text);
+	toMember(host, a, "after");
+	await until(() => a.last("after") && old.last("x"), "送达");
+	assert.deepEqual(a.log.slice(-3), [["before"], JSON.parse(text), ["after"]], "重复编号只发一次，顺序不变");
+	assert.deepEqual(old.last("x"), JSON.parse(text), "旧客户端也收得到");
+	assert.equal(stranger.last("x"), undefined, "不能发给别的房间");
+	a.ws.cast([host.last("onconnection")[1]], text);
+	await sleep(50);
+	assert.equal(old.got("x").length, 1, "非房主不能广播");
+	// 断线期间的广播同样会补发
+	n.cut();
+	for (let i = 0; i < 5; i++) host.ws.cast([a.connId, old.connId], JSON.stringify(["n", i]));
+	n.restore();
+	await until(() => a.got("n").length === 5, "补发", 8000);
+	assert.deepEqual(a.got("n").map(m => m[1]), [0, 1, 2, 3, 4]);
+});
+
+test("旧网关不支持 cast：客户端据此退回逐人发送", async () => {
+	const server = new WebSocketServer({ port: 0 });
+	await new Promise(r => server.once("listening", r));
+	server.on("connection", c => {
+		c.send('{"t":"hi","v":2}');
+		c.on("message", d => JSON.parse(d).t === "hello" && (c.send(JSON.stringify({ t: "welcome", connId: "1", token: "t", resumed: false, ack: 0, heartbeatMs: 5000, peers: [] })), c.send('{"t":"msg","seq":1,"ack":0,"p":"[\\"roomlist\\",[],[],[],\\"1\\"]"}')));
+	});
+	const p = await player(server.address().port, "KEY");
+	assert.equal(p.ws.canCast, false);
+	p.ws.close();
+	server.close();
+});
+
+test("压缩：重复内容的上传量明显变小，且按解压后的大小限制", async () => {
+	const { WebSocket } = await import("ws");
+	const port = await gateway({ maxPayloadBytes: 200_000 });
+	const c = new WebSocket(`ws://127.0.0.1:${port}/lobby?nv=2`);
+	await until(() => c.readyState === 1, "连接");
+	assert.match(c.extensions, /permessage-deflate/);
+	let closed = false;
+	c.on("close", () => (closed = true));
+	c.on("error", () => {});
+	c.send(JSON.stringify({ t: "hello", v: 2, x: "a".repeat(300_000) }));
+	await until(() => closed, "解压后超限的消息被拒");
 });
 
 test("新旧客户端可以同房间；旧客户端断开立即算离线", async () => {

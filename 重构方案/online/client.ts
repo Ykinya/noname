@@ -41,6 +41,7 @@ class OnlineSocket {
 	private sinceAck = 0;
 	private lastSeen = 0;
 	private heartbeatMs = 5_000;
+	private features: string[] = [];
 	private retries = 0;
 	private retryTimer = 0;
 	private attemptTimer = 0;
@@ -80,6 +81,16 @@ class OnlineSocket {
 		const seq = this.out.push(data);
 		this.sinceAck = 0;
 		if (this.linked) this.frame({ t: "msg", seq, ack: this.seqIn, p: data });
+	}
+
+	/** 能否用 cast。旧服务器不支持时，引擎补丁会改回逐人发送 */
+	get canCast(): boolean {
+		return this.mode === "v2" && this.features.includes("cast");
+	}
+
+	/** 把同一内容发给多位玩家，只上传一次 */
+	cast(connIds: string[], message: string): void {
+		this.send(JSON.stringify(["server", "cast", connIds, message]));
 	}
 
 	close(): void {
@@ -206,6 +217,7 @@ class OnlineSocket {
 	private welcome(frame: Welcome): void {
 		clearTimeout(this.attemptTimer);
 		this.heartbeatMs = frame.heartbeatMs;
+		this.features = frame.features ?? [];
 		if (!this.session) {
 			this.session = { connId: frame.connId, token: frame.token };
 			this.mode = "v2";

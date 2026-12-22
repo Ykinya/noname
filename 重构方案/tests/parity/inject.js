@@ -90,12 +90,18 @@
 				// 所以先统一成固定顺序，否则之后的对局会完全不同，看不出真正的结算差异。
 				const proto = lib.element.Player.prototype;
 				const { iterableGetCards } = proto;
-				const order = (a, b) => (a.suit + a.name).localeCompare(b.suit + b.name) || a.number - b.number || String(a.nature).localeCompare(String(b.nature)) || (a.__order ?? 0) - (b.__order ?? 0);
-				proto.iterableGetCards = function* (...args) {
-					const cards = [...iterableGetCards.apply(this, args)];
+				const order = (a, b) => (a.suit + a.name).localeCompare(b.suit + b.name) || a.number - b.number || String(a.nature).localeCompare(String(b.nature)) || (a.__order ?? 0) - (b.__order ?? 0) || String(a.gaintag).localeCompare(String(b.gaintag));
+				// 筛选函数也要按固定顺序调用：引擎评估 AI 时会缓存嵌套计数的结果（CacheContext），只认第一次调用，
+				// 于是火攻等牌的评分取决于哪张牌排在最前
+				proto.iterableGetCards = function* (position, filter) {
+					const own = typeof filter === "function";
+					const cards = [...iterableGetCards.call(this, position, own ? undefined : filter)];
 					const inHand = card => card.parentNode === this.node.handcards1 || card.parentNode === this.node.handcards2;
 					const hand = cards.filter(inHand).sort(order);
-					for (const card of cards) yield inHand(card) ? hand.shift() : card;
+					for (const card of cards) {
+						const next = inHand(card) ? hand.shift() : card;
+						if (!own || filter(next)) yield next;
+					}
 				};
 				/* __PROBE__ */
 				const { log, over } = game;
