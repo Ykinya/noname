@@ -1,0 +1,84 @@
+// 测试用网站：和正式入口同样的转发规则，只监听本机。
+// code 是要测试的游戏代码目录；media 是图片、音频所在的完整游戏目录（仓库里不存图片和音频）。
+import fs from "node:fs";
+import http from "node:http";
+import net from "node:net";
+import path from "node:path";
+import { createFilesServer } from "../../deploy/files/server.mjs";
+
+const TYPES = {
+	".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".txt": "text/plain", ".md": "text/plain", ".atlas": "text/plain",
+	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp3": "audio/mpeg", ".woff2": "font/woff2", ".ttf": "font/ttf",
+};
+const isFile = file => fs.statSync(file, { throwIfNoEntry: false })?.isFile();
+
+export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false }) {
+	const roots = [path.resolve(code), path.resolve(media)];
+	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions });
+	await new Promise(resolve => files.listen(0, "127.0.0.1", resolve));
+	const filesPort = files.address().port;
+	const link = { down: false, sockets: new Set() };
+	const stats = { requests: 0, bytes: 0, missing: new Set() };
+
+	const server = http.createServer((req, res) => {
+		const url = new URL(req.url, "http://localhost");
+		const pathname = decodeURIComponent(url.pathname);
+		const start = pathname === "/" && url.searchParams.get("play") !== "1";
+		const viaFiles = start || /^\/(start|checkFile|readFile|getFileList|writeFile|createDir|removeFile|removeDir|online\/.*)$/.test(pathname) || (overlay && files.handles(pathname));
+		if (viaFiles) {
+			const forward = http.request({ port: filesPort, host: "127.0.0.1", path: start ? "/start" : req.url, method: req.method, headers: req.headers }, r => {
+				res.writeHead(r.statusCode, r.headers);
+				r.pipe(res);
+			});
+			forward.on("error", () => res.destroy());
+			return void req.pipe(forward);
+		}
+		if (pathname === "/service-worker.js" || (!audio && pathname.endsWith(".mp3"))) return res.writeHead(404).end();
+		const file = roots.map(root => path.join(root, pathname === "/" ? "/index.html" : pathname)).find((f, i) => f.startsWith(roots[i]) && isFile(f));
+		if (!file) {
+			stats.missing.add(pathname);
+			return res.writeHead(404).end();
+		}
+		const { size } = fs.statSync(file);
+		stats.requests++;
+		stats.bytes += size;
+		res.writeHead(200, { "Content-Type": TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream", "Content-Length": size, "Cache-Control": "max-age=3600" });
+		fs.createReadStream(file).on("error", () => res.destroy()).pipe(res);
+	});
+	// 联机连接在 TCP 层转发，便于制造断网
+	server.on("upgrade", (req, socket, head) => {
+		if (link.down || !gatewayPort) return socket.destroy();
+		const upstream = net.connect(gatewayPort, "127.0.0.1", () => {
+			upstream.write(`GET ${req.url} HTTP/1.1\r\n${Object.entries(req.headers).map(([k, v]) => `${k}: ${v}\r\n`).join("")}\r\n`);
+			upstream.write(head);
+			socket.pipe(upstream).pipe(socket);
+		});
+		for (const s of [socket, upstream]) {
+			link.sockets.add(s);
+			s.on("error", () => {});
+			s.on("close", () => {
+				link.sockets.delete(s);
+				socket.destroy();
+				upstream.destroy();
+			});
+		}
+	});
+	await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+	return {
+		port: server.address().port,
+		url: `http://127.0.0.1:${server.address().port}`,
+		stats,
+		cut() {
+			link.down = true;
+			link.sockets.forEach(s => s.destroy());
+		},
+		restore: () => void (link.down = false),
+		close() {
+			link.sockets.forEach(s => s.destroy());
+			for (const s of [server, files]) {
+				s.close();
+				s.closeAllConnections();
+			}
+		},
+	};
+}

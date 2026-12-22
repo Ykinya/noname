@@ -10,15 +10,21 @@ import { createEngineOverlay } from "../../online/engine-patches.mjs";
 
 const list = value => (value ?? "").split(",").map(s => s.trim()).filter(Boolean);
 
-export function createFilesServer({ root, extensions = [], lobbyPath = "/lobby" }) {
+/** mediaRoot：图片、音频与代码分开存放时，代码目录里找不到的文件再到这里找 */
+export function createFilesServer({ root, mediaRoot = root, extensions = [], lobbyPath = "/lobby" }) {
 	root = path.resolve(root);
+	mediaRoot = path.resolve(mediaRoot);
 	const overlay = createEngineOverlay(root);
 
-	const inside = relative => {
+	const resolveIn = (base, relative) => {
 		if (typeof relative !== "string" || relative.includes("\0")) throw new Error("EINVAL: invalid path");
-		const target = path.resolve(root, relative);
-		if (target !== root && !target.startsWith(root + path.sep)) throw new Error("EACCES: 只能访问游戏目录");
+		const target = path.resolve(base, relative);
+		if (target !== base && !target.startsWith(base + path.sep)) throw new Error("EACCES: 只能访问游戏目录");
 		return target;
+	};
+	const inside = relative => {
+		const target = resolveIn(root, relative);
+		return mediaRoot === root || fs.existsSync(target) ? target : resolveIn(mediaRoot, relative);
 	};
 	const denied = () => {
 		throw new Error("EROFS: 服务器上的游戏文件是只读的");
@@ -30,8 +36,11 @@ export function createFilesServer({ root, extensions = [], lobbyPath = "/lobby" 
 		},
 		"/readFile": async q => (await fs.promises.readFile(inside(q.get("fileName")))).toString("base64"),
 		"/getFileList": async q => {
-			const entries = await fs.promises.readdir(inside(q.get("dir")), { withFileTypes: true });
-			return { folders: entries.filter(i => i.isDirectory()).map(i => i.name), files: entries.filter(i => i.isFile()).map(i => i.name) };
+			const dirs = [...new Set([resolveIn(root, q.get("dir")), resolveIn(mediaRoot, q.get("dir"))])].filter(dir => fs.existsSync(dir));
+			if (!dirs.length) throw new Error("ENOENT: 目录不存在");
+			const entries = (await Promise.all(dirs.map(dir => fs.promises.readdir(dir, { withFileTypes: true })))).flat();
+			const names = test => [...new Set(entries.filter(test).map(i => i.name))];
+			return { folders: names(i => i.isDirectory()), files: names(i => i.isFile()) };
 		},
 		"/writeFile": denied,
 		"/createDir": denied,
@@ -77,7 +86,7 @@ if (/firefox/.test(ua)) {
 }
 </script></body></html>`;
 
-	return http.createServer(async (req, res) => {
+	const server = http.createServer(async (req, res) => {
 		const send = (status, body, headers = {}) => res.writeHead(status, { "Cache-Control": "no-store", ...headers }).end(body);
 		try {
 			const url = new URL(req.url, "http://localhost");
@@ -86,7 +95,7 @@ if (/firefox/.test(ua)) {
 				try {
 					result = { success: true, data: (await api[url.pathname](url.searchParams)) ?? null };
 				} catch (e) {
-					result = { success: false, errorMsg: String(e.message).replaceAll(root, "") };
+					result = { success: false, errorMsg: String(e.message).replaceAll(root, "").replaceAll(mediaRoot, "") };
 				}
 				return send(200, JSON.stringify(result), { "Content-Type": "application/json; charset=utf-8" });
 			}
@@ -109,12 +118,15 @@ if (/firefox/.test(ua)) {
 			res.end();
 		}
 	});
+	/** 这个网址是否由本服务打补丁后发送 */
+	server.handles = pathname => overlay(pathname) !== null;
+	return server;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	const { GAME_ROOT = "/srv/game", PORT = "8124", HOST = "0.0.0.0", EXTENSIONS, LOBBY_PATH } = process.env;
+	const { GAME_ROOT = "/srv/game", MEDIA_ROOT, PORT = "8124", HOST = "0.0.0.0", EXTENSIONS, LOBBY_PATH } = process.env;
 	if (!fs.existsSync(path.join(GAME_ROOT, "noname.js"))) console.error(`警告：${GAME_ROOT} 里没有 noname.js，请检查 GAME_DIR 是否指向解压后的游戏目录`);
-	const server = createFilesServer({ root: GAME_ROOT, extensions: list(EXTENSIONS), lobbyPath: LOBBY_PATH || "/lobby" });
+	const server = createFilesServer({ root: GAME_ROOT, mediaRoot: MEDIA_ROOT || GAME_ROOT, extensions: list(EXTENSIONS), lobbyPath: LOBBY_PATH || "/lobby" });
 	server.listen(Number(PORT), HOST, () => console.log(`files 已启动，端口 ${PORT}`));
 	for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.close(() => process.exit(0)));
 }
