@@ -1,7 +1,7 @@
 /**
  * @fileoverview 资源加载模块，提供脚本和样式文件的动态加载功能
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib } from "noname";
 
 /**
  * 创建脚本元素

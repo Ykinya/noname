@@ -1,7 +1,7 @@
 /**
  * @fileoverview 扩展启动模块，负责初始化检查和兼容性验证
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, get, _status } from "noname";
 import { INCOMPATIBLE_MODES, RECOMMENDED_LAYOUT } from "./constants.js";
 
 /**

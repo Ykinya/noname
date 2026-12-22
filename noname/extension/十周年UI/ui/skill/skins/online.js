@@ -4,7 +4,8 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseSkillPlugin } from "./base.js";
-import { getAvailableSkills, updateSkillUsability, isGSkillCacheSame, shouldSkipEquipSkill } from "./gskillMixin.js";
+import { createSharedSkillParts } from "./shared.js";
+import { getAvailableSkills, updateSkillUsability, shouldSkipEquipSkill } from "./gskillMixin.js";
 import { skillButtonTooltip } from "../../../src/ui/skillButtonTooltip.js";
 import { record, replaceTree } from "../../../src/bridge/index.js";
 
@@ -12,6 +13,7 @@ const ASSETS_PATH = "extension/十周年UI/ui/assets/skill/online";
 
 export function createOnlineSkillPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseSkillPlugin(lib, game, ui, get, ai, _status, app);
+	const shared = createSharedSkillParts(lib, game, ui, get, ai, _status, app);
 
 	const plugin = {
 		...base,
@@ -120,24 +122,7 @@ export function createOnlineSkillPlugin(lib, game, ui, get, ai, _status, app) {
 			});
 		},
 
-		// 获取虚拟装备的技能
-		_getExtraEquipSkills(player) {
-			const skills = [];
-			if (!player?.extraEquip?.length) return skills;
-			for (const [sourceSkill, equipName] of player.extraEquip) {
-				const info = lib.skill[sourceSkill];
-				if (info?.group) {
-					const groups = Array.isArray(info.group) ? info.group : [info.group];
-					groups.forEach(g => {
-						if (lib.skill[g]?.equipSkill) skills.push(g);
-					});
-				}
-				if (equipName && lib.card[equipName]?.skills) {
-					skills.push(...lib.card[equipName].skills);
-				}
-			}
-			return skills;
-		},
+		_getExtraEquipSkills: shared._getExtraEquipSkills,
 
 		_extendUI() {
 			record(ui, "updateSkillControl");
@@ -218,13 +203,7 @@ export function createOnlineSkillPlugin(lib, game, ui, get, ai, _status, app) {
 		},
 
 		controlElement: {
-			// 设置gskill缓存
-			setGSkills(skills, eSkills) {
-				if (!skills?.length) return this;
-				if (isGSkillCacheSame(this._cachedGSkills, skills)) return this;
-				this._cachedGSkills = skills.slice();
-				return this;
-			},
+			setGSkills: shared.controlElementSetGSkills,
 
 			// 添加缓存的gskill到DOM
 			addCachedGSkills(eSkills) {
@@ -533,11 +512,6 @@ export function createOnlineSkillPlugin(lib, game, ui, get, ai, _status, app) {
 			});
 		},
 
-		updateMark(player) {
-			const eh = player.node.equips.childNodes.length * 22;
-			const bv = Math.max(88, eh) * 0.8 + 1.6;
-			player.node.marks.style.bottom = `${bv}px`;
-		},
 	};
 
 	return plugin;

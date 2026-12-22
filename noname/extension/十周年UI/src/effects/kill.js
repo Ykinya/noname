@@ -4,7 +4,7 @@
  * @fileoverview 击杀特效模块，处理玩家击杀时的视觉效果
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { game, ui } from "noname";
 import { CONFIG } from "./config.js";
 import { create, isPlayer, getAvatar, randomPosition } from "./utils.js";
 

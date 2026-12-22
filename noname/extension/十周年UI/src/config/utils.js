@@ -3,7 +3,7 @@
  * @description 提供配置相关的工具函数和数据
  * @module config/utils
  */
-import { lib, _status } from "noname";
+import { lib } from "noname";
 
 /**
  * 获取从当前元素到结束标记之间的所有兄弟元素
@@ -74,24 +74,6 @@ export function createCollapseEnd(key) {
 		clear: true,
 		name: `<span id='${key}_end'></span>`,
 	};
-}
-
-/**
- * 解析输入框数值并限制范围
- * @param {HTMLElement} element - 输入框元素
- * @param {number} defaultVal - 默认值
- * @param {number} min - 最小值
- * @param {number} max - 最大值
- * @param {number} [decimals=0] - 小数位数
- * @returns {number} 解析后的数值
- */
-export function parseInputValue(element, defaultVal, min, max, decimals = 0) {
-	element.innerHTML = element.innerHTML.replace(/<br>/g, "");
-	let value = parseFloat(element.innerHTML);
-	if (isNaN(value)) value = defaultVal;
-	value = Math.max(min, Math.min(max, value));
-	element.innerHTML = decimals > 0 ? value.toFixed(decimals) : String(value);
-	return value;
 }
 
 /**

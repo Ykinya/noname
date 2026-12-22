@@ -4,7 +4,6 @@
  * @fileoverview Spine 动画播放器核心渲染引擎 - 负责 WebGL 渲染和骨骼动画管理
  * @description 提供完整的 Spine 骨骼动画加载、播放、渲染功能，支持多个动画同时播放
  */
-import { _status } from "noname";
 import { APNode } from "./APNode.js";
 
 /**

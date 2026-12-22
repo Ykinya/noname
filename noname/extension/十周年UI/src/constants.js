@@ -31,32 +31,6 @@ export const UI_ANIMATION = {
 };
 
 /**
- * 初始化相关延迟（毫秒）
- */
-export const INIT_DELAY = {
-	/** 卡牌拖拽初始化延迟 */
-	CARD_DRAG_INIT: 1000,
-	/** 游戏开始特效延迟 */
-	GAME_START_EFFECT: 51,
-	/** 空闲回调超时 */
-	IDLE_CALLBACK_TIMEOUT: 8000,
-	/** 低优先级资源加载延迟 */
-	LOW_PRIORITY_LOAD: 3000,
-};
-
-/**
- * 进度条相关常量
- */
-export const PROGRESS_BAR = {
-	/** 红色警告阈值 */
-	RED_THRESHOLD: 30,
-	/** 手杀样式初始宽度 */
-	SHOUSHA_INITIAL_WIDTH: 125,
-	/** 十周年样式初始宽度 */
-	DECADE_INITIAL_WIDTH: 120,
-};
-
-/**
  * 布局相关常量
  */
 export const LAYOUT = {
@@ -70,30 +44,3 @@ export const LAYOUT = {
 	SHOW_CARDS_TOP: 90,
 };
 
-/**
- * 配置默认值
- */
-export const CONFIG_DEFAULTS = {
-	/** 手牌提示高度百分比 */
-	HAND_TIP_HEIGHT: 20,
-	/** 进度条高度百分比 */
-	PROGRESS_BAR_HEIGHT: 22,
-	/** 手牌缩放比例 */
-	CARD_SCALE: 0.18,
-	/** 弃牌堆卡牌缩放比例 */
-	DISCARD_SCALE: 0.14,
-};
-
-/**
- * 输入值范围
- */
-export const INPUT_RANGE = {
-	/** 百分比最小值 */
-	PERCENT_MIN: 0,
-	/** 百分比最大值 */
-	PERCENT_MAX: 100,
-	/** 缩放最小值 */
-	SCALE_MIN: 0.1,
-	/** 缩放最大值 */
-	SCALE_MAX: 1,
-};

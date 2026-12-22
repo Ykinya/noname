@@ -2,7 +2,7 @@
  * 卡牌幻影拖尾模块 - 使用对象池 + 节流RAF + CSS动画实现幻影效果
  */
 
-import { lib, ui, _status } from "noname";
+import { lib, ui } from "noname";
 import { wrapAround } from "../utils/safeOverride.js";
 
 const SPAWN_INTERVAL = 10;
@@ -246,11 +246,3 @@ export function setGhostEffectEnabled(value) {
 	if (!enabled) cleanup();
 }
 
-/**
- * 清空对象池
- */
-export function clearGhostPool() {
-	ghostPool.length = 0;
-}
-
-export const GHOST_CONFIG = { SPAWN_INTERVAL, GHOST_DURATION, GLOW_COLOR, POOL_MAX_SIZE };

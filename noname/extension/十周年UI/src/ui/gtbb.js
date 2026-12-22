@@ -2,7 +2,7 @@
  * @fileoverview 滚动播报模块 (GTBB - 购托播报)，显示模拟的抽卡/开箱播报信息
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, ui, get } from "noname";
 
 /** @type {string[]} 故事/活动名称列表 */
 const STORIES = [

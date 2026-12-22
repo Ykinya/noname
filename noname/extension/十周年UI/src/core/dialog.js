@@ -1,7 +1,7 @@
 /**
  * @fileoverview 对话框模块，提供对话框创建、动画和事件管理功能
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { ui } from "noname";
 
 /**
  * 创建事件监听器管理器

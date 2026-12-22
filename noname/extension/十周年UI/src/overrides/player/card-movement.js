@@ -4,7 +4,7 @@
  * @module overrides/player/card-movement
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get, _status } from "noname";
 import { applyCardBorder } from "../../ui/cardStyles.js";
 
 /** @type {Function|null} 基础摸牌方法引用 */

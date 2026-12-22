@@ -4,7 +4,7 @@
  * @module overrides/player/card-actions
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { game, ui, get, _status } from "noname";
 import { getBasePlayerMethods, playShowCardAudio } from "./base.js";
 
 /**

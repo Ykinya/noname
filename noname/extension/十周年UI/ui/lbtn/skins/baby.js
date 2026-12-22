@@ -4,34 +4,17 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseLbtnPlugin } from "./base.js";
-import { record } from "../../../src/bridge/index.js";
-
+import { createSharedLbtnParts } from "./shared.js";
 export function createBabyLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app);
+	const shared = createSharedLbtnParts(lib, game, ui, get, ai, _status, app);
 	const assetPath = "extension/十周年UI/ui/assets/lbtn/";
 
 	return {
 		...base,
 		skinName: "baby",
 
-		content(next) {
-			record(lib.skill, "_uicardupdate");
-			lib.skill._uicardupdate = {
-				trigger: { player: "phaseJieshuBegin" },
-				forced: true,
-				unique: true,
-				popup: false,
-				silent: true,
-				noLose: true,
-				noGain: true,
-				noDeprive: true,
-				priority: -Infinity,
-				filter: (event, player) => player === game.me,
-				content() {
-					ui.updateSkillControl?.(game.me, true);
-				},
-			};
-		},
+		content: shared.content,
 
 		precontent() {
 			base.initBaseRewrites.call(this);
@@ -87,32 +70,7 @@ export function createBabyLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 			}, 1000);
 		},
 
-		// 初始化全选按钮覆盖
-		initSelectAllOverride() {
-			record(ui.create, "cardChooseAll");
-			ui.create.cardChooseAll = () => null;
-
-			const initObserver = () => {
-				if (!ui.control) return;
-				const observer = new MutationObserver(mutations => {
-					mutations.forEach(mutation => {
-						mutation.addedNodes.forEach(node => {
-							if (node.nodeType === 1 && node.classList?.contains("control")) {
-								const first = node.firstElementChild;
-								if (first && /^[全反]选$/.test(first.innerHTML) && node.childElementCount === 1) {
-									node.remove();
-									ui.updatec?.();
-								}
-							}
-						});
-					});
-				});
-				observer.observe(ui.control, { childList: true });
-			};
-
-			if (ui.control) initObserver();
-			else lib.arenaReady?.push(initObserver);
-		},
+		initSelectAllOverride: shared.initSelectAllOverride,
 
 		// 创建配置按钮
 		createConfigButton() {

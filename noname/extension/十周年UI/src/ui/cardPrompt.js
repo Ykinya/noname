@@ -1,7 +1,7 @@
 /**
  * 卡牌提示模块 - 为玩家操作提供上下文提示
  */
-import { lib, game, ui, get, _status } from "noname";
+import { lib, game, ui, get } from "noname";
 import { record } from "../bridge/index.js";
 
 const MAX_PARENT_DEPTH = 5;
@@ -798,48 +798,6 @@ const originalPrompts = new WeakMap();
 const originalDialogs = new WeakMap();
 
 /**
- * 保存原始值
- * @param {GameEvent} event
- * @param {string} key
- * @param {WeakMap} map
- */
-const saveOriginal = (event, key, map) => {
-	if (!map.has(event)) {
-		map.set(event, event[key]);
-	}
-};
-
-/**
- * 临时隐藏prompt和dialog
- * @param {GameEvent} event
- */
-const hidePrompt = event => {
-	saveOriginal(event, "prompt", originalPrompts);
-	saveOriginal(event, "dialog", originalDialogs);
-	event.prompt = false;
-	event.prompt2 = false;
-	if (event.dialog) {
-		closeDialog(event.dialog);
-		event.dialog = false;
-	}
-};
-
-/**
- * 恢复原始prompt和dialog
- * @param {GameEvent} event
- */
-const restorePrompt = event => {
-	if (originalPrompts.has(event)) {
-		event.prompt = originalPrompts.get(event);
-		originalPrompts.delete(event);
-	}
-	if (originalDialogs.has(event)) {
-		event.dialog = originalDialogs.get(event);
-		originalDialogs.delete(event);
-	}
-};
-
-/**
  * 初始化卡牌提示模块
  * @param {{game: Game, ui: UI}} param
  */
@@ -921,15 +879,19 @@ export function initCardPrompt({ game, ui }) {
 
 	if (!game.__decadePromptCleanupInstalled && typeof game.over === "function") {
 		game.__decadePromptCleanupInstalled = true;
-		const originalGameOver = game.over;
-		record(game, "over");
-		game.over = function (...args) {
+		const engineOver = game.over;
+		window.decadeUI.finishGame = function (...args) {
 			try {
 				resetHandTips();
 				originalPrompts.clear?.();
 				originalDialogs.clear?.();
 			} catch (e) {}
-			return originalGameOver.apply(this, args);
+			return engineOver.apply(this, args);
+		};
+		record(game, "over");
+		// 终局时引擎会把这个函数的源码发给其他玩家执行，所以函数里只能用接收方也有的对象
+		game.over = function (...args) {
+			return (window.decadeUI?.finishGame ?? game.over).apply(game, args);
 		};
 	}
 }

@@ -3,7 +3,7 @@
  * 提供卡牌布局绘制相关的工具函数
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { game, ui } from "noname";
 
 /**
  * 布局手牌绘制位置

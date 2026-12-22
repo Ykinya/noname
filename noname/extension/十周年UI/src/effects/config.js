@@ -4,8 +4,6 @@
  * @fileoverview 特效模块配置常量定义
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
-
 /**
  * 特效配置常量
  * @type {Object}

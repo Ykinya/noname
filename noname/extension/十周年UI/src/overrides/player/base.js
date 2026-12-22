@@ -4,7 +4,7 @@
  * @module overrides/player/base
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game } from "noname";
 
 /**
  * 基础玩家方法引用对象
@@ -56,11 +56,3 @@ export function getDui() {
 	return _decadeUI;
 }
 
-/**
- * 应用player覆写（占位函数）
- * @description 基础方法在decadeUI.js中通过override机制设置
- * @returns {void}
- */
-export function applyPlayerOverrides() {
-	if (!lib.element?.player) return;
-}

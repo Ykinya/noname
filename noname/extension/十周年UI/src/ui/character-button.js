@@ -1,7 +1,7 @@
 /**
  * @fileoverview 角色按钮模块，支持懒加载露头头像
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, ui, get, _status } from "noname";
 import { element } from "../utils/element.js";
 
 /**

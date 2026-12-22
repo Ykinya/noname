@@ -3,7 +3,7 @@
  * 处理玩家势力的显示样式和属性定义
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, get } from "noname";
 import { record } from "../bridge/index.js";
 
 /**

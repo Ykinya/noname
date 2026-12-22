@@ -4,6 +4,7 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseSkillPlugin } from "./base.js";
+import { createSharedSkillParts } from "./shared.js";
 import { getAvailableSkills, isGSkillCacheSame, shouldSkipEquipSkill } from "./gskillMixin.js";
 import { skillButtonTooltip } from "../../../src/ui/skillButtonTooltip.js";
 import { record, replaceTree } from "../../../src/bridge/index.js";
@@ -23,6 +24,7 @@ const ASSETS_PATH = "extension/十周年UI/ui/assets/skill/shousha";
  */
 export function createShoushaSkillPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseSkillPlugin(lib, game, ui, get, ai, _status, app);
+	const shared = createSharedSkillParts(lib, game, ui, get, ai, _status, app);
 
 	const plugin = {
 		...base,
@@ -106,28 +108,7 @@ export function createShoushaSkillPlugin(lib, game, ui, get, ai, _status, app) {
 			});
 		},
 
-		/**
-		 * 获取虚拟装备提供的技能列表
-		 * @param {Object} player - 玩家对象
-		 * @returns {Array<string>} 技能ID数组
-		 */
-		_getExtraEquipSkills(player) {
-			const skills = [];
-			if (!player?.extraEquip?.length) return skills;
-			for (const [sourceSkill, equipName] of player.extraEquip) {
-				const info = lib.skill[sourceSkill];
-				if (info?.group) {
-					const groups = Array.isArray(info.group) ? info.group : [info.group];
-					groups.forEach(g => {
-						if (lib.skill[g]?.equipSkill) skills.push(g);
-					});
-				}
-				if (equipName && lib.card[equipName]?.skills) {
-					skills.push(...lib.card[equipName].skills);
-				}
-			}
-			return skills;
-		},
+		_getExtraEquipSkills: shared._getExtraEquipSkills,
 
 		/**
 		 * 扩展 ui 对象，添加技能控制更新方法

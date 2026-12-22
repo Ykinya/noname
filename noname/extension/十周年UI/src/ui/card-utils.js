@@ -1,7 +1,7 @@
 /**
  * @fileoverview 卡牌工具函数，提供卡牌临时花色点数显示、特效播放等功能
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, ui, get, _status } from "noname";
 
 /**
  * 卡牌临时花色点数显示

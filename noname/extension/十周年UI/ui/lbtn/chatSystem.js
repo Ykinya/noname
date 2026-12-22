@@ -2,7 +2,7 @@
  * @fileoverview 聊天系统模块
  * 合并了chat.js和chatSystem.js的功能，提供游戏内聊天、表情、投掷等交互功能
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get } from "noname";
 import { hideDialog as hideDialogUtil, addClickEffect as addClickEffectUtil } from "../utils.js";
 import { record } from "../../src/bridge/index.js";
 

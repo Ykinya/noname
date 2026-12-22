@@ -4,34 +4,17 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseLbtnPlugin } from "./base.js";
-import { record } from "../../../src/bridge/index.js";
-
+import { createSharedLbtnParts } from "./shared.js";
 export function createCodenameLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app);
+	const shared = createSharedLbtnParts(lib, game, ui, get, ai, _status, app);
 	const assetPath = "extension/十周年UI/ui/assets/lbtn/";
 
 	return {
 		...base,
 		skinName: "codename",
 
-		content(next) {
-			record(lib.skill, "_uicardupdate");
-			lib.skill._uicardupdate = {
-				trigger: { player: "phaseJieshuBegin" },
-				forced: true,
-				unique: true,
-				popup: false,
-				silent: true,
-				noLose: true,
-				noGain: true,
-				noDeprive: true,
-				priority: -Infinity,
-				filter: (event, player) => player === game.me,
-				content() {
-					ui.updateSkillControl?.(game.me, true);
-				},
-			};
-		},
+		content: shared.content,
 
 		precontent() {
 			base.initBaseRewrites.call(this);

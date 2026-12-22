@@ -4,7 +4,6 @@
  * @fileoverview 动态播放器模块 - 支持离屏渲染的高性能 Spine 动画播放器
  * @description 提供基于 OffscreenCanvas 和 Web Worker 的动画播放能力，可在主线程或离屏线程中渲染动画
  */
-import { _status } from "noname";
 import { AnimationPlayer } from "./AnimationPlayer.js";
 import { throttle, observeSize } from "./utils.js";
 

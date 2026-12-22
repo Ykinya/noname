@@ -4,7 +4,7 @@
  * @fileoverview 连线特效模块，处理玩家间的连线动画效果
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { get } from "noname";
 import { CONFIG } from "./config.js";
 
 /**

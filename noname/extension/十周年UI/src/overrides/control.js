@@ -1,34 +1,7 @@
 /**
  * @fileoverview Control覆写模块 - lib.element.control的覆写方法
  */
-import { lib, game, ui, get, ai, _status } from "noname";
-
-/** @type {Object|null} 保存原始方法的引用 */
-let originals = null;
-
-/**
- * 保存原始方法
- * @returns {Object} 原始方法对象
- */
-export function saveOriginals() {
-	if (originals) return originals;
-	originals = {
-		add: lib.element.control.add,
-		open: lib.element.control.open,
-		close: lib.element.control.close,
-		replace: lib.element.control.replace,
-	};
-	return originals;
-}
-
-/**
- * 获取原始方法
- * @param {string} name - 方法名
- * @returns {Function|undefined} 原始方法
- */
-export function getOriginal(name) {
-	return originals?.[name];
-}
+import { lib, ui, get, _status } from "noname";
 
 /**
  * control.add覆写
@@ -117,15 +90,3 @@ export function controlUpdateLayout() {
 	}
 }
 
-/**
- * 应用control覆写
- */
-export function applyControlOverrides() {
-	saveOriginals();
-
-	lib.element.control.add = controlAdd;
-	lib.element.control.open = controlOpen;
-	lib.element.control.close = controlClose;
-	lib.element.control.replace = controlReplace;
-	lib.element.control.updateLayout = controlUpdateLayout;
-}

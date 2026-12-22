@@ -4,7 +4,7 @@
  * @module overrides/player/skill-state
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get } from "noname";
 import { getBasePlayerMethods } from "./base.js";
 
 /**
@@ -49,16 +49,6 @@ async function checkZhuanhuanjiImage(skill) {
  */
 function getCachedImageExists(skill) {
 	return zhuanhuanjiImageCache.get(skill) ?? false;
-}
-
-/**
- * 预加载转换技图片
- * @param {string} skill - 技能名
- */
-export function preloadZhuanhuanjiImage(skill) {
-	if (!zhuanhuanjiImageCache.has(skill)) {
-		checkZhuanhuanjiImage(skill);
-	}
 }
 
 /**

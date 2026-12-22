@@ -2,7 +2,7 @@
  * @fileoverview 核心工具函数 - 提供通用的工具方法
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib } from "noname";
 
 /**
  * 判断当前是否为移动端环境

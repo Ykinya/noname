@@ -4,7 +4,7 @@
  * @module overrides/player/state
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get, _status } from "noname";
 import { getBasePlayerMethods } from "./base.js";
 
 /**

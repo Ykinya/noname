@@ -92,7 +92,3 @@ export function getBaseUiCreateButton() {
 	return baseUiCreateButton;
 }
 
-/**
- * 应用UI覆写（占位函数）
- */
-export function applyUiOverrides() {}

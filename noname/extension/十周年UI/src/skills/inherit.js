@@ -4,7 +4,7 @@
  * @module skills/inherit
  */
 
-import { lib, game, ui, get, _status } from "noname";
+import { lib, game, get, _status } from "noname";
 
 /**
  * @type {Object.<string, Object>}

@@ -3,21 +3,9 @@
  * @description 将皮肤应用到卡牌DOM元素
  * @module overrides/card/skin-applier
  */
-import { lib, get } from "noname";
+import { lib } from "noname";
 import { cardSkinMeta } from "../../config/utils.js";
-import {
-	getCardResources,
-	getSkinCache,
-	isSkinPreloaded,
-	getFallbackKey,
-	getFallbackSkinUrl,
-	buildSkinUrl,
-	generateSkinFilename,
-	getCachedSkin,
-	createSkinAsset,
-	loadSkinImage,
-	loadFallbackSkin,
-} from "./skin-loader.js";
+import { getSkinCache, isSkinPreloaded, getFallbackKey, getFallbackSkinUrl, buildSkinUrl, generateSkinFilename, createSkinAsset, loadSkinImage, loadFallbackSkin } from "./skin-loader.js";
 
 /**
  * 获取当前皮肤配置
@@ -46,16 +34,6 @@ function clearSkinStyle(cardElement) {
 function applySkinBackground(cardElement, url) {
 	cardElement.style.background = `url("${url}")`;
 	cardElement.classList.add("decade-card");
-}
-
-/**
- * 恢复原始背景
- * @param {HTMLElement} cardElement - 卡牌元素
- */
-function restoreOriginalBackground(cardElement) {
-	const rawBg = cardElement._decadeRawBg || "";
-	cardElement.style.background = rawBg;
-	cardElement.classList.remove("decade-card");
 }
 
 /**

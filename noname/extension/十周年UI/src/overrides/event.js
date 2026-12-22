@@ -1,8 +1,6 @@
 /**
  * @fileoverview Event覆写模块 - lib.element.event的扩展方法
  */
-import { lib, game, ui, get, ai, _status } from "noname";
-
 /**
  * event.addMessageHook - 添加消息钩子
  * @param {string} message - 消息名称
@@ -33,10 +31,3 @@ export function eventTriggerMessage(message) {
 	this._messages[message] = [];
 }
 
-/**
- * 应用event扩展
- */
-export function applyEventExtensions() {
-	lib.element.event.addMessageHook = eventAddMessageHook;
-	lib.element.event.triggerMessage = eventTriggerMessage;
-}

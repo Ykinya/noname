@@ -1,7 +1,7 @@
 /**
  * @fileoverview 卡牌元素创建模块，提供卡牌DOM元素的创建和包装功能
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui } from "noname";
 import { element } from "../utils/element.js";
 
 /**

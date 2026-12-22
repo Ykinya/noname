@@ -26,15 +26,6 @@ export function setBaseCardMethods(init, copy) {
 }
 
 /**
- * 应用卡牌覆写
- */
-export function applyCardOverrides() {
-	if (!lib.element?.card) return;
-	baseCardInit = lib.element.card.$init;
-	baseCardCopy = lib.element.card.copy;
-}
-
-/**
  * 卡牌复制覆写
  * @returns {HTMLElement} 复制的卡牌元素
  */

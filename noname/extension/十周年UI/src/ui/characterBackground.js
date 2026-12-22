@@ -1,7 +1,7 @@
 /**
  * @fileoverview 武将背景模式模块，根据游戏模式设置武将背景显示
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, get } from "noname";
 import { record } from "../bridge/index.js";
 
 /**

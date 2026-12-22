@@ -33,4 +33,3 @@ export { uiClickCard, uiClickIntro, uiClickIdentity, uiClickVolumn } from "./cli
 export { uiClear } from "./misc.js";
 
 // 应用覆写
-export { applyUiOverrides } from "./base.js";

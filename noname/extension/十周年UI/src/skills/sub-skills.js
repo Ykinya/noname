@@ -4,7 +4,7 @@
  * @module skills/sub-skills
  */
 
-import { lib, game, get, _status } from "noname";
+import { lib, get, _status } from "noname";
 
 /**
  * @type {Object.<string, Object>}

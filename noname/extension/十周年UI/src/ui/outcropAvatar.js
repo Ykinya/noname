@@ -4,7 +4,7 @@
  * 支持扩展按约定目录结构提供露头图
  */
 
-import { lib, game, _status } from "noname";
+import { lib, game } from "noname";
 import { record } from "../bridge/index.js";
 
 /** @type {Record<string, string>} 露头样式对应的子目录名 */

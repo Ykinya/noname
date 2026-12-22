@@ -1,7 +1,7 @@
 /**
  * @fileoverview 布局模块，负责手牌和弃牌区的布局计算与更新
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get } from "noname";
 
 /**
  * 获取当前样式配置

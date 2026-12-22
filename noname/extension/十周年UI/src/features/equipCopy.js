@@ -2,7 +2,7 @@
  * 装备牌手牌化模式 - 将装备区的牌复制到手牌区显示
  */
 
-import { lib, game, ui, get, _status } from "noname";
+import { lib, game, ui, get } from "noname";
 
 const GAINTAG = "equipHand";
 const VALID_EVENTS = ["chooseCard", "chooseToUse", "chooseToRespond", "chooseToDiscard", "chooseCardTarget", "chooseToGive"];

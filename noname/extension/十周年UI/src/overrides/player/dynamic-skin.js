@@ -4,7 +4,7 @@
  * @module overrides/player/dynamic-skin
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { game, _status } from "noname";
 import { DynamicPlayer } from "../../animation/index.js";
 
 /**

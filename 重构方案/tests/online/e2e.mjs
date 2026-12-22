@@ -1,0 +1,185 @@
+// 真实联机：每位玩家一个独立的无头浏览器，经过真实网关打一局 4 人身份局，按场景切断网络。
+// 用法：node e2e.mjs <场景> [--members 1] [--old 1] [--out 截图目录]
+//   blips     反复短断线（房主和成员都断），牌局必须一致、谁也不重载
+//   pending   正在被询问时断线 18 秒，回来后还能作答
+//   grace     断线超过保留时间，AI 接管；恢复后自动回到原座位
+//   hostdrop  房主断线 18 秒，没有人被踢或被托管
+//   play      不断线，打完若干回合，比较每位玩家看到的局面，并统计流量
+import os from "node:os";
+import path from "node:path";
+import { createGateway } from "../../online/gateway.ts";
+import { launch, prepare } from "../lib/browser.mjs";
+import { createSite } from "../lib/site.mjs";
+
+const [scenario = "blips", ...rest] = process.argv.slice(2);
+const args = Object.fromEntries(rest.join(" ").split("--").filter(Boolean).map(s => s.trim().split(/\s+/)));
+const media = process.env.GAME_DIR ?? "D:/claude/noname";
+const code = args.old ? media : path.resolve(import.meta.dirname, "../../../noname");
+const out = args.out ?? path.join(os.tmpdir(), "noname-e2e");
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1), ...a);
+
+const gateway = createGateway({ port: 0, ...(scenario === "grace" && { peerGraceMs: 4000 }) });
+const gatewayPort = await gateway.start();
+
+async function join(name) {
+	const site = await createSite({ code, media, gatewayPort });
+	const page = await launch({ images: !!args.out });
+	page.onDialog = text => !/是否要信任|邀请链接/.test(text);
+	const p = { name, site, page, run: page.run, until: page.until };
+	await prepare(page, site.url, {
+		mode: "identity",
+		config: { connect_nickname: name, last_ip: `ws://127.0.0.1:${site.port}/lobby`, connect_mode: "identity", ...(args.old && { extension_十周年UI_shiliyouhua: true }) },
+		modeConfig: { identity: { connect_player_number: "4", connect_observe: false, connect_choose_timeout: "10" } },
+	});
+	await page.run(`localStorage.setItem(lib.configprefix + "directstart", true); await game.promises.saveConfig("mode", "connect");`);
+	await page.goto(`${site.url}/?play=1`);
+	await page.until("lib.config.mode === 'connect' && ui.ipbutton", "联机页面", 30_000);
+	await page.run("setTimeout(() => ui.ipbutton.dispatchEvent(new MouseEvent('click')), 0)");
+	await page.until("game.onlinehall && ui.rooms", "大厅");
+	// 进大厅之前的报错单独列出：原版就有“lbtn 模块在联机页加载失败”这一条
+	p.early = [...new Set(page.errors.splice(0))];
+	return p;
+}
+
+const state = `JSON.stringify([...game.players, ...game.dead].filter(p => p.playerid).map(p => ({ id: p.playerid, n: p.name1, hp: p.hp, m: p.maxHp, d: p.isDead(), h: p.getCards("h").map(c => c.cardid).sort(), e: p.getCards("e").map(c => c.cardid).sort(), j: p.getCards("j").map(c => c.cardid).sort(), l: p.isLinked(), t: p.isTurnedOver() })).sort((a, b) => (a.id < b.id ? -1 : 1)))`;
+const everyone = [];
+const finish = async bad => {
+	await Promise.all(everyone.map(p => p.page.close().catch(() => {})));
+	everyone.forEach(p => p.site.close());
+	await gateway.stop();
+	process.exit(bad ? 1 : 0);
+};
+setTimeout(() => (log("总时限已到"), finish(true)), 170_000).unref();
+
+try {
+	const count = Number(args.members ?? 1);
+	everyone.push(...(await Promise.all(["房主", ...Array.from({ length: count }, (_, i) => `成员${i + 1}`)].map(join))));
+	const [host, ...members] = everyone, [member] = members;
+	log("都进入大厅");
+	await host.run(`setTimeout(() => {
+		lib.configOL.mode = "identity";
+		game.send("server", "create", game.onlineKey, get.connectNickname(), lib.config.connect_avatar);
+	}, 0)`);
+	await host.until("_status.waitingForPlayer", "房间建好");
+	const room = await host.run("return game.roomId");
+	for (const m of members) {
+		await m.until(`ui.rooms.some(r => r.key === "${room}")`, "看到房间");
+		await m.run(`setTimeout(() => ui.click.connectroom.call(ui.rooms.find(r => r.key === "${room}")), 0)`);
+		await m.until("game.connectPlayers && game.online && _status.waitingForPlayer", "进入房间");
+	}
+	const loads = everyone.map(p => p.page.loads);
+	const seat = await member.run("return game.onlineID");
+	await host.run("setTimeout(() => game.resume(), 0)");
+	for (const m of members) await m.until("_status.gameStarted", "开局");
+	for (const p of everyone) await p.run("_status.auto = true");
+	await host.until("game.players.length === 4 && game.players.every(p => p.name1) && game.phaseNumber > 0", "第一回合", 60_000);
+	log("第一回合");
+
+	const result = {};
+	const reloaded = () => everyone.map((p, i) => p.page.loads - loads[i]);
+	/** 两边不断采样直到一致；一直不一致才是真的不同步 */
+	const compare = async () => {
+		await host.run("game.pause2()");
+		let views;
+		for (let i = 0; i < 60; i++) {
+			views = await Promise.all(everyone.map(p => p.run("return " + state)));
+			if (views[0].length > 50 && views.every(v => v === views[0])) return true;
+			await sleep(100);
+		}
+		views.slice(1).forEach((v, i) => JSON.parse(views[0]).forEach((x, k) => JSON.stringify(x) !== JSON.stringify(JSON.parse(v)[k]) && log("不同步", everyone[i + 1].name, JSON.stringify(x), JSON.stringify(JSON.parse(v)[k]))));
+		return false;
+	};
+	const notice = p => p.run("return document.querySelector('#noname-online-notice')?.textContent ?? ''");
+	const answer = p => p.run("_status.auto = true; if (_status.imchoosing) { ui.click.auto(); ui.click.auto(); _status.auto = true; }");
+	const asked = p => p.until("_status.imchoosing === true && _status.event.player === game.me", "被询问", 60_000);
+	const NO_NOTICE = "!document.querySelector('#noname-online-notice')";
+
+	if (scenario === "blips") {
+		let cuts = 0;
+		for (const end = Date.now() + 30_000; Date.now() < end && !(await host.run("return !!_status.over")); cuts++) {
+			const p = everyone[cuts % 4 === 3 ? 0 : 1 + (cuts % members.length)];
+			p.site.cut();
+			await sleep([50, 600, 2500][cuts % 3]);
+			p.site.restore();
+			await sleep(1500);
+		}
+		await sleep(3000);
+		result.次数 = cuts;
+		result.同步 = await compare();
+		result.未重载 = reloaded().every(n => n === 0);
+	} else if (scenario === "pending") {
+		await member.run("_status.auto = false");
+		await asked(member);
+		member.site.cut();
+		await sleep(1500);
+		log("房主看到：", await notice(host), "｜成员看到：", await notice(member));
+		if (args.out) await member.page.screenshot(path.join(out, "断线提示-成员.png")), await host.page.screenshot(path.join(out, "断线提示-房主.png"));
+		await sleep(17_000);
+		member.site.restore();
+		await member.until(NO_NOTICE, "恢复连接");
+		result.没有被托管 = !(await member.run("return !!_status.auto"));
+		await answer(member);
+		await sleep(4000);
+		await sleep(1500);
+		result.同步 = await compare();
+		result.未重载 = reloaded().every(n => n === 0);
+	} else if (scenario === "grace") {
+		await member.run("_status.auto = false");
+		await asked(member);
+		member.site.cut();
+		await host.until(`lib.playerOL["${seat}"].ws.closed`, "AI 接管");
+		await sleep(1500);
+		const dialogs = member.page.dialogs.length;
+		member.site.restore();
+		await sleep(3000);
+		await member.until(`game.online && game.me && game.players.length > 0 && ${NO_NOTICE}`, "自动返回", 30_000);
+		result.没有弹窗 = member.page.dialogs.length === dialogs;
+		result.原座位 = (await member.run("return game.me.playerid")) === seat;
+		result.只重载一次 = reloaded()[1] === 1;
+		await member.run("_status.auto = true");
+		await sleep(5000);
+		result.同步 = await compare();
+		result.房主看到在线 = await host.run(`return !!lib.playerOL["${seat}"].isOnline2()`);
+	} else if (scenario === "hostdrop") {
+		await member.run("_status.auto = false");
+		await asked(member);
+		host.site.cut();
+		await sleep(18_000);
+		log("成员看到：", await notice(member));
+		result.座位保留 = await host.run(`return !lib.playerOL["${seat}"].ws.closed`);
+		host.site.restore();
+		await host.until(NO_NOTICE, "房主恢复");
+		await sleep(1000);
+		await answer(member);
+		await sleep(4000);
+		result.同步 = await compare();
+		result.未重载 = reloaded().every(n => n === 0);
+	} else {
+		// 技能武将标记由房主广播，每位玩家都要看得到
+		await host.run(`game.players[1].markSkillCharacter("__test", "caocao", "测试", "内容")`);
+		await sleep(1000);
+		result.标记同步 = (await Promise.all(everyone.map(p => p.run("return game.players.some(p => p.marks?.__test)")))).every(Boolean);
+		await sleep(Number(args.seconds ?? 25) * 1000);
+		result.同步 = await compare();
+		result.未重载 = reloaded().every(n => n === 0);
+		// 终局：每位玩家都要看到结算面板
+		await host.run("game.resume2(); setTimeout(() => game.over(true), 0)");
+		await sleep(2500);
+		result.都看到结算 = (await Promise.all(everyone.map(p => p.run("return !!_status.over && [...document.querySelectorAll('.dialog')].some(d => /战斗(胜利|失败)|伤害/.test(d.textContent))")))).every(Boolean);
+		if (args.out) for (const p of everyone) await p.page.screenshot(path.join(out, `终局-${p.name}.png`));
+		log("回合数", await host.run("return game.phaseNumber"), "房主发送", JSON.stringify(await host.run("return game.ws.traffic ?? null")));
+	}
+	const errors = everyone.flatMap(p => p.page.errors.filter(e => !/play\(\)|骨骼没有加载|特效未加载|播放组件不足|WebSocket connection|Failed to load|ERR_/.test(e)));
+	result.页面报错 = errors.length;
+	const early = new Set(everyone.flatMap(p => p.early).map(e => e.split("\n")[0]));
+	if (early.size) log("进大厅前：", [...early].join(" / ").slice(0, 300));
+	for (const e of new Set(errors)) log("报错", e.slice(0, 400));
+	const bad = errors.length > 0 || Object.values(result).includes(false);
+	log(bad ? "✖" : "✔", scenario, JSON.stringify(result));
+	await finish(bad);
+} catch (e) {
+	log("✖", scenario, e.message);
+	for (const p of everyone) log(p.name, [...new Set(p.page.errors)].slice(-4).map(x => x.slice(0, 300)));
+	await finish(true);
+}

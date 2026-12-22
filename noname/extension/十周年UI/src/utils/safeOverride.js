@@ -70,13 +70,3 @@ export function wrapAround(target, key, wrapperFn) {
 	};
 }
 
-/**
- * 批量还原覆写
- */
-export function restoreAll(restoreFns) {
-	restoreFns.forEach(fn => {
-		try {
-			fn();
-		} catch (e) {}
-	});
-}

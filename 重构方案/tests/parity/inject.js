@@ -55,7 +55,7 @@
 	// ── 记录 ──
 	const record = (window.__parity = { log: [], done: null, errors: [], phases: 0, calls });
 	// 临时技能的名字带随机后缀
-	const strip = s => String(s).replace(/<\/?[a-z][^>]*>/g, "").replace(/player_when_\w+/g, "player_when");
+	const strip = s => String(s).replace(/<\/?[a-z][^>]*>/g, "").replace(/player_when_\w+/g, "player_when").replace(/新杀|手杀|OL|TW|新/g, ""); // 十周年 UI 不显示这些武将名前缀
 	window.addEventListener("error", e => record.errors.push(String(e.error?.stack ?? e.message).slice(0, 400)));
 	window.addEventListener("unhandledrejection", e => record.errors.push(String(e.reason?.stack ?? e.reason).slice(0, 400)));
 

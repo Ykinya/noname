@@ -4,6 +4,7 @@
  */
 import { _status } from "noname";
 import { createBaseCharacterPlugin } from "./base.js";
+import { createSharedCharacterParts } from "./shared.js";
 import { applyOutcropAvatar } from "../../../src/ui/outcropAvatar.js";
 import { skillButtonTooltip } from "../../../src/ui/skillButtonTooltip.js";
 import { SHOUSHA_CONSTANTS, SHOUSHA_LAYOUT } from "../../constants.js";
@@ -21,6 +22,7 @@ import { SHOUSHA_CONSTANTS, SHOUSHA_LAYOUT } from "../../constants.js";
  */
 export function createShoushaCharacterPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseCharacterPlugin(lib, game, ui, get, ai, _status, app);
+	const shared = createSharedCharacterParts(lib, game, ui, get, ai, _status, app);
 
 	return {
 		...base,
@@ -53,26 +55,7 @@ export function createShoushaCharacterPlugin(lib, game, ui, get, ai, _status, ap
 		click: {
 			...base.click,
 
-			/**
-			 * 玩家信息弹窗点击处理
-			 * @param {Event} e - 事件对象
-			 * @param {HTMLElement} node - 节点元素
-			 */
-			playerIntro(e, node) {
-				e?.preventDefault();
-				e?.stopPropagation();
-				const plugin = this;
-				const player = node || this;
-
-				if (plugin.playerDialog) {
-					plugin.playerDialog.delete();
-					plugin.playerDialog = null;
-				}
-
-				const container = plugin._createDialogContainer();
-				plugin.playerDialog = container;
-				container.show(player, plugin);
-			},
+			playerIntro: shared.clickPlayerIntro,
 		},
 
 		/**

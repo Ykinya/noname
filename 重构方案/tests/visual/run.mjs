@@ -85,6 +85,8 @@ async function capture(name, style, i, seed) {
 			ui.click.intro.call(target, { clientX: 400, clientY: 200, stopPropagation() {}, preventDefault() {} });
 			_status.paused2 = true;
 			await new Promise(r => setTimeout(r, 900));
+			// 回合倒计时条按真实时间走，座次文字随它显示或隐藏，不参与比较
+			document.querySelectorAll(".timePhase, .player > .seat").forEach(e => e.remove());
 			document.getAnimations().forEach(a => { a.pause(); a.currentTime = 0; });
 		`).catch(e => page.errors.push("面板：" + e.message));
 		await page.screenshot(path.join(out, `${name2}-面板-${i ? "现" : "原"}.png`));

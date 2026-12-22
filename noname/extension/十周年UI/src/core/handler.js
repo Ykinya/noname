@@ -1,7 +1,7 @@
 /**
  * @fileoverview 事件处理模块，提供手牌滚动等交互处理
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { ui } from "noname";
 
 /** @type {number} 滚动步长 */
 const SCROLL_STEP = 84;

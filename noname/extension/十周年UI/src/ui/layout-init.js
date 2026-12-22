@@ -3,7 +3,7 @@
  * 提供游戏布局的初始化和切换功能
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get } from "noname";
 
 /**
  * 创建布局初始化函数

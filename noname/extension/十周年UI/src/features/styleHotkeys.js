@@ -4,7 +4,7 @@
  * @fileoverview 电脑端快捷切换样式
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game } from "noname";
 
 /** @type {string[]} Alt+1~6 对应的样式 */
 const STYLES = ["on", "off", "othersOff", "onlineUI", "babysha", "codename"];

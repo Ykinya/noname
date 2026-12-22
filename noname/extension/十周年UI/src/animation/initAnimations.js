@@ -4,7 +4,7 @@
  * @fileoverview 动画系统初始化模块，注册技能动画和卡牌触发器
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib } from "noname";
 import { skillDefines, cardDefines, chupaiAnimations } from "./configs/skillAnimations.js";
 import { cardEffects } from "./configs/cardTriggers.js";
 import { withEffect } from "../bridge/settlement.js";

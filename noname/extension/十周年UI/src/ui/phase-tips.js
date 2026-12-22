@@ -3,7 +3,7 @@
  * 显示回合阶段提示图片，包括准备、判定、摸牌、出牌、弃牌等阶段
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get, _status } from "noname";
 import { record } from "../bridge/index.js";
 
 /**

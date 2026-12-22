@@ -413,52 +413,6 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		},
 
 		/**
-		 * 初始化确认对话框重写
-		 * @description 重写ui.create.confirm方法以适配手杀风格
-		 */
-		initConfirmRewrite() {
-			const self = this;
-			record(ui.create, "confirm");
-			ui.create.confirm = (str, func) => {
-				if (ui.confirm?.classList.contains("closing")) {
-					ui.confirm.remove();
-					ui.controls.remove(ui.confirm);
-					ui.confirm = null;
-				}
-
-				if (!ui.confirm) {
-					ui.confirm = self.create.confirm();
-				}
-
-				ui.confirm.node.ok.classList.add("disabled");
-				ui.confirm.node.cancel.classList.add("disabled");
-
-				if (_status.event.endButton) {
-					ui.confirm.node.cancel.classList.remove("disabled");
-				}
-
-				if (str) {
-					if (str.includes("o")) ui.confirm.node.ok.classList.remove("disabled");
-					if (str.includes("c")) ui.confirm.node.cancel.classList.remove("disabled");
-					ui.confirm.str = str;
-				}
-
-				if (func) {
-					ui.confirm.custom = func;
-				} else {
-					ui.confirm.custom = (link, target) => {
-						if (link === "ok") ui.click.ok(target);
-						else if (link === "cancel") ui.click.cancel(target);
-						else target.custom?.(link);
-					};
-				}
-
-				ui.updatec();
-				ui.confirm.update?.();
-			};
-		},
-
-		/**
 		 * 初始化Arena就绪回调
 		 * @description 注册游戏开始后的初始化逻辑
 		 */

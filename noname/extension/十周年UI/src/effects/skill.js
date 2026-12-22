@@ -4,7 +4,7 @@
  * @fileoverview 技能特效模块，处理技能发动时的视觉效果
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, ui, get } from "noname";
 import { CONFIG, GENERAL_NAME_STYLE } from "./config.js";
 import { isPlayer, getName, toKebab, getDefaultAvatar } from "./utils.js";
 import { getOutcropStyle, getOutcropImagePath, checkImageExists } from "../ui/outcropAvatar.js";

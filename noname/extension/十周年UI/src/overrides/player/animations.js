@@ -4,7 +4,7 @@
  * @module overrides/player/animations
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get } from "noname";
 import { getDui } from "./base.js";
 
 /**

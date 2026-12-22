@@ -1,7 +1,7 @@
 /**
  * @fileoverview UI组件模块，提供滑动条、聊天框等通用UI组件
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, get, _status } from "noname";
 
 // ==================== 滑动条组件 ====================
 

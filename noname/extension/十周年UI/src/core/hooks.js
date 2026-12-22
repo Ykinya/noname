@@ -1,7 +1,7 @@
 ﻿/**
  * @fileoverview 钩子初始化模块，注册各种UI钩子函数
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get, _status } from "noname";
 
 /**
  * 初始化钩子

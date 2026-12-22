@@ -1,7 +1,7 @@
 /**
  * @fileoverview decadeUI.create模块，提供对话框和UI组件创建功能
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { ui, get } from "noname";
 import { element } from "../utils/element.js";
 
 /**

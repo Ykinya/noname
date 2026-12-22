@@ -1,7 +1,7 @@
 /**
  * @fileoverview 调试工具模块，提供Eruda调试器和Node.js文件系统初始化
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib } from "noname";
 
 /**
  * 初始化Eruda调试工具

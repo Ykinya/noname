@@ -1,7 +1,7 @@
 /**
  * @fileoverview 武将名前缀处理模块，过滤隐藏前缀并格式化武将名称显示
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, get } from "noname";
 import { record } from "../bridge/index.js";
 
 /**

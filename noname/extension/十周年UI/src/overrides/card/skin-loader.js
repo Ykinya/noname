@@ -87,22 +87,6 @@ export function generateSkinFilename(cardName, cardNature) {
 }
 
 /**
- * 从缓存获取已加载的皮肤资源
- * @param {string} skinKey - 皮肤键名
- * @param {string} filename - 文件名
- * @returns {{asset: Object|null, url: string|null}} 资源信息
- */
-export function getCachedSkin(skinKey, filename) {
-	const cache = getSkinCache(skinKey);
-	const asset = cache[filename];
-
-	if (asset?.loaded === true && asset.url) {
-		return { asset, url: asset.url };
-	}
-	return { asset: asset || null, url: null };
-}
-
-/**
  * 尝试获取回退皮肤URL
  * @param {string} fallbackKey - 回退皮肤键名
  * @param {string} filename - 文件名

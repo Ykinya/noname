@@ -2,7 +2,7 @@
  * @fileoverview 边界缓存工具 - 用于缓存和管理DOM元素的位置与尺寸信息
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { ui, get } from "noname";
 
 /**
  * 边界缓存类 - 缓存元素的位置和尺寸，支持延迟更新

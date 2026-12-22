@@ -1,7 +1,7 @@
 /**
  * @fileoverview 环境初始化模块，负责SVG裁剪路径、全局方法修补和UI环境设置
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, ui, get } from "noname";
 import { SVG_NS, CLIP_PATHS } from "./constants.js";
 import { record } from "../bridge/index.js";
 

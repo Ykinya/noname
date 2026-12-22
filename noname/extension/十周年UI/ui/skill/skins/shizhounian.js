@@ -4,12 +4,14 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseSkillPlugin } from "./base.js";
+import { createSharedSkillParts } from "./shared.js";
 import { getAvailableSkills, updateSkillUsability, isGSkillCacheSame, shouldSkipEquipSkill } from "./gskillMixin.js";
 import { skillButtonTooltip } from "../../../src/ui/skillButtonTooltip.js";
 import { record, replaceTree } from "../../../src/bridge/index.js";
 
 export function createShizhounianSkillPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseSkillPlugin(lib, game, ui, get, ai, _status, app);
+	const shared = createSharedSkillParts(lib, game, ui, get, ai, _status, app);
 
 	const plugin = {
 		...base,
@@ -111,24 +113,7 @@ export function createShizhounianSkillPlugin(lib, game, ui, get, ai, _status, ap
 			});
 		},
 
-		// 获取虚拟装备的技能
-		_getExtraEquipSkills(player) {
-			const skills = [];
-			if (!player?.extraEquip?.length) return skills;
-			for (const [sourceSkill, equipName] of player.extraEquip) {
-				const info = lib.skill[sourceSkill];
-				if (info?.group) {
-					const groups = Array.isArray(info.group) ? info.group : [info.group];
-					groups.forEach(g => {
-						if (lib.skill[g]?.equipSkill) skills.push(g);
-					});
-				}
-				if (equipName && lib.card[equipName]?.skills) {
-					skills.push(...lib.card[equipName].skills);
-				}
-			}
-			return skills;
-		},
+		_getExtraEquipSkills: shared._getExtraEquipSkills,
 
 		// 扩展ui
 		_extendUI() {
@@ -251,13 +236,7 @@ export function createShizhounianSkillPlugin(lib, game, ui, get, ai, _status, ap
 
 		// 控制元素方法
 		controlElement: {
-			// 设置gskill缓存（触屏布局用）
-			setGSkills(skills, eSkills) {
-				if (!skills?.length) return this;
-				if (isGSkillCacheSame(this._cachedGSkills, skills)) return this;
-				this._cachedGSkills = skills.slice();
-				return this;
-			},
+			setGSkills: shared.controlElementSetGSkills,
 
 			// 添加缓存的gskill到DOM（触屏布局用）
 			addCachedGSkills(eSkills) {
@@ -491,58 +470,9 @@ export function createShizhounianSkillPlugin(lib, game, ui, get, ai, _status, ap
 			plugin.updateStarcanxiMarks(player);
 		},
 
-		// 更新xinfu_falu标记
-		updateXinfuFaluMarks(player) {
-			if (!player.hasSkill("xinfu_falu")) return;
-			const node = player.node.xSkillMarks;
-			if (!node) return;
+		updateXinfuFaluMarks: shared.updateXinfuFaluMarks,
 
-			const suitMap = { spade: "spade", heart: "heart", club: "club", diamond: "diamond" };
-			const faluMarks = {};
-
-			lib.suit.forEach(suit => {
-				const markName = `xinfu_falu_${suit}`;
-				if (player.hasMark(markName)) faluMarks[markName] = true;
-			});
-
-			node.querySelectorAll('[data-id^="xinfu_falu_"]').forEach(mark => mark.remove());
-
-			Object.keys(faluMarks).forEach(markName => {
-				const suit = markName.slice("xinfu_falu_".length);
-				if (suitMap[suit]) {
-					const item = ui.create.div(".skillMarkItem", node, "");
-					item.dataset.id = markName;
-					item.classList.add(`xinfu-falu-${suit}`);
-				}
-			});
-		},
-
-		// 更新starcanxi标记
-		updateStarcanxiMarks(player) {
-			if (!player.hasSkill("starcanxi")) return;
-			const node = player.node.xSkillMarks;
-			if (!node) return;
-
-			const factions = ["qun", "shu", "wei", "wu", "jin", "shen"];
-			const canxiSkills = {};
-
-			factions.forEach(faction => {
-				const skillName = `starcanxi_${faction}`;
-				if (player.hasSkill(skillName)) canxiSkills[skillName] = true;
-			});
-
-			factions.forEach(faction => {
-				const mark = node.querySelector(`[data-id="starcanxi_${faction}"]`);
-				if (mark) mark.remove();
-			});
-
-			Object.keys(canxiSkills).forEach(skillName => {
-				const faction = skillName.slice("starcanxi_".length);
-				const item = ui.create.div(".skillMarkItem", node, "");
-				item.dataset.id = skillName;
-				item.classList.add(`starcanxi-${faction}`);
-			});
-		},
+		updateStarcanxiMarks: shared.updateStarcanxiMarks,
 
 		// 刷新所有标记
 		refreshAllMarks() {

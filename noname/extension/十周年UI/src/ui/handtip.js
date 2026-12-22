@@ -3,7 +3,7 @@
  * 提供手牌提示的创建、显示、隐藏等功能
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { ui } from "noname";
 
 /**
  * 创建手牌提示

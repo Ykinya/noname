@@ -22,4 +22,3 @@ export const config = {
 };
 
 export { cardSkinPresets, cardSkinMeta, registerDynamicSkin, getAllCardSkinPresets };
-export { appearanceConfigs, cardConfigs, componentConfigs, miscConfigs };

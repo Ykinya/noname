@@ -1,7 +1,7 @@
 /**
  * @fileoverview Canvas动画模块，提供基于requestAnimationFrame的动画系统
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { ui } from "noname";
 
 /**
  * 创建绘图上下文辅助对象

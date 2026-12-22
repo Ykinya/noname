@@ -4,12 +4,14 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseSkillPlugin } from "./base.js";
-import { getAvailableSkills, updateSkillUsability, isGSkillCacheSame, shouldSkipEquipSkill } from "./gskillMixin.js";
+import { createSharedSkillParts } from "./shared.js";
+import { getAvailableSkills, isGSkillCacheSame, shouldSkipEquipSkill } from "./gskillMixin.js";
 import { skillButtonTooltip } from "../../../src/ui/skillButtonTooltip.js";
 import { record, replaceTree } from "../../../src/bridge/index.js";
 
 export function createXinshaSkillPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseSkillPlugin(lib, game, ui, get, ai, _status, app);
+	const shared = createSharedSkillParts(lib, game, ui, get, ai, _status, app);
 
 	const plugin = {
 		...base,
@@ -118,24 +120,7 @@ export function createXinshaSkillPlugin(lib, game, ui, get, ai, _status, app) {
 			return node;
 		},
 
-		// 获取虚拟装备的技能
-		_getExtraEquipSkills(player) {
-			const skills = [];
-			if (!player?.extraEquip?.length) return skills;
-			for (const [sourceSkill, equipName] of player.extraEquip) {
-				const info = lib.skill[sourceSkill];
-				if (info?.group) {
-					const groups = Array.isArray(info.group) ? info.group : [info.group];
-					groups.forEach(g => {
-						if (lib.skill[g]?.equipSkill) skills.push(g);
-					});
-				}
-				if (equipName && lib.card[equipName]?.skills) {
-					skills.push(...lib.card[equipName].skills);
-				}
-			}
-			return skills;
-		},
+		_getExtraEquipSkills: shared._getExtraEquipSkills,
 
 		initUpdateFunctions() {
 			record(ui, "updateSkillControl");
@@ -315,13 +300,7 @@ export function createXinshaSkillPlugin(lib, game, ui, get, ai, _status, app) {
 		},
 
 		controlElement: {
-			// 设置gskill缓存（触屏布局用）
-			setGSkills(skills, eSkills) {
-				if (!skills?.length) return this;
-				if (isGSkillCacheSame(this._cachedGSkills, skills)) return this;
-				this._cachedGSkills = skills.slice();
-				return this;
-			},
+			setGSkills: shared.controlElementSetGSkills,
 
 			// 添加缓存的gskill到DOM（触屏布局用）
 			addCachedGSkills(eSkills) {
@@ -592,113 +571,15 @@ export function createXinshaSkillPlugin(lib, game, ui, get, ai, _status, app) {
 			plugin.updateStarcanxiMarks(player);
 		},
 
-		updateXinfuFaluMarks(player) {
-			if (!player.hasSkill("xinfu_falu")) return;
-			const node = player.node.xSkillMarks;
-			if (!node) return;
+		updateXinfuFaluMarks: shared.updateXinfuFaluMarks,
 
-			const suitMap = { spade: "spade", heart: "heart", club: "club", diamond: "diamond" };
-			const faluMarks = {};
+		updateStarcanxiMarks: shared.updateStarcanxiMarks,
 
-			lib.suit.forEach(suit => {
-				const markName = `xinfu_falu_${suit}`;
-				if (player.hasMark(markName)) faluMarks[markName] = true;
-			});
+		initDialogRewrites: shared.initDialogRewrites,
 
-			node.querySelectorAll('[data-id^="xinfu_falu_"]').forEach(mark => mark.remove());
+		initPlayerRewrites: shared.initPlayerRewrites,
 
-			Object.keys(faluMarks).forEach(markName => {
-				const suit = markName.slice("xinfu_falu_".length);
-				if (suitMap[suit]) {
-					const item = ui.create.div(".skillMarkItem", node, "");
-					item.dataset.id = markName;
-					item.classList.add(`xinfu-falu-${suit}`);
-				}
-			});
-		},
-
-		updateStarcanxiMarks(player) {
-			if (!player.hasSkill("starcanxi")) return;
-			const node = player.node.xSkillMarks;
-			if (!node) return;
-
-			const factions = ["qun", "shu", "wei", "wu", "jin", "shen"];
-			const canxiSkills = {};
-
-			factions.forEach(faction => {
-				const skillName = `starcanxi_${faction}`;
-				if (player.hasSkill(skillName)) canxiSkills[skillName] = true;
-			});
-
-			factions.forEach(faction => {
-				const mark = node.querySelector(`[data-id="starcanxi_${faction}"]`);
-				if (mark) mark.remove();
-			});
-
-			Object.keys(canxiSkills).forEach(skillName => {
-				const faction = skillName.slice("starcanxi_".length);
-				const item = ui.create.div(".skillMarkItem", node, "");
-				item.dataset.id = skillName;
-				item.classList.add(`starcanxi-${faction}`);
-			});
-		},
-
-		initDialogRewrites() {
-			app.reWriteFunction(ui.create, {
-				dialog: [
-					null,
-					function (dialog) {
-						dialog.classList.add("xdialog");
-						app.reWriteFunction(dialog, {
-							hide: [
-								null,
-								function () {
-									app.emit("dialog:change", dialog);
-								},
-							],
-						});
-					},
-				],
-			});
-
-			app.reWriteFunction(lib.element.dialog, {
-				open: [
-					null,
-					function () {
-						app.emit("dialog:change", this);
-					},
-				],
-				close: [
-					null,
-					function () {
-						app.emit("dialog:change", this);
-					},
-				],
-			});
-		},
-
-		initPlayerRewrites() {
-			app.reWriteFunction(lib.element.player, {
-				markSkill: [
-					function (args, name) {
-						const info = lib.skill[name];
-						if (!info) return;
-						if (info.limited || info.intro?.content === "limited") return this;
-					},
-				],
-			});
-		},
-
-		initConfigRewrites() {
-			app.reWriteFunction(lib.configMenu.appearence.config, {
-				update: [
-					null,
-					function (res, config, map) {
-						map.button_press.hide();
-					},
-				],
-			});
-		},
+		initConfigRewrites: shared.initConfigRewrites,
 
 		initEventListeners() {
 			app.on("playerUpdateE", player => plugin.updateMark(player));

@@ -4,7 +4,7 @@
  * @fileoverview 特效模块工具函数集合
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, get } from "noname";
 
 /**
  * 获取玩家头像节点
@@ -14,16 +14,6 @@ import { lib, game, ui, get, ai, _status } from "noname";
  */
 export function getAvatar(player, isUnseen = false) {
 	return isUnseen ? player.node.avatar2 : player.node.avatar;
-}
-
-/**
- * 解析CSS url()
- * @param {string} url - CSS url字符串
- * @returns {string} 解析后的URL
- */
-export function parseCssUrl(url) {
-	const match = url.match(/^url\(["']?(.+?)["']?\)$/);
-	return match ? match[1] : url;
 }
 
 /**
@@ -40,52 +30,12 @@ export function create(className, parent = null, styles = {}) {
 }
 
 /**
- * 安全移除子元素
- * @param {HTMLElement} parent - 父元素
- * @param {HTMLElement} child - 子元素
- * @returns {void}
- */
-export function removeChild(parent, child) {
-	if (parent?.contains(child)) parent.removeChild(child);
-}
-
-/**
  * 验证玩家对象
  * @param {*} obj - 待验证对象
  * @returns {boolean} 是否为有效玩家对象
  */
 export function isPlayer(obj) {
 	return get.itemtype(obj) === "player";
-}
-
-/**
- * 检查图片是否存在
- * @param {string} url - 图片URL
- * @returns {Promise<boolean>} 图片是否可加载
- */
-export function checkImage(url) {
-	return new Promise(resolve => {
-		const img = new Image();
-		img.onload = () => resolve(true);
-		img.onerror = () => resolve(false);
-		img.src = url;
-	});
-}
-
-/**
- * 获取最优图片路径(优先立绘)
- * @param {string} originalUrl - 原始URL
- * @returns {Promise<string>} 最优图片路径
- */
-export async function getOptimalPath(originalUrl) {
-	const url = parseCssUrl(originalUrl);
-	if (url.includes("image/lihui")) return url;
-
-	if (url.includes("image/character")) {
-		const lihuiPath = url.replace(/image\/character/, "image/lihui");
-		if (await checkImage(lihuiPath)) return lihuiPath;
-	}
-	return url;
 }
 
 /**

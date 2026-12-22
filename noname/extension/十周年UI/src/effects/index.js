@@ -4,15 +4,11 @@
  * @fileoverview 特效模块入口，导出所有特效相关功能
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
-
-export { CONFIG, GENERAL_NAME_STYLE } from "./config.js";
+import "./config.js";
 export * from "./utils.js";
-export { drawLine } from "./line.js";
-export { playKillEffect } from "./kill.js";
-export { playSkillEffect } from "./skill.js";
-export { setupCardGhost, addGhostTrail, setGhostEffectEnabled, GHOST_CONFIG } from "./cardGhost.js";
-
+import "./line.js";
+import "./kill.js";
+import "./skill.js";
 // ==================== 游戏集成 ====================
 
 import { drawLine } from "./line.js";

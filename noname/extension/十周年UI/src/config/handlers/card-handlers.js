@@ -3,10 +3,10 @@
  * @description 处理卡牌相关配置项的onclick和update回调
  * @module config/handlers/card-handlers
  */
-import { lib, game, ui, get, _status } from "noname";
+import { lib, game, ui } from "noname";
 import { refreshCardSkin } from "../../overrides/card.js";
 import { chupaiAnimations } from "../../animation/configs/skillAnimations.js";
-import { parseInputValue } from "../utils.js";
+import "../utils.js";
 
 /**
  * 幻影出牌点击处理

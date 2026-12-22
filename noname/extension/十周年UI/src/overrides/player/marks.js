@@ -4,7 +4,7 @@
  * @module overrides/player/marks
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get } from "noname";
 import { getBasePlayerMethods } from "./base.js";
 
 /**
@@ -443,26 +443,27 @@ function calculateMarkCount(player, name, skillInfo) {
 export function playerMarkSkillCharacter(id, target, name, content) {
 	if (typeof target === "object") target = target.name;
 
-	game.broadcastAll(
-		(player, target, name, content, id) => {
-			if (player.marks[id]) {
-				updateExistingSkillMark(player, id, name, content, target);
-			} else {
-				createNewSkillMark(player, id, name, content, target);
-			}
-
-			player.marks[id].classList.add("skillmark");
-			player.marks[id]._name = name;
-			ui.updatem(player);
-		},
-		this,
-		target,
-		name,
-		content,
-		id
-	);
+	// 函数源码会发给其他玩家执行，不能引用本文件的函数，所以经由玩家对象上的方法转一次
+	game.broadcastAll((player, id, target, name, content) => player.$markSkillCharacter?.(id, target, name, content), this, id, target, name, content);
 
 	return this;
+}
+
+/**
+ * 在本机画面上创建或更新技能武将标记
+ * @param {string} id - 标记唯一标识符
+ * @param {string} target - 目标武将名称
+ * @param {string} name - 显示名称
+ * @param {string} content - 标记内容描述
+ * @this {Object} 玩家对象
+ */
+export function player$MarkSkillCharacter(id, target, name, content) {
+	if (this.marks[id]) updateExistingSkillMark(this, id, name, content, target);
+	else createNewSkillMark(this, id, name, content, target);
+
+	this.marks[id].classList.add("skillmark");
+	this.marks[id]._name = name;
+	ui.updatem(this);
 }
 
 /**

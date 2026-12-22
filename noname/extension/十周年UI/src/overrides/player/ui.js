@@ -4,7 +4,7 @@
  * @module overrides/player/ui
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get, _status } from "noname";
 
 /** @type {Object|null} decadeUI引用（延迟获取） */
 let _decadeUI = null;

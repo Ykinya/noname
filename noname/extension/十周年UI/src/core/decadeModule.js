@@ -1,35 +1,16 @@
 /**
  * @fileoverview DecadeModule初始化模块，负责加载样式和资源
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, ui, get } from "noname";
 import { createScriptElement, createLinkElement } from "./loader.js";
 import { prefixMarkModule } from "../ui/prefixMark.js";
+import { STYLE_TO_SKIN, DEFAULT_SKIN } from "../../ui/constants.js";
 
 /** @type {Array<string>} 排除的游戏模式 */
 const EXCLUDED_MODES = ["chess", "tafang", "hs_hearthstone"];
 
 /** @type {Array<string>} 样式配置选项 */
 const STYLE_OPTIONS = ["on", "off", "othersOff", "onlineUI", "babysha", "codename"];
-
-/** @type {Object<string, string>} 样式到皮肤的映射 */
-const STYLE_TO_SKIN = {
-	on: "shizhounian",
-	off: "shousha",
-	othersOff: "xinsha",
-	onlineUI: "online",
-	babysha: "baby",
-	codename: "codename",
-};
-
-/** @type {Object<string, number>} 样式到索引的映射 */
-const STYLE_TO_INDEX = {
-	on: 2,
-	off: 1,
-	othersOff: 3,
-	onlineUI: 4,
-	babysha: 5,
-	codename: 6,
-};
 
 /**
  * 获取配置项值
@@ -111,7 +92,7 @@ export function initDecadeModule() {
 		const isPhoneLayout = lib.config.phonelayout;
 
 		if (!EXCLUDED_MODES.includes(currentMode)) {
-			const skinName = STYLE_TO_SKIN[style] || "shizhounian";
+			const skinName = STYLE_TO_SKIN[style] || DEFAULT_SKIN;
 			const uiPath = `${decadeUIPath}ui/`;
 
 			this.css(`${uiPath}styles/fonts.css`);

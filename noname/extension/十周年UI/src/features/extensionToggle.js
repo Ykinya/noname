@@ -5,7 +5,7 @@
  * 用户/其他扩展可以在自己扩展里通过设置 _status.PROTECTED_EXTENSIONS 来追加自己需要保护的扩展
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, _status } from "noname";
 import { record } from "../bridge/index.js";
 
 /** @type {string} 存储键名 */

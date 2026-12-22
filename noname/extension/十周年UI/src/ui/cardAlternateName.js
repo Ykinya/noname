@@ -1,7 +1,7 @@
 /**
  * @fileoverview 卡牌别名显示模块，根据配置开关显示卡牌名称标签
  */
-import { lib, game, ui, _status } from "noname";
+import { lib, game, ui } from "noname";
 
 // ==================== 常量 ====================
 

@@ -26,6 +26,13 @@ for (const file of files) {
 	}
 	for (const [, from] of code.matchAll(/\bimport\s*["'](\.[^"']+)["']/g)) imports.push({ from: target(from), names: [] });
 	for (const [, from] of code.matchAll(/\bimport\(\s*["'`](\.[^"'`$]+)["'`]\s*\)/g)) imports.push({ from: target(from), names: ["*"] });
+	// 拼接出来的动态导入 import(`./${皮肤}.js`)：同目录的文件都可能用到
+	for (const [, dir] of code.matchAll(/\bimport\(\s*`(\.[^`$]*\/)\$\{[^}]+\}\.js`\s*\)/g)) {
+		const base = target(dir);
+		for (const f of files) if (path.posix.dirname(f) + "/" === base && f !== file) imports.push({ from: f, names: ["*"] });
+	}
+	// 以字符串给出的脚本路径（Worker、script 标签）
+	for (const [, from] of code.matchAll(/["'`/]((?:src|ui)\/[\w\-/]+\.js)["'`]/g)) if (files.includes(from) && from !== file) imports.push({ from, names: ["*"] });
 	for (const [, list, from] of code.matchAll(/\bexport\s*\{([^}]*)\}(?:\s*from\s*["']([^"']+)["'])?/g)) {
 		for (const [n, as] of names(list)) exports.add(as ?? n);
 		if (from?.startsWith(".")) imports.push({ from: target(from), names: names(list).map(([n]) => n), reexport: names(list).map(([n, as]) => as ?? n) });

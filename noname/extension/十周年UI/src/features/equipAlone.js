@@ -225,4 +225,3 @@ export function setupEquipAlone() {
 	});
 }
 
-export { clearSelectable as clearEquipSelectable };

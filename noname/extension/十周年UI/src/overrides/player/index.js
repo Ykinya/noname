@@ -5,7 +5,7 @@
  */
 
 // 基础方法管理
-export { setBasePlayerMethods, getBasePlayerMethods, applyPlayerOverrides } from "./base.js";
+export { setBasePlayerMethods } from "./base.js";
 
 // Hooks注册
 export { registerDecadeUIHooks } from "./hooks.js";
@@ -17,10 +17,10 @@ export { playerAwakenSkill, playerSetIdentity, playerGetState, playerSetModeStat
 export { playerUseCard, playerRespond, playerLose, playerUseCardAnimateBefore, playerRespondAnimateBefore, playerHandleEquipChange } from "./card-actions.js";
 
 // 标记部分覆写
-export { playerMarkSkill, playerUnmarkSkill, playerMark, playerMarkCharacter, playerUpdateMark, playerMarkSkillCharacter } from "./marks.js";
+export { playerMarkSkill, playerUnmarkSkill, playerMark, playerMarkCharacter, playerUpdateMark, playerMarkSkillCharacter, player$MarkSkillCharacter } from "./marks.js";
 
 // 技能状态覆写
-export { playerChangeZhuanhuanji, playerSetSkillYinYang, player$SetSkillYinYang, playerSetSkillState, player$SetSkillState, preloadZhuanhuanjiImage } from "./skill-state.js";
+export { playerChangeZhuanhuanji, playerSetSkillYinYang, player$SetSkillYinYang, playerSetSkillState, player$SetSkillState } from "./skill-state.js";
 
 // 动态皮肤覆写
 export { playerPlayDynamic, playerStopDynamic, playerApplyDynamicSkin } from "./dynamic-skin.js";

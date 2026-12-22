@@ -5,8 +5,6 @@
 
 "use strict";
 
-import { lib } from "noname";
-
 /**
  * 设置角色技能配音
  * 为本体没有配音的角色添加技能语音

@@ -4,7 +4,7 @@
  * @module overrides/player/hooks
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get } from "noname";
 
 /**
  * AI技能提示条显示时长（毫秒）

@@ -4,7 +4,7 @@
  * @module config/handlers/component-handlers
  */
 import { lib, game, ui, _status } from "noname";
-import { parseInputValue } from "../utils.js";
+import "../utils.js";
 
 /**
  * 进度条样式更新处理

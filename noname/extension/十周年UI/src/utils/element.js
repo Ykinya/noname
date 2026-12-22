@@ -2,8 +2,6 @@
  * @fileoverview 元素创建工具 - 提供DOM元素的创建和操作方法
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
-
 /**
  * 元素基础方法集合
  * @type {Object}

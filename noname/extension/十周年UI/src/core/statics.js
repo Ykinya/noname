@@ -1,7 +1,7 @@
 /**
  * @fileoverview 静态资源模块，管理卡牌皮肤等静态资源的加载和缓存
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game } from "noname";
 import { cardSkinPresets, registerDynamicSkin, getAllCardSkinPresets } from "../config.js";
 
 /**

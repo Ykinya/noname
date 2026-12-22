@@ -2,7 +2,7 @@
  * @fileoverview 身份工具函数 - 处理游戏中玩家身份的获取和转换
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, get, _status } from "noname";
 
 /**
  * 获取玩家身份标识

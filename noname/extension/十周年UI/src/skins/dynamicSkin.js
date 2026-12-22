@@ -3,7 +3,7 @@
 /**
  * @fileoverview 动态皮肤配置模块
  */
-import { lib, game, ui, get, ai, _status } from "noname";
+import { get } from "noname";
 
 /**
  * @type {Object.<string, Object>}

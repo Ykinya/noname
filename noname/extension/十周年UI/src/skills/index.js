@@ -16,8 +16,6 @@ import { inheritSkill } from "./inherit.js";
 import { inheritSubSkill, factionOptimizeSkill } from "./sub-skills.js";
 
 // 导出各模块供外部使用
-export { animateSkill, baseSkill, inheritSubSkill };
-
 /**
  * 初始化技能模块
  * @description 注册所有技能到游戏系统

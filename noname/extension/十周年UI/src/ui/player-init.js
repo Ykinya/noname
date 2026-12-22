@@ -3,7 +3,7 @@
  * 提供玩家角色初始化相关功能，包括动态皮肤、手牌可见、角标等
  */
 
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get, _status } from "noname";
 import { element } from "../utils/element.js";
 import { updatePlayerOutcropAvatar } from "./outcropAvatar.js";
 
