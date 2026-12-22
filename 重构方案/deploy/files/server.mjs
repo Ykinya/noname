@@ -6,15 +6,17 @@ import fs from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { createContentHash } from "../../online/content-hash.mjs";
 import { createEngineOverlay } from "../../online/engine-patches.mjs";
 
 const list = value => (value ?? "").split(",").map(s => s.trim()).filter(Boolean);
 
 /** mediaRoot：图片、音频与代码分开存放时，代码目录里找不到的文件再到这里找 */
-export function createFilesServer({ root, mediaRoot = root, extensions = [], lobbyPath = "/lobby" }) {
+export function createFilesServer({ root, mediaRoot = root, extensions = [], lobbyPath = "/lobby", warm = false }) {
 	root = path.resolve(root);
 	mediaRoot = path.resolve(mediaRoot);
-	const overlay = createEngineOverlay(root);
+	const overlay = createEngineOverlay(root), contentHash = createContentHash(root);
+	if (warm) contentHash().catch(() => {}); // 启动时先算好，不让第一位玩家等
 
 	const resolveIn = (base, relative) => {
 		if (typeof relative !== "string" || relative.includes("\0")) throw new Error("EINVAL: invalid path");
@@ -56,6 +58,26 @@ if (/firefox/.test(ua)) {
 	document.getElementById("msg").textContent = "无名杀暂不支持 Firefox，请用 Edge 或 Chrome 打开。";
 } else {
 	try {
+		// 上次打开后一直没有进入游戏，多半是某个扩展出错：让玩家选择停用全部扩展再进。8 秒不选就照常启动
+		const query = new URLSearchParams(location.search);
+		let safe = query.has("safe");
+		if (!safe && localStorage.getItem("noname_boot_pending")) {
+			safe = await new Promise(choose => {
+				const msg = document.getElementById("msg");
+				msg.textContent = "上次没能进入游戏。";
+				for (const [text, value] of [["照常启动", false], ["安全模式：停用全部扩展", true]]) {
+					const button = document.createElement("button");
+					button.textContent = text;
+					button.style.cssText = "display:block;font:inherit;margin:1em 0;padding:.5em 1em";
+					button.onclick = () => choose(value);
+					msg.after(button);
+				}
+				setTimeout(choose, 8000, false);
+			});
+			document.querySelectorAll("button").forEach(b => b.remove());
+			document.getElementById("msg").textContent = "正在启动无名杀……";
+		}
+		localStorage.setItem("noname_boot_pending", "1");
 		if (!localStorage.getItem("noname_0.9_loadtime")) localStorage.setItem("noname_0.9_loadtime", "60000");
 		sessionStorage.setItem("canUseTs", "false");
 		const wait = req => new Promise((ok, no) => { req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error); });
@@ -72,6 +94,7 @@ if (/firefox/.test(ua)) {
 		const [saved, touched, lastIp] = await Promise.all(["extensions", "totouched", "last_ip"].map(key => wait(store.get(key))));
 		const old = Array.isArray(saved) ? saved : [];
 		for (const name of extensions) if (!old.includes(name)) store.put(true, "extension_" + name + "_enable");
+		if (safe) for (const name of [...old, ...extensions]) store.put(false, "extension_" + name + "_enable");
 		store.put([...new Set([...old, ...extensions])], "extensions");
 		if (!lastIp) store.put((location.protocol === "https:" ? "wss://" : "ws://") + location.host + lobbyPath, "last_ip");
 		if (!touched && "ontouchstart" in document) {
@@ -99,6 +122,8 @@ if (/firefox/.test(ua)) {
 				}
 				return send(200, JSON.stringify(result), { "Content-Type": "application/json; charset=utf-8" });
 			}
+			// 各扩展的版本要求与内容哈希，供浏览器做加载检查和联机比对
+			if (url.pathname === "/online/extensions.json") return send(200, JSON.stringify(await contentHash()), { "Content-Type": "application/json; charset=utf-8" });
 			const script = overlay(decodeURIComponent(url.pathname));
 			if (script !== null) {
 				const etag = `"${createHash("sha1").update(script).digest("base64url")}"`;
@@ -126,7 +151,7 @@ if (/firefox/.test(ua)) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const { GAME_ROOT = "/srv/game", MEDIA_ROOT, PORT = "8124", HOST = "0.0.0.0", EXTENSIONS, LOBBY_PATH } = process.env;
 	if (!fs.existsSync(path.join(GAME_ROOT, "noname.js"))) console.error(`警告：${GAME_ROOT} 里没有 noname.js，请检查 GAME_DIR 是否指向解压后的游戏目录`);
-	const server = createFilesServer({ root: GAME_ROOT, mediaRoot: MEDIA_ROOT || GAME_ROOT, extensions: list(EXTENSIONS), lobbyPath: LOBBY_PATH || "/lobby" });
+	const server = createFilesServer({ warm: true, root: GAME_ROOT, mediaRoot: MEDIA_ROOT || GAME_ROOT, extensions: list(EXTENSIONS), lobbyPath: LOBBY_PATH || "/lobby" });
 	server.listen(Number(PORT), HOST, () => console.log(`files 已启动，端口 ${PORT}`));
 	for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.close(() => process.exit(0)));
 }

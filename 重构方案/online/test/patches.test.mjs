@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { applyPatch, browserModule, createEngineOverlay, extensionPatches, patches } from "../engine-patches.mjs";
+import { applyPatch, browserModule, createEngineOverlay, extensionPatches, optionalPatches, patches } from "../engine-patches.mjs";
 
 const names = Object.keys(patches);
 function fakeGame(mutate = {}) {
@@ -78,7 +78,7 @@ test("E2：只有网络中断才延长等待", async () => {
 });
 
 test("E5：能用 cast 时只发一次；不能用、只有一人、或局域网直连时逐人发送", () => {
-	const [, to] = patches["noname/game/index.js"][2];
+	const [, to] = patches["noname/game/index.js"].find(([from]) => from.includes("lib.node.clients"));
 	class NodeWS { constructor(id) { this.wsid = id; } }
 	const run = (canCast, clients) => {
 		const out = [];
@@ -97,7 +97,7 @@ test("E5：能用 cast 时只发一次；不能用、只有一人、或局域网
 });
 
 test("发给浏览器的模块不含类型，也不引用 .ts", () => {
-	for (const file of ["client.ts", "protocol.ts"]) {
+	for (const file of ["client.ts", "protocol.ts", "extensions.ts"]) {
 		const code = browserModule(file);
 		assert.doesNotMatch(code, /\.ts"|^interface |^import type/m);
 	}
@@ -107,7 +107,7 @@ test("两份入口配置都转发了全部补丁文件", () => {
 	const deploy = path.join(import.meta.dirname, "../../deploy");
 	const caddy = fs.readFileSync(path.join(deploy, "Caddyfile"), "utf8").match(/@patched path (.+)/)[1].split(" ").sort();
 	const nginx = new RegExp(fs.readFileSync(path.join(deploy, "nginx.conf"), "utf8").match(/location ~ "(\^\/\(online.+)" \{/)[1]);
-	const files = [...names, ...Object.keys(extensionPatches)].map(name => "/" + name);
+	const files = [...names, ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name);
 	assert.deepEqual(caddy, [...files, "/online/*"].sort());
 	for (const file of [...files, "/online/client.js", "/online/protocol.js"]) assert.match(file, nginx);
 	assert.doesNotMatch("/noname/ui/index.js", nginx);
@@ -116,5 +116,5 @@ test("两份入口配置都转发了全部补丁文件", () => {
 test("真实游戏文件", { skip: !process.env.GAME_DIR && "未设置 GAME_DIR" }, () => {
 	// 重构后的十周年 UI 自带修复，不需要打补丁
 	const refactored = fs.existsSync(path.join(process.env.GAME_DIR, "extension/十周年UI/src/bridge/index.js"));
-	for (const name of [...names, ...(refactored ? [] : Object.keys(extensionPatches))]) applyPatch(name, fs.readFileSync(path.join(process.env.GAME_DIR, name), "utf8"));
+	for (const name of [...names, ...Object.keys(optionalPatches), ...(refactored ? [] : Object.keys(extensionPatches))]) applyPatch(name, fs.readFileSync(path.join(process.env.GAME_DIR, name), "utf8"));
 });

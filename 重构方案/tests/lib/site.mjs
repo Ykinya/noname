@@ -12,7 +12,7 @@ const TYPES = {
 };
 const isFile = file => fs.statSync(file, { throwIfNoEntry: false })?.isFile();
 
-export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false }) {
+export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions }) {
 	const roots = [path.resolve(code), path.resolve(media)];
 	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions });
 	await new Promise(resolve => files.listen(0, "127.0.0.1", resolve));
@@ -25,6 +25,12 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 		const pathname = decodeURIComponent(url.pathname);
 		const start = pathname === "/" && url.searchParams.get("play") !== "1";
 		const viaFiles = start || /^\/(start|checkFile|readFile|getFileList|writeFile|createDir|removeFile|removeDir|online\/.*)$/.test(pathname) || (overlay && files.handles(pathname));
+		if (tweakExtensions && pathname === "/online/extensions.json") {
+			// 测试用：改写扩展声明，模拟各种版本要求
+			return void fetch(`http://127.0.0.1:${filesPort}${pathname}`)
+				.then(r => r.json())
+				.then(data => (tweakExtensions(data), res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(data))));
+		}
 		if (viaFiles) {
 			const forward = http.request({ port: filesPort, host: "127.0.0.1", path: start ? "/start" : req.url, method: req.method, headers: req.headers }, r => {
 				res.writeHead(r.statusCode, r.headers);

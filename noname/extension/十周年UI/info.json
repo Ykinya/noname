@@ -6,6 +6,9 @@
 	"forumURL": "",
 	"version": "1.5.2",
 	"minNonameVersion": "1.11.6.1",
+	"maxTestedVersion": "1.11.6.2",
+	"level": "ui",
+	"affectsRules": false,
 	"importConfig": [
 		{
 			"name": "骨骼包",

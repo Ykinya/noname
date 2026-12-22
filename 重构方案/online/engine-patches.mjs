@@ -11,7 +11,9 @@ import { stripTypeScriptTypes } from "node:module";
  */
 export const patches = {
 	"noname/game/index.js": [
-		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\n`],
+		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\nimport { currentRules } from "/online/extensions.js";\n`],
+		// E8 房主把自己的规则清单随房间配置公布，成员进房间前据此比较
+		[`        lib.configOL.version = lib.versionOL;\n        for (let i in lib.cardPackList) {`, `        lib.configOL.version = lib.versionOL;\n        lib.configOL.rules = currentRules(lib);\n        for (let i in lib.cardPackList) {`],
 		// E1 用能自动恢复的连接替身
 		[`game.ws = new WebSocket(url);`, `game.ws = createOnlineSocket(url, { isAuto: () => !!_status.auto, toggleAuto: () => ui.click.auto() });`],
 		// E5 广播只序列化一次、只上传一次，由网关分发。原来有几位玩家就重复几次，全压在房主的上传带宽上
@@ -135,6 +137,20 @@ export const patches = {
 	],
 };
 
+/** 可有可无的功能，每个文件各自独立：对不上就用原文件，不影响断线恢复 */
+export const optionalPatches = {
+	"noname/init/import.js": [
+		// E7 加载扩展前检查 info.json 写明的最低版本，不满足就跳过
+		[`import { _status } from "../status/index.js";\n`, `import { _status } from "../status/index.js";\nimport { shouldSkip } from "/online/extensions.js";\n`],
+		[`  if (!game.hasExtension(name) && !lib.config.all.stockextension.includes(name)) {`, `  if (!game.hasExtension(name) && !lib.config.all.stockextension.includes(name) || game.hasExtension(name) && await shouldSkip(name, lib.version)) {`],
+	],
+	"noname/ui/click/index.js": [
+		// E9 进房间前比较规则清单
+		[`import { game } from "../../game/index.js";\n`, `import { game } from "../../game/index.js";\nimport { confirmRoom } from "/online/extensions.js";\n`],
+		[`      if (!_status.enteringroom) {\n        _status.enteringroom = true;`, `      if (!_status.enteringroom) {\n        if (!this.roomempty && !confirmRoom(lib, this.config)) return;\n        _status.enteringroom = true;`],
+	],
+};
+
 /** 原版十周年 UI 的联机缺陷修复。每个文件各自独立，对不上就用原文件；没装这个扩展则忽略。重构后的版本自带这些修复，不需要打。 */
 export const extensionPatches = {
 	"extension/十周年UI/src/core/decadeUI.js": [
@@ -155,7 +171,7 @@ export const extensionPatches = {
 
 export function applyPatch(file, source) {
 	let text = source.replaceAll("\r\n", "\n");
-	for (const [from, to] of patches[file] ?? extensionPatches[file]) {
+	for (const [from, to] of patches[file] ?? optionalPatches[file] ?? extensionPatches[file]) {
 		const found = text.split(from).length - 1;
 		if (found !== 1) throw new Error(`${file}：补丁位置应有 1 处，实际 ${found} 处`);
 		text = text.replace(from, () => to);
@@ -163,7 +179,7 @@ export function applyPatch(file, source) {
 	return text;
 }
 
-const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts" };
+const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts" };
 
 /** 浏览器不认识 .ts，去掉类型并改写互相引用的扩展名 */
 export function browserModule(file) {
@@ -179,7 +195,7 @@ export function createEngineOverlay(root, warn = console.error) {
 	let cache = { stamp: "", files: new Map(), patched: false };
 	const load = () => {
 		const names = Object.keys(patches);
-		const extras = Object.keys(extensionPatches).filter(name => fs.existsSync(path.join(root, name)));
+		const extras = [...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].filter(name => fs.existsSync(path.join(root, name)));
 		const stamp = [...names, ...extras].map(name => fs.statSync(path.join(root, name), { throwIfNoEntry: false })?.mtimeMs).join();
 		if (stamp === cache.stamp) return cache;
 		const files = new Map(names.map(name => ["/" + name, fs.readFileSync(path.join(root, name), "utf8")]));
@@ -195,17 +211,17 @@ export function createEngineOverlay(root, warn = console.error) {
 		for (const name of extras) {
 			const source = fs.readFileSync(path.join(root, name), "utf8");
 			files.set("/" + name, source);
-			if (refactored) continue;
+			if (refactored && extensionPatches[name]) continue;
 			try {
 				files.set("/" + name, applyPatch(name, source));
 			} catch (e) {
-				warn(`十周年 UI 的联机修复未生效：${e.message}`);
+				warn(`${extensionPatches[name] ? "十周年 UI 的联机修复" : "扩展检查"}未生效：${e.message}`);
 			}
 		}
 		for (const [url, file] of Object.entries(modules)) files.set(url, browserModule(file));
 		return (cache = { stamp, files, patched });
 	};
-	const handled = new Set([...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(extensionPatches)].map(name => "/" + name)]);
+	const handled = new Set([...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)]);
 	const overlay = pathname => (handled.has(pathname) ? (load().files.get(pathname) ?? null) : null);
 	overlay.status = () => load().patched;
 	return overlay;

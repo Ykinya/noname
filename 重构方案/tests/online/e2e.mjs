@@ -5,6 +5,7 @@
 //   grace     断线超过保留时间，AI 接管；恢复后自动回到原座位
 //   hostdrop  房主断线 18 秒，没有人被踢或被托管
 //             [--players 8 --members 7 --seconds 25]
+//   rules     扩展检查：内容不一致时列出差异、由玩家决定；版本不够的扩展被跳过，游戏照常进入
 //   play      不断线，打完若干回合，比较每位玩家看到的局面，并统计流量
 import os from "node:os";
 import path from "node:path";
@@ -23,11 +24,11 @@ const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).to
 const gateway = createGateway({ port: 0, ...(scenario === "grace" && { peerGraceMs: 4000 }) });
 const gatewayPort = await gateway.start();
 
-async function join(name) {
-	const site = await createSite({ code, media, gatewayPort });
+async function join(name, options = {}) {
+	const site = await createSite({ code, media, gatewayPort, ...options });
 	const page = await launch({ images: !!args.out });
-	page.onDialog = text => !/是否要信任|邀请链接/.test(text);
-	const p = { name, site, page, run: page.run, until: page.until };
+	const p = { name, site, page, run: page.run, until: page.until, acceptDifferent: false };
+	page.onDialog = text => (/内容不一致/.test(text) ? p.acceptDifferent : !/是否要信任|邀请链接/.test(text));
 	// 房主实际发出的消息，用来换算“不合并广播”要多少
 	p.sent = [];
 	await page.send("Network.enable");
@@ -58,6 +59,38 @@ const finish = async bad => {
 setTimeout(() => (log("总时限已到"), finish(true)), 170_000).unref();
 
 try {
+	if (scenario === "rules") {
+		const outdated = data => (data.extensions["十周年UI"].info.minNonameVersion = "99.0");
+		everyone.push(...(await Promise.all([join("房主"), join("同配置"), join("多装扩展", { extensions: ["十周年UI", "3D精选"] }), join("扩展过旧", { tweakExtensions: outdated })])));
+		const [host, same, extra, old] = everyone;
+		await host.run(`setTimeout(() => { lib.configOL.mode = "identity"; game.send("server", "create", game.onlineKey, get.connectNickname(), lib.config.connect_avatar); }, 0)`);
+		await host.until("_status.waitingForPlayer", "房间建好");
+		const room = await host.run("return game.roomId");
+		const rules = await host.run("return JSON.stringify(lib.configOL.rules)");
+		log("房主公布：", rules);
+		const enter = async p => {
+			await p.until(`ui.rooms.some(r => r.key === "${room}" && r.config?.rules)`, "看到房间");
+			await p.run(`setTimeout(() => ui.click.connectroom.call(ui.rooms.find(r => r.key === "${room}")), 0)`);
+			await sleep(1500);
+			return p.run("return !!(game.connectPlayers && game.online && _status.waitingForPlayer)");
+		};
+		const asked = p => p.page.dialogs.filter(d => /内容不一致/.test(d));
+		const result = {};
+		result.房主有哈希 = /^[0-9a-f]{64}$/.test(JSON.parse(rules).hash);
+		result.相同配置直接进 = (await enter(same)) && !asked(same).length;
+		result.不同时先询问 = !(await enter(extra)) && asked(extra).length === 1;
+		log("提示内容：", JSON.stringify(asked(extra)[0]));
+		result.列出扩展名 = /你多启用了扩展.*3D精选/.test(asked(extra)[0] ?? "");
+		extra.acceptDifferent = true;
+		result.确认后能进 = await enter(extra);
+		const alerted = old.page.dialogs.find(d => /《十周年UI》需要无名杀 99\.0/.test(d));
+		log("旧版提示：", alerted);
+		result.过旧扩展被跳过 = !!alerted && !(await old.run("return !!window.decadeUI"));
+		result.跳过后仍能联机 = (await enter(old)) && !asked(old).length;
+		const bad = Object.values(result).includes(false);
+		log(bad ? "✖" : "✔", scenario, JSON.stringify(result));
+		await finish(bad);
+	}
 	const count = Number(args.members ?? 1);
 	everyone.push(...(await Promise.all(["房主", ...Array.from({ length: count }, (_, i) => `成员${i + 1}`)].map(join))));
 	const [host, ...members] = everyone, [member] = members;
