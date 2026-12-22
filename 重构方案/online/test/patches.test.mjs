@@ -95,5 +95,7 @@ test("两份入口配置都转发了全部补丁文件", () => {
 });
 
 test("真实游戏文件", { skip: !process.env.GAME_DIR && "未设置 GAME_DIR" }, () => {
-	for (const name of [...names, ...Object.keys(extensionPatches)]) applyPatch(name, fs.readFileSync(path.join(process.env.GAME_DIR, name), "utf8"));
+	// 重构后的十周年 UI 自带修复，不需要打补丁
+	const refactored = fs.existsSync(path.join(process.env.GAME_DIR, "extension/十周年UI/src/bridge/index.js"));
+	for (const name of [...names, ...(refactored ? [] : Object.keys(extensionPatches))]) applyPatch(name, fs.readFileSync(path.join(process.env.GAME_DIR, name), "utf8"));
 });

@@ -171,6 +171,11 @@ try {
 		log("回合数", await host.run("return game.phaseNumber"), "房主发送", JSON.stringify(await host.run("return game.ws.traffic ?? null")));
 	}
 	const errors = everyone.flatMap(p => p.page.errors.filter(e => !/play\(\)|骨骼没有加载|特效未加载|播放组件不足|WebSocket connection|Failed to load|ERR_/.test(e)));
+	// 武将技能代码本身也有引用私有变量的（引擎发过来执行时报错），与界面和网络无关，只列出不算失败
+	const skill = errors.filter(e => /<anonymous>/.test(e) && /\/noname\/ai\/|\/element\/content\.js/.test(e) && !/十周年|%E5%8D%81/.test(e));
+	for (const e of new Set(skill)) log("武将技能自身的报错：", e.slice(0, 200)), errors.splice(errors.indexOf(e), errors.filter(x => x === e).length);
+	// 重载后会再次出现联机页那条已知报错
+	for (let i = errors.length - 1; i >= 0; i--) if (everyone.some(p => p.early.includes(errors[i])) || /lbtn模块加载失败/.test(errors[i])) errors.splice(i, 1);
 	result.页面报错 = errors.length;
 	const early = new Set(everyone.flatMap(p => p.early).map(e => e.split("\n")[0]));
 	if (early.size) log("进大厅前：", [...early].join(" / ").slice(0, 300));

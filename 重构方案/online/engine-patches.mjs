@@ -41,6 +41,71 @@ export const patches = {
 			`} else if (config.id && lib.playerOL && lib.playerOL[config.id]) {`,
 			`} else if (config.id && lib.playerOL && lib.playerOL[config.id] && config.onlineKey && lib.playerOL[config.id].ws?.onlineKey === config.onlineKey) {`,
 		],
+		// E6 回到座位时不丢变化。原流程：房主发出快照后，要等对方加载完模式、回报 reinited 才恢复向他广播，
+		//    这段时间牌局的变化全部丢失，之后双方局面不一致。改为：房主立即恢复广播，对方先排队，重建完牌局再依次执行。
+		[
+			`            _status.postReconnect
+          );
+        } else if (version != lib.versionOL) {`,
+			`            _status.postReconnect
+          );
+          if (config.queuesWhileRestoring) this.inited = true;
+        } else if (version != lib.versionOL) {`,
+		],
+		[
+			`              _status.postReconnect
+            );
+            game.log("玩家 ", \`#y`,
+			`              _status.postReconnect
+            );
+            if (config.queuesWhileRestoring) this.inited = true;
+            game.log("玩家 ", \`#y`,
+		],
+		[`            versionLocal: lib.version,\n            extension: `, `            versionLocal: lib.version,\n            queuesWhileRestoring: true,\n            extension: `],
+		[
+			`          this.send("heartbeat");
+          return;
+        }
+        var message;`,
+			`          this.send("heartbeat");
+          return;
+        }
+        if (_status.restoringMessages) {
+          _status.restoringMessages.push(messageevent);
+          return;
+        }
+        var message;`,
+		],
+		[
+			`        lib.vcardOL = {};
+        game.loadModeAsync(config.mode, function(mode) {`,
+			`        lib.vcardOL = {};
+        _status.restoringMessages = [];
+        game.loadModeAsync(config.mode, function(mode) {`,
+		],
+		[
+			`          ui.updatehl();
+          ui.create.connecting(true);
+        });
+      },
+      exec: function(func) {`,
+			`          ui.updatehl();
+          ui.create.connecting(true);
+          setTimeout(function() {
+            var waiting = _status.restoringMessages;
+            delete _status.restoringMessages;
+            for (var message of waiting) {
+              try {
+                lib.element.ws.onmessage.call(game.ws, message);
+              } catch (e) {
+                console.error(e);
+              }
+            }
+          }, 0);
+        });
+      },
+      exec: function(func) {`,
+		],
 	],
 	"mode/connect.js": [
 		// E4 被动掉出对局并重载后，自动重新连接，不用再点一次；同时跳过“是否输入邀请链接”的询问，它会挡住重连
