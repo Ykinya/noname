@@ -1,0 +1,33 @@
+# 测试说明
+
+需要 Node 22.18 以上，以及 Edge 或 Chrome。图片和音频从 `D:\claude\noname` 读取，放在别处时用环境变量 `GAME_DIR` 指定。测试用临时的浏览器配置，不影响你自己的浏览器；只监听本机端口。
+
+首次运行联机和压测前，先装网关唯一的依赖：
+
+```powershell
+npm ci --prefix "D:\claude-work\重构方案\online"
+```
+
+以下命令都在 `D:\claude-work\重构方案` 目录下执行。
+
+| 测什么 | 命令 | 用时 |
+|---|---|---|
+| 网关、补丁、扩展检查的单元测试 | `npm test --prefix online` | 20 秒 |
+| 结算对照：十周年 UI 与引擎原版逐行比较 | `node tests/parity/run.mjs --games 200 --seed 2000 --workers 8 --a off --b new` | 12 分钟 |
+| 皮肤截图对照（原版 / 现在） | `node tests/visual/run.mjs --a old --b new --out 截图目录` | 1 分钟 |
+| 样式等价：同一画面换样式表，逐元素比较 | `node tests/visual/css-swap.mjs` | 1.5 分钟 |
+| 模拟真人点击：选将、出牌、技能按钮、武将面板 | `node tests/visual/interact.mjs` | 1 分钟 |
+| 覆写登记核对 | `node tests/overrides/check.mjs` | 40 秒 |
+| 模块引用；加 `--unused` 列出没用到的代码 | `node tests/static/modules.mjs` | 1 秒 |
+| 广播函数有没有引用接收方没有的变量 | `node --expose-internals tests/static/broadcast.mjs` | 1 秒 |
+| 真机联机场景：`blips` `pending` `grace` `hostdrop` `timeout` `timeout-select` `rules` `play` | `node tests/online/e2e.mjs blips` | 各 0.5–1 分钟 |
+| 起始页与安全模式 | `node tests/online/startpage.mjs` | 20 秒 |
+| WebP | `node tests/visual/webp.mjs D:\claude-work\webp` | 40 秒 |
+| 压测 | `node tests/load/run.mjs --minutes 60` | 自定 |
+
+说明：
+
+- **结算对照**里 `off` 是关闭十周年 UI，`new` 是当前代码，`old` 是原版。对局由 AI 打，随机数固定，所以两边应当逐行相同。
+- 对照时有几处差异会先抹平，因为它们不是结算：手牌的排列顺序、“新杀”等武将名前缀、引擎多打的一行空“获得了”。
+- 皮肤截图对照里，手杀的对局计时和 online 面板的随机等级每次都不同，偶尔会报 1 处差异；以“样式等价”的结果为准。
+- 真机场景同时开很多个会让电脑过载，个别玩家会因此超时。建议一次不超过 6 个。

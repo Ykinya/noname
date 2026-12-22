@@ -61,7 +61,7 @@ export const patches = {
 			`} else if (config.id && lib.playerOL && lib.playerOL[config.id]) {`,
 			`} else if (config.id && lib.playerOL && lib.playerOL[config.id] && config.onlineKey && lib.playerOL[config.id].ws?.onlineKey === config.onlineKey) {`,
 		],
-		// E6 回到座位时不丢变化。原流程：房主发出快照后，要等对方加载完模式、回报 reinited 才恢复向他广播，
+		// E10 回到座位时不丢变化。原流程：房主发出快照后，要等对方加载完模式、回报 reinited 才恢复向他广播，
 		//    这段时间牌局的变化全部丢失，之后双方局面不一致。改为：房主立即恢复广播，对方先排队，重建完牌局再依次执行。
 		[
 			`            _status.postReconnect

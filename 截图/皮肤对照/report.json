@@ -1,0 +1,72 @@
+[
+	{
+		"style": "on",
+		"ratio": 0,
+		"elements": 2492,
+		"changed": []
+	},
+	{
+		"style": "off",
+		"ratio": 0.018128351540494532,
+		"elements": 2586,
+		"changed": [
+			{
+				"元素": "body>5>1>8>2.time",
+				"原": [
+					"inset-inline-end:77.7031px",
+					"right:77.7031px",
+					"width:56.2969px"
+				],
+				"现": [
+					"inset-inline-end:83.0469px",
+					"right:83.0469px",
+					"width:50.9531px"
+				]
+			}
+		]
+	},
+	{
+		"style": "othersOff",
+		"ratio": 0.00029905070570854567,
+		"elements": 2499,
+		"changed": []
+	},
+	{
+		"style": "onlineUI",
+		"ratio": 0.0003782863627766219,
+		"elements": 2547,
+		"changed": [
+			{
+				"元素": "面板 body>5>12>0>0>1>1.wanjia",
+				"原": [
+					"bottom:-116px",
+					"height:20px",
+					"inset-block-end:-116px",
+					"inset-inline-end:10.0469px",
+					"right:10.0469px",
+					"width:144.953px"
+				],
+				"现": [
+					"bottom:-123px",
+					"height:27px",
+					"inset-block-end:-123px",
+					"inset-inline-end:7.65625px",
+					"right:7.65625px",
+					"width:147.344px"
+				]
+			}
+		]
+	},
+	{
+		"style": "babysha",
+		"ratio": 0,
+		"elements": 2511,
+		"changed": []
+	},
+	{
+		"style": "codename",
+		"ratio": 0,
+		"elements": 2490,
+		"changed": []
+	}
+]

@@ -124,7 +124,7 @@ try {
 	// 记下是谁触发了重载，平时用不到，偶发问题靠它定位
 	for (const p of everyone) await p.run(`const { reload } = game; game.reload = function () { console.debug("RELOAD " + new Error().stack + " | ws " + game.ws?.readyState + " mode " + game.ws?.mode + " linked " + game.ws?.linked); return reload.apply(this, arguments); };`);
 	const seat = await member.run("return game.onlineID");
-	await host.run("setTimeout(() => game.resume(), 0)");
+	await host.run("setTimeout(() => ui.connectStartButton.dispatchEvent(new MouseEvent('click', { bubbles: true })), 0)");
 	for (const m of members) await m.until("_status.gameStarted", "开局");
 	const mute = p => p.run("const { send } = game; game.send = function (type) { return type === 'result' || type === 'tempResult' ? undefined : send.apply(this, arguments); }");
 	if (scenario === "timeout-select") await mute(member); // 从选将开始就不作答
@@ -168,7 +168,7 @@ try {
 		await member.run("_status.auto = false");
 		await asked(member);
 		member.site.cut();
-		await sleep(1500);
+		await sleep(args.out ? 3500 : 1500);
 		log("房主看到：", await notice(host), "｜成员看到：", await notice(member));
 		if (args.out) await member.page.screenshot(path.join(out, "断线提示-成员.png")), await host.page.screenshot(path.join(out, "断线提示-房主.png"));
 		await sleep(17_000);
