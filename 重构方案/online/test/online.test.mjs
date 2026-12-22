@@ -1,0 +1,385 @@
+// 真实网络上的端到端测试：网关 + 浏览器替身（在 Node 里用最少的浏览器环境运行），中间隔一个能制造断网的代理。
+import assert from "node:assert/strict";
+import net from "node:net";
+import { afterEach, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { WebSocket as NodeWS, WebSocketServer } from "ws";
+import { createGateway } from "../gateway.ts";
+import { ReplayBuffer } from "../protocol.ts";
+
+// ── 最少的浏览器环境 ──
+const target = () => Object.assign(new EventTarget(), { visibilityState: "visible" });
+globalThis.document = Object.assign(target(), {
+	body: { appendChild() {} },
+	createElement: () => ({ style: {}, setAttribute() {}, remove() {}, textContent: "" }),
+});
+globalThis.window = Object.assign(target(), { setTimeout, setInterval });
+globalThis.sessionStorage = { data: {}, setItem(k, v) { this.data[k] = v; } };
+const { createOnlineSocket, REJOIN_FLAG } = await import("../client.ts");
+
+const cleanups = [];
+afterEach(async () => {
+	sessionStorage.data = {};
+	for (const fn of cleanups.splice(0).reverse()) await fn();
+});
+const until = async (condition, what, ms = 4000) => {
+	const start = Date.now();
+	while (!condition()) {
+		if (Date.now() - start > ms) assert.fail(`等待超时：${what}`);
+		await sleep(5);
+	}
+};
+
+async function gateway(options = {}) {
+	const g = createGateway({ port: 0, heartbeatMs: 50, quietMs: 150, deadMs: 400, peerGraceMs: 1500, hostGraceMs: 1500, ...options });
+	const port = await g.start();
+	cleanups.push(() => g.stop());
+	return port;
+}
+
+/** 可断网的 TCP 代理。cut：连接全部断开且拒绝新连接；freeze：连接还在，但数据不通 */
+async function flakyNet(port) {
+	const pairs = new Set(), all = new Set();
+	const state = { down: false, frozen: false };
+	const server = net.createServer(client => {
+		if (state.down) return client.destroy();
+		const up = net.connect(port, "127.0.0.1");
+		const pair = [client, up];
+		pairs.add(pair);
+		pair.forEach(s => all.add(s));
+		for (const [a, b] of [[client, up], [up, client]]) {
+			a.on("data", d => !pair.frozen && b.write(d));
+			a.on("error", () => {});
+			a.on("close", () => { if (!pair.frozen) b.destroy(); pairs.delete(pair); });
+		}
+	});
+	await new Promise(r => server.listen(0, "127.0.0.1", r));
+	const cut = () => { state.down = true; for (const p of pairs) p.forEach(s => s.destroy()); };
+	cleanups.push(() => { cut(); all.forEach(s => s.destroy()); server.close(); });
+	return {
+		port: server.address().port,
+		cut,
+		restore: () => { state.down = false; },
+		blip: () => { cut(); state.down = false; },
+		freezeExisting: () => { for (const p of pairs) p.frozen = true; },
+	};
+}
+
+/** 模拟引擎的一端：收到 roomlist 后报上凭据 */
+async function player(port, key, hooks = {}) {
+	const p = { log: [], key, auto: false, toggles: 0, closed: null, opens: 0 };
+	p.ws = createOnlineSocket(`ws://127.0.0.1:${port}/lobby`, { isAuto: () => p.auto, toggleAuto: () => { p.auto = !p.auto; p.toggles++; }, ...hooks });
+	p.ws.onopen = () => p.opens++;
+	p.ws.onclose = e => (p.closed = e);
+	p.ws.onerror = () => (p.error = true);
+	p.ws.onmessage = e => {
+		const m = JSON.parse(e.data);
+		p.log.push(m);
+		if (m[0] === "roomlist") p.say("server", "key", [key, "v"]);
+	};
+	p.say = (...a) => p.ws.send(JSON.stringify(a));
+	p.got = type => p.log.filter(m => m[0] === type);
+	p.last = type => p.got(type).at(-1);
+	cleanups.push(() => p.ws.close());
+	await until(() => p.last("roomlist") || p.closed, "roomlist");
+	return p;
+}
+
+/** 旧版客户端 */
+async function legacy(port, key) {
+	const p = { log: [] };
+	p.ws = new NodeWS(`ws://127.0.0.1:${port}/lobby`);
+	p.ws.on("message", d => {
+		const text = d.toString();
+		if (text === "heartbeat") return p.ws.send("heartbeat");
+		p.log.push(JSON.parse(text));
+	});
+	p.ws.on("close", () => (p.closed = true));
+	p.say = (...a) => p.ws.send(JSON.stringify(a));
+	p.got = type => p.log.filter(m => m[0] === type);
+	p.last = type => p.got(type).at(-1);
+	cleanups.push(() => p.ws.terminate());
+	await until(() => p.last("roomlist"), "roomlist");
+	p.say("server", "key", [key, "v"]);
+	return p;
+}
+
+async function room(host, members, config = {}) {
+	host.say("server", "create", host.key, "房主", "caocao");
+	await until(() => host.last("createroom"), "createroom");
+	host.say("server", "config", { observe: false, ...config });
+	const id = host.last("createroom")[1];
+	for (const m of members) {
+		const n = host.got("onconnection").length;
+		await until(() => m.last("updaterooms")?.[1].some(r => r[4] === id), "房间出现在列表里");
+		m.say("server", "enter", id, "成员", "liubei");
+		await until(() => host.got("onconnection").length > n, "onconnection");
+		m.connId = host.last("onconnection")[1];
+	}
+	return id;
+}
+const toMember = (host, m, ...msg) => host.say("server", "send", m.connId, JSON.stringify(msg));
+
+test("重放缓冲：补发、确认、超出上限", () => {
+	const b = new ReplayBuffer(3, 100);
+	for (const p of ["a", "b", "c"]) b.push(p);
+	assert.deepEqual(b.since(1).map(f => f.p), ["b", "c"]);
+	assert.deepEqual(b.since(3), []);
+	b.push("d");
+	assert.equal(b.since(0), null, "最早的已丢弃");
+	assert.equal(b.since(5), null, "序号超前");
+	b.ack(4);
+	assert.deepEqual(b.since(4), []);
+	assert.equal(b.since(3), null);
+	b.push("x".repeat(200));
+	assert.equal(b.since(4), null, "单条就超过上限");
+});
+
+test("反复断网：双向消息不丢、不重、不乱序，引擎没有感知", async () => {
+	const port = await gateway();
+	const hostNet = await flakyNet(port), memberNet = await flakyNet(port);
+	const host = await player(hostNet.port, "HOST"), m = await player(memberNet.port, "MEMBER");
+	await room(host, [m]);
+	const N = 400;
+	for (let i = 0; i < N; i++) {
+		toMember(host, m, "down", i);
+		m.say("up", i);
+		if (i % 20 === 10) memberNet.blip();
+		if (i % 50 === 25) hostNet.blip();
+		if (i % 5 === 0) await sleep(4);
+	}
+	await until(() => m.got("down").length >= N && host.got("onmessage").length >= N, "全部送达", 15000);
+	await sleep(100);
+	const expected = Array.from({ length: N }, (_, i) => i);
+	assert.deepEqual(m.got("down").map(x => x[1]), expected);
+	assert.deepEqual(host.got("onmessage").map(x => JSON.parse(x[2])[1]), expected);
+	assert.equal(m.closed ?? host.closed, null);
+	assert.deepEqual([m.opens, host.opens, host.got("onclose").length], [1, 1, 0]);
+});
+
+test("断网超过保留时间：房主收到离线，本人回来后走重载并标记自动重连", async () => {
+	const port = await gateway({ peerGraceMs: 300 });
+	const n = await flakyNet(port);
+	const host = await player(port, "HOST"), m = await player(n.port, "MEMBER");
+	await room(host, [m], { gameStarted: false });
+	n.cut();
+	await until(() => host.last("onclose"), "onclose");
+	assert.equal(host.last("onclose")[1], m.connId);
+	assert.equal(m.closed, null, "网络没恢复前不重载，否则会打开浏览器的错误页");
+	n.restore();
+	await until(() => m.closed, "onclose");
+	assert.equal(m.closed.reason, "resume-failed");
+	assert.equal(sessionStorage.data[REJOIN_FLAG], "1");
+});
+
+test("短暂断网时房主收到状态变化，但不会收到离线", async () => {
+	const port = await gateway();
+	const n = await flakyNet(port);
+	const host = await player(port, "HOST"), m = await player(n.port, "MEMBER");
+	await room(host, [m]);
+	const asked = Date.now();
+	assert.equal(host.ws.holdFor(m.connId, asked, 1000), 0, "在线时不延长");
+	n.cut();
+	await until(() => host.ws.holdFor(m.connId, asked, 1000) === 1000, "断线期间继续等");
+	n.restore();
+	await until(() => m.ws.linked, "恢复", 8000);
+	await until(() => { const h = host.ws.holdFor(m.connId, asked, 60000); return h > 58000 && h <= 60000; }, "恢复后重新计时");
+	assert.equal(host.ws.holdFor(m.connId, Date.now() + 5, 1000), 0, "恢复之后的新问题正常计时");
+	assert.equal(host.got("onclose").length, 0);
+});
+
+test("网络假死（连接还在但不通）也能发现并恢复", async () => {
+	const port = await gateway({ peerGraceMs: 8000 });
+	const n = await flakyNet(port);
+	const host = await player(port, "HOST"), m = await player(n.port, "MEMBER");
+	await room(host, [m]);
+	n.freezeExisting();
+	await until(() => host.ws.holdFor(m.connId, 0, 1000) === 1000, "发现假死");
+	toMember(host, m, "while-frozen");
+	await until(() => m.last("while-frozen"), "恢复后补发", 8000);
+	assert.equal(m.closed, null);
+});
+
+test("房主断网：房间保留；到期后解散", async () => {
+	const port = await gateway({ hostGraceMs: 2500 });
+	const n = await flakyNet(port);
+	const host = await player(n.port, "HOST"), m = await player(port, "MEMBER");
+	await room(host, [m]);
+	n.cut();
+	await sleep(250);
+	m.say("up", 1);
+	assert.equal(m.got("selfclose").length, 0);
+	n.restore();
+	await until(() => host.last("onmessage"), "房主恢复后收到期间的消息");
+	n.cut();
+	await until(() => m.last("selfclose"), "解散");
+});
+
+test("开局后刷新页面：不允许旁观的房间也能回来，且旧连接先结清", async () => {
+	const port = await gateway();
+	const host = await player(port, "HOST"), m = await player(port, "MEMBER");
+	const id = await room(host, [m]);
+	host.say("server", "config", { observe: false, gameStarted: true });
+	const again = await player(port, "MEMBER"); // 旧页面的连接还没断
+	again.say("server", "enter", id, "成员", "liubei");
+	await until(() => host.got("onconnection").length === 2, "再次进入");
+	assert.deepEqual(host.log.filter(x => ["onconnection", "onclose"].includes(x[0])).map(x => x[0]), ["onconnection", "onclose", "onconnection"]);
+	await until(() => m.closed, "旧页面关闭");
+	assert.equal(sessionStorage.data[REJOIN_FLAG], undefined, "被自己的新页面取代，不应再抢回来");
+	const stranger = await player(port, "OTHER");
+	stranger.say("server", "enter", id, "路人", "x");
+	await until(() => stranger.last("enterroomfailed"), "陌生人被拒");
+});
+
+test("主动离开立即生效，不占座位", async () => {
+	const port = await gateway({ peerGraceMs: 60000 });
+	const host = await player(port, "HOST"), m = await player(port, "MEMBER");
+	await room(host, [m]);
+	const leaving = Object.assign(new Event("pagehide"), { persisted: false });
+	m.ws.leave(leaving);
+	await until(() => host.last("onclose"), "onclose", 500);
+	await sleep(20);
+	assert.equal(m.closed, null, "离开页面时不触发引擎的 onclose");
+});
+
+test("房主断开超时玩家：开局后自动重连，开局前（踢人）不重连", async () => {
+	const port = await gateway();
+	const host = await player(port, "HOST"), kicked = await player(port, "A"), late = await player(port, "B");
+	await room(host, [kicked, late]);
+	host.say("server", "close", kicked.connId);
+	await until(() => kicked.closed, "踢出");
+	assert.equal(sessionStorage.data[REJOIN_FLAG], undefined);
+	host.say("server", "config", { gameStarted: true });
+	host.say("server", "close", late.connId);
+	await until(() => late.closed, "超时断开");
+	assert.equal(sessionStorage.data[REJOIN_FLAG], "1");
+	assert.equal(host.got("onclose").length, 2);
+});
+
+test("凭据不外泄；房间号为纯数字且不能反推；房主可凭房间号重开", async () => {
+	const port = await gateway();
+	const host = await player(port, "HOSTSECRET"), m = await player(port, "MEMBERSECRET");
+	const spy = await player(port, "SPY"), old = await legacy(port, "OLDSECRET");
+	host.say("server", "events", { utc: Date.now() + 1e6, day: 1, hour: 1, content: "约战", nickname: "n" }, "HOSTSECRET");
+	await until(() => spy.last("updateevents")?.[1].length, "约战");
+	m.say("server", "events", spy.last("updateevents")[1][0].id, "MEMBERSECRET", "join");
+	const id = await room(host, [m]);
+	await until(() => spy.last("updaterooms")[1].some(r => r[4] === id && r[3] === 2), "房间列表");
+	await until(() => spy.last("updateevents")[1][0].members.length === 2, "加入约战");
+	for (const viewer of [spy, m, old]) for (const secret of ["HOSTSECRET", "MEMBERSECRET", "SPY", "OLDSECRET"]) {
+		if (viewer.key === secret || (viewer === old && secret === "OLDSECRET")) continue;
+		assert.ok(!JSON.stringify(viewer.log).includes(secret), `泄露了 ${secret}`);
+	}
+	assert.match(id, /^\d+$/);
+	assert.ok(host.got("updateevents").some(e => e[1][0]?.creator === "HOSTSECRET"), "本人能认出自己的约战");
+	host.ws.close();
+	await until(() => m.last("selfclose"), "解散");
+	const again = await player(port, "HOSTSECRET");
+	again.say("server", "enter", id, "房主", "caocao");
+	await until(() => again.last("createroom"), "重开");
+	assert.equal(again.last("createroom")[1], id);
+	spy.say("server", "enter", "123", "x", "x");
+	await until(() => spy.last("enterroomfailed"), "不存在的房间");
+});
+
+test("伪造凭据不能接管会话", async () => {
+	const port = await gateway();
+	const host = await player(port, "HOST"), m = await player(port, "MEMBER");
+	await room(host, [m]);
+	const raw = new NodeWS(`ws://127.0.0.1:${port}/lobby?nv=2`);
+	const frames = [];
+	raw.on("message", d => frames.push(JSON.parse(d)));
+	await until(() => frames[0]?.t === "hi", "hi");
+	raw.send(JSON.stringify({ t: "hello", v: 2, resume: { connId: m.connId, token: "x".repeat(32), ack: 0 } }));
+	await until(() => frames.some(f => f.t === "welcome"), "welcome");
+	assert.equal(frames.find(f => f.t === "welcome").resumed, false);
+	toMember(host, m, "still-mine");
+	await until(() => m.last("still-mine"), "原主不受影响");
+	raw.terminate();
+});
+
+test("新旧客户端可以同房间；旧客户端断开立即算离线", async () => {
+	const port = await gateway();
+	const host = await player(port, "HOST"), old = await legacy(port, "OLD");
+	await room(host, [old]);
+	toMember(host, old, "hello");
+	await until(() => old.last("hello"), "转发");
+	old.say("result", 7);
+	await until(() => host.last("onmessage"), "回应");
+	assert.equal(host.last("onmessage")[2], '["result",7]');
+	old.ws.terminate();
+	await until(() => host.last("onclose"), "离线", 500);
+});
+
+test("新客户端连到旧服务器：退化为直接转发", async () => {
+	const server = new WebSocketServer({ port: 0 });
+	await new Promise(r => server.once("listening", r));
+	const got = [];
+	let conn;
+	server.on("connection", c => { conn = c; c.send('["roomlist",[],[],[],"1"]'); c.on("message", d => got.push(d.toString())); });
+	const p = await player(server.address().port, "KEY");
+	p.ws.send("heartbeat");
+	await until(() => got.includes("heartbeat"), "原样发送");
+	assert.equal(p.ws.holdFor("1", 0, 1000), 0);
+	conn.close();
+	await until(() => p.closed, "照常关闭");
+	server.close();
+});
+
+test("一开始就连不上：报错一次，不重试", async () => {
+	const p = { };
+	const ws = createOnlineSocket("ws://127.0.0.1:1/", { isAuto: () => false, toggleAuto() {} });
+	ws.onerror = () => (p.error = (p.error ?? 0) + 1);
+	ws.onclose = () => (p.closed = (p.closed ?? 0) + 1);
+	await until(() => p.closed, "关闭");
+	await sleep(50);
+	assert.deepEqual(p, { error: 1, closed: 1 });
+});
+
+test("断线期间自动进入的托管，恢复后取消，且早于补发消息；手动托管保持不变", async () => {
+	const port = await gateway();
+	const n = await flakyNet(port);
+	const host = await player(port, "HOST"), m = await player(n.port, "MEMBER");
+	await room(host, [m]);
+	n.cut();
+	await until(() => !m.ws.linked, "断线");
+	m.auto = true;
+	toMember(host, m, "question");
+	let autoAtQuestion;
+	const base = m.ws.onmessage;
+	m.ws.onmessage = e => { if (e.data.includes("question")) autoAtQuestion = m.auto; base(e); };
+	n.restore();
+	await until(() => m.last("question"), "补发", 8000);
+	assert.equal(autoAtQuestion, false);
+	m.auto = true;
+	n.cut();
+	await until(() => !m.ws.linked, "再次断线");
+	n.restore();
+	await until(() => m.ws.linked, "再次恢复", 8000);
+	assert.equal(m.toggles, 1);
+});
+
+test("消息过大或过密会被断开，不影响其他人", async () => {
+	const port = await gateway({ maxPayloadBytes: 10000, messageBurst: 50, messagesPerSecond: 1 });
+	const other = await player(port, "OTHER"), flood = await player(port, "FLOOD");
+	for (let i = 0; i < 80; i++) flood.say("server", "nothing");
+	await until(() => flood.closed, "过密");
+	assert.equal(flood.closed.reason, "rate-limited");
+	const big = await legacy(port, "BIG");
+	big.say("server", "status", "x".repeat(20000));
+	await until(() => big.closed, "过大");
+	other.say("server", "status", "ok");
+	await until(() => other.last("updateclients")?.[1].some(c => c[3] === "ok"), "其他人正常");
+});
+
+test("网关重启：客户端自动重连后得到明确结果", async () => {
+	const g1 = createGateway({ port: 0, heartbeatMs: 50 });
+	const port = await g1.start();
+	const p = await player(port, "KEY");
+	await g1.stop();
+	const g2 = createGateway({ port, heartbeatMs: 50 });
+	await g2.start();
+	cleanups.push(() => g2.stop());
+	await until(() => p.closed, "会话失效", 8000);
+	assert.equal(p.closed.reason, "resume-failed");
+});

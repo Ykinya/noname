@@ -1,0 +1,120 @@
+// 只读文件接口 + 起始页 + 联机补丁（由 online/engine-patches.mjs 现场生成，不改动游戏目录）。
+// 游戏的浏览器版靠这几个接口判断和读取文件（见 noname/init/browser.js）。
+// 写入类接口一律拒绝：上游 packages/fs 能写能删，只适合本机开发，不能放到公网。
+import http from "node:http";
+import fs from "node:fs";
+import { createHash } from "node:crypto";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createEngineOverlay } from "../../online/engine-patches.mjs";
+
+const list = value => (value ?? "").split(",").map(s => s.trim()).filter(Boolean);
+
+export function createFilesServer({ root, extensions = [], lobbyPath = "/lobby" }) {
+	root = path.resolve(root);
+	const overlay = createEngineOverlay(root);
+
+	const inside = relative => {
+		if (typeof relative !== "string" || relative.includes("\0")) throw new Error("EINVAL: invalid path");
+		const target = path.resolve(root, relative);
+		if (target !== root && !target.startsWith(root + path.sep)) throw new Error("EACCES: 只能访问游戏目录");
+		return target;
+	};
+	const denied = () => {
+		throw new Error("EROFS: 服务器上的游戏文件是只读的");
+	};
+	const api = {
+		"/checkFile": q => {
+			const stat = fs.statSync(inside(q.get("fileName")), { throwIfNoEntry: false });
+			return !stat ? null : stat.isDirectory() ? "directory" : "file";
+		},
+		"/readFile": async q => (await fs.promises.readFile(inside(q.get("fileName")))).toString("base64"),
+		"/getFileList": async q => {
+			const entries = await fs.promises.readdir(inside(q.get("dir")), { withFileTypes: true });
+			return { folders: entries.filter(i => i.isDirectory()).map(i => i.name), files: entries.filter(i => i.isFile()).map(i => i.name) };
+		},
+		"/writeFile": denied,
+		"/createDir": denied,
+		"/removeFile": denied,
+		"/removeDir": denied,
+	};
+
+	// 起始页在进游戏前写好三件事：登记扩展、预填联机地址、手机触屏模式。这样不用改引擎源码，游戏也只需加载一次。
+	const startPage = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>无名杀</title>
+<body style="font:18px sans-serif;padding:2em"><p id="msg">正在启动无名杀……首次打开需要下载游戏文件，请稍等</p><script type="module">
+const extensions = ${JSON.stringify(extensions)}, lobbyPath = ${JSON.stringify(lobbyPath)}, ua = navigator.userAgent.toLowerCase();
+if (/firefox/.test(ua)) {
+	document.getElementById("msg").textContent = "无名杀暂不支持 Firefox，请用 Edge 或 Chrome 打开。";
+} else {
+	try {
+		if (!localStorage.getItem("noname_0.9_loadtime")) localStorage.setItem("noname_0.9_loadtime", "60000");
+		sessionStorage.setItem("canUseTs", "false");
+		const wait = req => new Promise((ok, no) => { req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error); });
+		// 库名、版本、表结构与 noname/init/index.js 保持一致
+		const open = indexedDB.open("noname_0.9_data", 4);
+		open.onupgradeneeded = () => {
+			const db = open.result, has = db.objectStoreNames;
+			if (!has.contains("video")) db.createObjectStore("video", { keyPath: "time" });
+			for (const name of ["image", "audio", "config", "data"]) if (!has.contains(name)) db.createObjectStore(name);
+		};
+		const db = await wait(open);
+		const tx = db.transaction("config", "readwrite"), store = tx.objectStore("config");
+		const done = new Promise((ok, no) => { tx.oncomplete = ok; tx.onabort = tx.onerror = () => no(tx.error); });
+		const [saved, touched, lastIp] = await Promise.all(["extensions", "totouched", "last_ip"].map(key => wait(store.get(key))));
+		const old = Array.isArray(saved) ? saved : [];
+		for (const name of extensions) if (!old.includes(name)) store.put(true, "extension_" + name + "_enable");
+		store.put([...new Set([...old, ...extensions])], "extensions");
+		if (!lastIp) store.put((location.protocol === "https:" ? "wss://" : "ws://") + location.host + lobbyPath, "last_ip");
+		if (!touched && "ontouchstart" in document) {
+			store.put(true, "totouched");
+			store.put(true, "touchscreen");
+			if (/iphone|android/.test(ua)) store.put(true, "phonelayout");
+		}
+		await done;
+		db.close();
+	} catch (e) { console.error(e); }
+	location.replace("/?play=1");
+}
+</script></body></html>`;
+
+	return http.createServer(async (req, res) => {
+		const send = (status, body, headers = {}) => res.writeHead(status, { "Cache-Control": "no-store", ...headers }).end(body);
+		try {
+			const url = new URL(req.url, "http://localhost");
+			if (Object.hasOwn(api, url.pathname)) {
+				let result;
+				try {
+					result = { success: true, data: (await api[url.pathname](url.searchParams)) ?? null };
+				} catch (e) {
+					result = { success: false, errorMsg: String(e.message).replaceAll(root, "") };
+				}
+				return send(200, JSON.stringify(result), { "Content-Type": "application/json; charset=utf-8" });
+			}
+			const script = overlay(decodeURIComponent(url.pathname));
+			if (script !== null) {
+				const etag = `"${createHash("sha1").update(script).digest("base64url")}"`;
+				const headers = { "Cache-Control": "no-cache", ETag: etag };
+				// 入口压缩后可能把标记改成弱标记或加后缀，所以用包含判断
+				if (req.headers["if-none-match"]?.includes(etag.slice(1, -1))) return send(304, undefined, headers);
+				return send(200, script, { ...headers, "Content-Type": "text/javascript; charset=utf-8" });
+			}
+			if (url.pathname === "/start") return send(200, startPage, { "Content-Type": "text/html; charset=utf-8" });
+			if (url.pathname === "/healthz") {
+				const ok = fs.existsSync(path.join(root, "noname.js"));
+				return send(ok ? 200 : 503, JSON.stringify({ ok, resume: ok && overlay.status() }), { "Content-Type": "application/json" });
+			}
+			send(404);
+		} catch {
+			if (!res.headersSent) res.writeHead(400);
+			res.end();
+		}
+	});
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+	const { GAME_ROOT = "/srv/game", PORT = "8124", HOST = "0.0.0.0", EXTENSIONS, LOBBY_PATH } = process.env;
+	if (!fs.existsSync(path.join(GAME_ROOT, "noname.js"))) console.error(`警告：${GAME_ROOT} 里没有 noname.js，请检查 GAME_DIR 是否指向解压后的游戏目录`);
+	const server = createFilesServer({ root: GAME_ROOT, extensions: list(EXTENSIONS), lobbyPath: LOBBY_PATH || "/lobby" });
+	server.listen(Number(PORT), HOST, () => console.log(`files 已启动，端口 ${PORT}`));
+	for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.close(() => process.exit(0)));
+}

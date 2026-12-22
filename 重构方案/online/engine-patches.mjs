@@ -1,0 +1,127 @@
+// 给浏览器发送游戏文件时现场打的补丁。游戏目录本身不会被修改。
+import fs from "node:fs";
+import path from "node:path";
+import { stripTypeScriptTypes } from "node:module";
+
+/**
+ * 断线恢复需要的引擎补丁，必须同时生效。
+ * 任何一处对不上（通常是游戏更新了），就全部放弃，发送原文件：联机退回没有断线恢复的旧方式，游戏照常能玩。
+ *
+ * 格式：文件 → [原文, 新文]，每处原文必须恰好出现一次。
+ */
+export const patches = {
+	"noname/game/index.js": [
+		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\n`],
+		// E1 用能自动恢复的连接替身
+		[`game.ws = new WebSocket(url);`, `game.ws = createOnlineSocket(url, { isAuto: () => !!_status.auto, toggleAuto: () => ui.click.auto() });`],
+	],
+	"noname/library/element/player.js": [
+		// E2 等待回应超时后，如果是网络中断造成的，先等对方恢复；恢复不了再按原流程断开并转托管
+		[
+			`        lib.node.torespondtimeout[this.playerid] = setTimeout(function() {
+          player.unwait("ai");
+          player.ws.ws.close();
+        }, time + 5e3);`,
+			`        var asked = Date.now(), slot = this.playerid;
+        var expire = function() {
+          var hold = game.ws?.holdFor?.(player.ws.ws.wsid, asked, time + 5e3) || 0;
+          if (hold > 0) {
+            lib.node.torespondtimeout[slot] = setTimeout(expire, hold);
+            return;
+          }
+          player.unwait("ai");
+          player.ws.ws.close();
+        };
+        lib.node.torespondtimeout[slot] = setTimeout(expire, time + 5e3);`,
+		],
+	],
+	"noname/library/index.js": [
+		// E3 回到座位时核对身份凭据，只知道座位编号不够
+		[
+			`} else if (config.id && lib.playerOL && lib.playerOL[config.id]) {`,
+			`} else if (config.id && lib.playerOL && lib.playerOL[config.id] && config.onlineKey && lib.playerOL[config.id].ws?.onlineKey === config.onlineKey) {`,
+		],
+	],
+	"mode/connect.js": [
+		// E4 被动掉出对局并重载后，自动重新连接，不用再点一次；同时跳过“是否输入邀请链接”的询问，它会挡住重连
+		[
+			`				ui.ipbutton = button;\n`,
+			`				ui.ipbutton = button;\n				if (sessionStorage.getItem("noname_online_rejoin")) {\n					sessionStorage.removeItem("noname_online_rejoin");\n					_status.requestReadClipboard = true;\n					setTimeout(connect, 500);\n				}\n`,
+		],
+		[`if (get.config("read_clipboard", "connect")) {`, `if (!_status.requestReadClipboard && get.config("read_clipboard", "connect")) {`],
+	],
+};
+
+/** 十周年 UI 的联机缺陷修复。每个文件各自独立，对不上就用原文件；没装这个扩展则忽略。 */
+export const extensionPatches = {
+	"extension/十周年UI/src/core/decadeUI.js": [
+		// D1 身份局等模式没有 setModeState，原代码仍然覆写它，导致重连恢复牌局时必定抛错并卡在“正在重连”
+		[
+			"						setModeState: playerSetModeState,\n",
+			"						...(base.lib.element.player.setModeState ? { setModeState: playerSetModeState } : {}),\n",
+		],
+	],
+	"extension/十周年UI/src/ui/cardPrompt.js": [
+		// D2 非房主玩家的询问事件没有 _info_map，原代码在询问无懈可击时抛错
+		[
+			"	const parentMap = parentEvent?._info_map;\n",
+			`	const parentMap = parentEvent?._info_map;\n	if (!parentMap) return [{ text: "是否使用" }, { text: "无懈可击", style: "phase" }, { text: "？" }];\n`,
+		],
+	],
+};
+
+export function applyPatch(file, source) {
+	let text = source.replaceAll("\r\n", "\n");
+	for (const [from, to] of patches[file] ?? extensionPatches[file]) {
+		const found = text.split(from).length - 1;
+		if (found !== 1) throw new Error(`${file}：补丁位置应有 1 处，实际 ${found} 处`);
+		text = text.replace(from, () => to);
+	}
+	return text;
+}
+
+const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts" };
+
+/** 浏览器不认识 .ts，去掉类型并改写互相引用的扩展名 */
+export function browserModule(file) {
+	const source = fs.readFileSync(path.join(import.meta.dirname, file), "utf8");
+	return stripTypeScriptTypes(source).replace(/from "\.\/(\w+)\.ts"/g, 'from "./$1.js"');
+}
+
+/**
+ * 返回一个函数：给出网址路径，返回要发送的内容和版本标记；不归它管的路径返回 null。
+ * 按文件修改时间缓存，原地更新游戏后自动重新打补丁。
+ */
+export function createEngineOverlay(root, warn = console.error) {
+	let cache = { stamp: "", files: new Map(), patched: false };
+	const load = () => {
+		const names = Object.keys(patches);
+		const extras = Object.keys(extensionPatches).filter(name => fs.existsSync(path.join(root, name)));
+		const stamp = [...names, ...extras].map(name => fs.statSync(path.join(root, name), { throwIfNoEntry: false })?.mtimeMs).join();
+		if (stamp === cache.stamp) return cache;
+		const files = new Map(names.map(name => ["/" + name, fs.readFileSync(path.join(root, name), "utf8")]));
+		let patched = false;
+		try {
+			const result = names.map(name => ["/" + name, applyPatch(name, files.get("/" + name))]);
+			for (const [name, text] of result) files.set(name, text);
+			patched = true;
+		} catch (e) {
+			warn(`断线恢复未启用，游戏版本与补丁不匹配：${e.message}`);
+		}
+		for (const name of extras) {
+			const source = fs.readFileSync(path.join(root, name), "utf8");
+			files.set("/" + name, source);
+			try {
+				files.set("/" + name, applyPatch(name, source));
+			} catch (e) {
+				warn(`十周年 UI 的联机修复未生效：${e.message}`);
+			}
+		}
+		for (const [url, file] of Object.entries(modules)) files.set(url, browserModule(file));
+		return (cache = { stamp, files, patched });
+	};
+	const handled = new Set([...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(extensionPatches)].map(name => "/" + name)]);
+	const overlay = pathname => (handled.has(pathname) ? (load().files.get(pathname) ?? null) : null);
+	overlay.status = () => load().patched;
+	return overlay;
+}

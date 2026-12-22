@@ -1,0 +1,57 @@
+# 默认入口。不写 log 指令，所以不产生访问日志，也就不留访客 IP。
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# 联机 WebSocket。stream_close_delay：重载本配置时，已有对局再保留 1 小时，不会立刻断开。
+	handle {$LOBBY_PATH} {
+		reverse_proxy gateway:8082 {
+			stream_close_delay 1h
+		}
+	}
+
+	# 首次打开先进起始页，登记扩展后带着 ?play=1 进游戏
+	@start {
+		path /
+		not query play=1
+	}
+	handle @start {
+		rewrite * /start
+		reverse_proxy files:8124
+	}
+
+	@api path /start /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir
+	handle @api {
+		reverse_proxy files:8124
+	}
+
+	# 断线恢复：这几个文件由 files 服务现场打补丁后发送，清单与 online/engine-patches.mjs 一致
+	@patched path /online/* /noname/game/index.js /noname/library/index.js /noname/library/element/player.js /mode/connect.js /extension/十周年UI/src/core/decadeUI.js /extension/十周年UI/src/ui/cardPrompt.js
+	handle @patched {
+		reverse_proxy files:8124
+	}
+
+	# 即时编译 TypeScript 用的 Service Worker 对公网玩家没用，还会让首次打开多重载一遍
+	handle /service-worker.js {
+		respond 404
+	}
+
+	handle {
+		root * /srv/game
+
+		# 图片、音频、字体：文件名不带版本号，缓存 30 天；换图后需要玩家强制刷新
+		@media path *.jpg *.png *.webp *.gif *.mp3 *.wav *.ogg *.woff2 *.ttf
+		header @media Cache-Control "public, max-age=2592000"
+
+		# 代码：每次向服务器确认是否有更新（没变只回 304），避免新旧模块混用
+		@code not path *.jpg *.png *.webp *.gif *.mp3 *.wav *.ogg *.woff2 *.ttf
+		header @code Cache-Control "no-cache"
+
+		# 目录里有预先生成的 .br / .gz 就直接发送
+		file_server {
+			precompressed br gzip
+		}
+	}
+
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy no-referrer
+}

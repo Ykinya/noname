@@ -1,0 +1,14 @@
+{
+	"name": "noname-online",
+	"private": true,
+	"type": "module",
+	"license": "GPL-3.0-only",
+	"engines": { "node": ">=22.18" },
+	"scripts": {
+		"start": "node cli.ts",
+		"test": "node --test test/*.test.mjs"
+	},
+	"dependencies": {
+		"ws": "8.19.0"
+	}
+}
