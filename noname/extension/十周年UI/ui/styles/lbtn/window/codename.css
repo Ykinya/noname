@@ -1,28 +1,9 @@
-/**
- * 代号风格按钮样式 - 非触屏布局
- */
-
 /* 按钮控制区 */
 .lbtn-controls {
-	--width: 80px;
 	--height: 58.6px;
 	left: 0;
 	bottom: 15%;
 	z-index: 3;
-}
-
-#arena:not(.single-handcard):not(.chess).cxy-new-ui > .lbtn-controls ~ #mebg,
-#arena:not(.single-handcard):not(.chess).cxy-new-ui > .lbtn-controls ~ #me {
-	left: 40px !important;
-}
-
-.lbtn-controls ~ #me #handcards1 {
-	--lessw: 40px;
-}
-
-.lbtn-controls > div {
-	display: block;
-	position: relative;
 }
 
 /* 二级菜单 */
@@ -37,7 +18,6 @@
 	background-image: url("../../../assets/lbtn/CD/HOME.png");
 	z-index: 68;
 	position: relative;
-	transition: all 1s;
 }
 
 /* 菜单按钮 */
@@ -106,10 +86,6 @@
 	position: fixed;
 }
 
-.lbtn-confirm:not(.closing).removing {
-	opacity: 1 !important;
-}
-
 /* 功能按钮 */
 .jiluButton_new {
 	display: block;
@@ -155,47 +131,19 @@
 /* 控制按钮 */
 .control {
 	--height: 32px;
-	width: auto !important;
 	background: transparent;
-	box-shadow: none;
-	line-height: normal;
-	padding: 0;
 }
 
 .control > div {
 	background-image: url("../../../assets/lbtn/uibutton/btnn_code1.png");
-	background-size: 100% 100%;
-	line-height: var(--h);
-	padding: 6.4px 25px !important;
-	min-width: 100px !important;
-	max-height: 50px !important;
-	text-align: center;
-	margin-top: 0px !important;
-	margin-bottom: -15px !important;
-	color: #2f4f4f;
-	-webkit-text-stroke: 0.4px #803b02;
-	font-family: "yuanli";
-	text-shadow:
-		0 0 2px #ffffd5,
-		0 0 2px #ffffd5;
-	font-size: 25px;
-}
-
-/* 无懈按钮位置 */
-#arena > #dui-controls > .control.stayleft {
-	left: calc(50% - 420px) !important;
-	margin-bottom: 5px !important;
-	order: 3;
 }
 
 .control > div.primary2 {
 	color: rgb(250, 250, 200);
-	bottom: 1.8px;
 	color: #2f4f4f;
+	bottom: 1.8px;
 	-webkit-text-stroke: 0.4px #803b02;
-	text-shadow:
-		0 0 2px #ffffd5,
-		0 0 2px #ffffd5;
+	text-shadow: 0 0 2px #ffffd5, 0 0 2px #ffffd5;
 	font-size: 25px;
 	line-height: 35px;
 	padding: 2.6px 25px !important;
@@ -205,16 +153,12 @@
 	margin-bottom: -15px !important;
 	background-size: 100% 100%;
 	background-image: url("../../../assets/lbtn/uibutton/btnn_code.png");
-	overflow: visible;
-	transition: none;
 }
 
 .control > div.primary {
 	color: #2f4f4f;
 	-webkit-text-stroke: 0.4px #803b02;
-	text-shadow:
-		0 0 2px #ffffd5,
-		0 0 2px #ffffd5;
+	text-shadow: 0 0 2px #ffffd5, 0 0 2px #ffffd5;
 	font-size: 25px;
 	line-height: 35px;
 	padding: 2.6px 25px !important;
@@ -226,34 +170,14 @@
 	background-image: url("../../../assets/lbtn/uibutton/btnn_code1.png");
 }
 
-.control > div.disabled:not([data-type="endButton"]) {
-	background-size: 100% 100%;
-	-webkit-filter: brightness(70%);
-}
-
-.lbtn-confirm[data-skill] > [data-type="skill2"] {
-	display: none;
-}
-
 /* 手牌数显示 */
 .handcardNumber {
 	bottom: 0px;
 	right: 230px;
 	font-family: "yuanli";
-	text-shadow:
-		#f5d78e 0 0 1px,
-		black 0 0 2px,
-		black 0 0 2px,
-		black 0 0 2px,
-		black 0 0 2px,
-		black 0 0 2px,
-		black 0 0 2px;
+	text-shadow: #f5d78e 0 0 1px, black 0 0 2px, black 0 0 2px, black 0 0 2px, black 0 0 2px, black 0 0 2px, black 0 0 2px;
 	color: #f5d78e;
 	z-index: 1;
-}
-
-.handcardNumber > .cardNumber {
-	display: none !important;
 }
 
 /* 牌堆数显示 */
@@ -262,42 +186,23 @@
 	left: 25px;
 	font-weight: 400;
 	font-family: "yuanli";
-	text-shadow:
-		#b4a993 0.2px 0.2px 0.2px,
-		#b4a993 0.2px -0.2px 0.2px,
-		#b4a993 -0.2px 0.2px 0.2px,
-		#b4a993 -0.2px -0.2px 0.2px;
+	text-shadow: #b4a993 0.2px 0.2px 0.2px, #b4a993 0.2px -0.2px 0.2px, #b4a993 -0.2px 0.2px 0.2px, #b4a993 -0.2px -0.2px 0.2px;
 }
 
 .cardRoundNumber > .cardPileNumber {
 	top: -15px;
-	--w: 65px;
-	--h: calc(var(--w) * 173 / 160);
-	width: var(--w);
 	height: var(--h);
 	background-image: url("../../../assets/lbtn/uibutton/codepaidui.png");
-	background-size: 100% 100%;
-	background-color: transparent;
-	position: relative;
 	z-index: 2;
 }
 
 .cardRoundNumber > .cardPileNumber > span {
 	left: 60px;
 	top: 40px;
-	width: 100%;
-	display: block;
-	position: absolute;
 	line-height: 20px;
-	text-align: center;
 	color: #ffffff;
 	font-size: 20px;
-	font-weight: bold;
-	text-shadow:
-		1px 1px 0 #000,
-		-1px -1px 0 #000,
-		1px -1px 0 #000,
-		-1px 1px 0 #000;
+	text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
 }
 
 .cardRoundNumber > .roundNumber,
@@ -305,44 +210,17 @@
 	left: 70px;
 	top: 0px;
 	height: 20px;
-	line-height: 16px;
-	white-space: nowrap;
-	color: #ffffff;
-	font-size: 20px;
 	z-index: 3;
-	font-weight: bold;
-	text-shadow:
-		1px 1px 0 #000,
-		-1px -1px 0 #000,
-		1px -1px 0 #000,
-		-1px 1px 0 #000;
 }
 
 .cardRoundNumber > .roundNumber span {
 	color: #ffff00;
-	text-shadow:
-		2px 2px 0 #000,
-		-2px -2px 0 #000,
-		2px -2px 0 #000,
-		-2px 2px 0 #000,
-		0 0 4px #000;
+	text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 0 0 4px #000;
 }
 
 /* 托管中图标 */
 #autonode > div:last-child {
-	z-index: 10;
-	margin-bottom: -75px !important;
-	left: calc(50% - 440px);
-	font-size: 0px;
-	text-shadow: none;
-	--w: 400px;
-	--h: calc(var(--w) * 149 / 598);
-	width: var(--w);
-	height: var(--h);
 	background-image: url("../../../assets/lbtn/CD/tuoguan2.png");
-	background-size: 100% 100%;
-	-webkit-text-fill-color: transparent;
-	text-shadow: none !important;
 }
 
 /* 距离显示 */
@@ -356,11 +234,5 @@
 	font-size: 20px;
 	font-weight: bold;
 	z-index: 100;
-	pointer-events: none;
-	white-space: nowrap;
-	text-shadow:
-		-1px -1px 0 #000,
-		1px -1px 0 #000,
-		-1px 1px 0 #000,
-		1px 1px 0 #000;
+	text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
 }

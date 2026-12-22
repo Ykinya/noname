@@ -83,6 +83,38 @@ export function stringify(nodes) {
 	);
 }
 
+/** 选择器的优先级 [id, 类/属性/伪类, 标签/伪元素]，以及它命中的伪元素 */
+export function specificity(selector) {
+	let s = selector.replace(/"[^"]*"|'[^']*'/g, "");
+	const total = [0, 0, 0];
+	const pseudo = s.match(/::?(before|after|-webkit-[\w-]+|placeholder|selection|first-line|first-letter)(?![\w-])/)?.[1] ?? "";
+	// :not() 和 :is() 取参数里优先级最高的一个；:where() 不计
+	for (let m; (m = s.match(/:(not|is|has|where)\(([^()]*)\)/)); ) {
+		if (m[1] !== "where") {
+			const best = m[2].split(",").map(x => specificity(x).total).sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2])[0];
+			best.forEach((n, i) => (total[i] += n));
+		}
+		s = s.replace(m[0], "");
+	}
+	const take = (re, i) => (s = s.replace(re, () => (total[i]++, " ")));
+	take(/#[\w-]+/g, 0);
+	take(/\.[\w-]+|\[[^\]]*\]/g, 1);
+	take(/::[\w-]+|:(?:before|after|first-line|first-letter)(?![\w-])/g, 2);
+	take(/:[\w-]+(?:\([^()]*\))?/g, 1);
+	take(/[a-z][\w-]*/gi, 2);
+	return { total, pseudo };
+}
+
+/** 两条规则的先后次序是否可能影响结果：存在优先级相同、伪元素相同、最后一段又不互斥的选择器 */
+export function orderMatters(a, b) {
+	const cache = (orderMatters.cache ??= new Map());
+	const info = text => {
+		if (!cache.has(text)) cache.set(text, text.split(/,(?![^(]*\))/).map(s => ({ ...specificity(s), id: s.trim().split(/[\s>+~]+(?![^(\[]*[)\]])/).at(-1).replace(/:not\([^)]*\)/g, "").match(/#[\w-]+/)?.[0] })));
+		return cache.get(text);
+	};
+	return info(a).some(x => info(b).some(y => x.pseudo === y.pseudo && x.total.every((n, i) => n === y.total[i]) && !(x.id && y.id && x.id !== y.id)));
+}
+
 /** 两个属性是否可能互相覆盖：同名、简写与分项（background 与 background-image）、逻辑方向与 inset 等 */
 const FAMILIES = [
 	["top", "right", "bottom", "left", "inset", "inset-inline", "inset-block"],

@@ -5,7 +5,7 @@
 // 只要存在这种情况就原样保留。用法：node merge-skins.mjs
 import fs from "node:fs";
 import path from "node:path";
-import { conflicts, parse, stringify } from "./css.mjs";
+import { conflicts, orderMatters, parse, stringify } from "./css.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../noname/extension/十周年UI");
 const read = f => parse(fs.readFileSync(path.join(root, f), "utf8"));
@@ -13,11 +13,14 @@ const write = (f, nodes, head = "") => fs.writeFileSync(path.join(root, f), head
 const size = f => fs.statSync(path.join(root, f)).size;
 const key = (selector, d) => `${selector}\u0000${d.prop}\u0000${d.value}`;
 
+/** 两组声明调换先后，结果是否可能改变。"all" 表示内容不明，一律当作会 */
+const clash = (a, b) => a === "all" || b === "all" || (a.important === b.important && conflicts(a.prop, b.prop) && orderMatters(a.selector, b.selector));
+
 /** 同一规则里同名属性写了多次（浏览器兼容写法）时，必须整组一起看 */
 const groups = rule => {
 	const map = new Map();
 	for (const d of rule.decls) map.set(d.prop, [...(map.get(d.prop) ?? []), d]);
-	return [...map].map(([prop, list]) => ({ prop, list, id: list.map(d => key(rule.selector, d)).join("\u0001") }));
+	return [...map].map(([prop, list]) => ({ prop, list, selector: rule.selector, important: list.some(d => /!\s*important/.test(d.value)), id: list.map(d => key(rule.selector, d)).join("\u0001") }));
 };
 
 function mergePlayers() {
@@ -32,9 +35,10 @@ function mergePlayers() {
 		for (const [id, times] of seen) count.set(id, (count.get(id) ?? 0) + (times === 1 ? 1 : -10));
 	});
 	const common = new Set([...count].filter(([, n]) => n === files.length).map(([id]) => id));
-	// 逐个文件检查：前面若有留在原处、且会与它争夺同一属性的声明，就不能提前。留下的越多，后面的限制越多，所以反复检查到稳定
+	// 反复检查到稳定：留在原处的声明越多，后面的限制越多
 	for (let changed = true; changed; ) {
 		changed = false;
+		// 一、前面若有留在原处、且会与它争夺同一属性的声明，就不能提前
 		for (const nodes of sheets) {
 			const staying = new Set();
 			for (const n of nodes) {
@@ -44,23 +48,27 @@ function mergePlayers() {
 					continue;
 				}
 				for (const g of groups(n)) {
-					if (common.has(g.id) && [...staying].some(p => conflicts(p, g.prop))) {
+					if (common.has(g.id) && [...staying].some(p => clash(p, g))) {
 						common.delete(g.id);
 						changed = true;
 					}
-					if (!common.has(g.id)) staying.add(g.prop);
+					if (!common.has(g.id)) staying.add(g);
 				}
 			}
 		}
+		if (changed) continue;
+		// 二、共有声明之间，若先后会影响结果，它们在六个文件里的先后必须一致
+		const orders = sheets.map(nodes => nodes.flatMap(n => (n.type === "raw" ? [] : groups(n).filter(g => common.has(g.id)))));
+		const rank = orders.map(o => new Map(o.map((g, k) => [g.id, k])));
+		orders[0].forEach((a, x) => {
+			for (const b of orders[0].slice(x + 1)) {
+				if (common.has(a.id) && common.has(b.id) && clash(a, b) && rank.some(r => r.get(a.id) > r.get(b.id))) {
+					common.delete(b.id);
+					changed = true;
+				}
+			}
+		});
 	}
-	// 共有声明在六个文件里的先后也要一致，否则它们之间的层叠会变
-	const orders = sheets.map(nodes => nodes.flatMap(n => (n.type === "raw" ? (common.has(n.text) ? [{ id: n.text, props: [] }] : []) : groups(n).filter(g => common.has(g.id)).map(g => ({ id: g.id, props: [g.prop] })))));
-	const rank = orders.map(o => new Map(o.map((x, i) => [x.id, i])));
-	for (let i = 0; i < orders[0].length; i++)
-		for (let j = i + 1; j < orders[0].length; j++) {
-			const [a, b] = [orders[0][i], orders[0][j]];
-			if (a.props[0] && b.props[0] && conflicts(a.props[0], b.props[0]) && rank.some(r => r.get(a.id) > r.get(b.id))) throw new Error(`共有声明次序不一致：${a.id}`);
-		}
 	const base = sheets[0].map(n => (n.type === "raw" ? { ...n, keep: common.has(n.text) } : { ...n, decls: groups(n).filter(g => common.has(g.id)).flatMap(g => g.list) })).filter(n => n.type === "rule" || n.keep);
 	const imports = base.filter(n => n.type === "raw" && n.text.startsWith("@import"));
 	write("src/styles/player-base.css", [...imports, ...base.filter(n => !imports.includes(n))], "/* 六套皮肤共有的角色框样式。各套皮肤的差异在 player1–6.css，必须在本文件之后加载。 */\n\n");
@@ -76,12 +84,12 @@ function mergeWindows() {
 			const base = read(baseFile), nodes = read(windowFile);
 			const before = size(windowFile);
 			// 基础版里，每个声明组最后一次出现的位置，以及它之后可能争夺同一属性的声明
-			const flat = base.flatMap(n => (n.type === "raw" ? [{ id: n.text, prop: /^@(-webkit-)?keyframes|^@import|^@font-face/.test(n.text) ? null : "all" }] : groups(n).map(g => ({ id: g.id, prop: g.prop }))));
+			const flat = base.flatMap(n => (n.type === "raw" ? [{ id: n.text, all: !/^@(-webkit-)?keyframes|^@import|^@font-face/.test(n.text) }] : groups(n)));
 			const last = new Map(flat.map((x, i) => [x.id, i]));
 			let removed = 0;
 			// 能删的条件：基础版已有完全相同的声明；且基础版中在它之后、window 版中在它之前，都没有会争夺同一属性的声明
 			const staying = [];
-			const redundant = (id, prop) => last.has(id) && !flat.slice(last.get(id) + 1).some(x => x.prop && prop && conflicts(x.prop, prop)) && !staying.some(p => prop && conflicts(p, prop));
+			const redundant = g => last.has(g.id) && !flat.slice(last.get(g.id) + 1).some(x => x.all || (x.prop && clash(x, g))) && !staying.some(p => clash(p, g));
 			const result = nodes.map(n => {
 				if (n.type === "raw") {
 					if (/^@(-webkit-)?keyframes/.test(n.text) && last.has(n.text)) return removed++, null;
@@ -89,8 +97,8 @@ function mergeWindows() {
 					return n;
 				}
 				const decls = groups(n).flatMap(g => {
-					if (redundant(g.id, g.prop)) return removed++, [];
-					staying.push(g.prop);
+					if (redundant(g)) return removed++, [];
+					staying.push(g);
 					return g.list;
 				});
 				return { ...n, decls };

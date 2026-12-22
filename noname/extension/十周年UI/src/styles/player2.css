@@ -1,5 +1,3 @@
-﻿@import "animation.css";
-
 /** 精灵图动画(覆盖默认尺寸) */
 @keyframes kf-sprites-glow {
 	0% {
@@ -48,30 +46,17 @@
 
 /** 基础样式 */
 .player {
-	height: 180px;
-	width: 120px;
-	border-radius: 8px;
-	box-shadow:
-		0px -1px 3px black,
-		0px 3px 8px black;
+	box-shadow: 0px -1px 3px black, 0px 3px 8px black;
 	background-image: linear-gradient(rgb(53, 38, 32), rgb(53, 38, 32));
 	transition-property: transform, opacity, left, top, right, bottom;
 }
 
 .dui-mobile .player {
-	box-shadow:
-		0px -1px 2px black,
-		0px 1px 5px black;
-}
-
-.player.dead {
-	animation: player-died 0.5s linear 1;
+	box-shadow: 0px -1px 2px black, 0px 1px 5px black;
 }
 
 /* 护甲 */
 .hujia {
-	position: relative;
-	top: auto;
 	bottom: 22px;
 	left: -4px;
 	width: 21px;
@@ -79,17 +64,11 @@
 	font-size: 18px;
 	font-family: "shousha";
 	font-weight: 900;
-	color: white;
 	text-align: center;
 	-webkit-text-stroke: 0.9px black;
-	text-shadow:
-		0 0 1.5px #ffded4,
-		0 0 1.5px #ffded4,
-		0 0 1.5px #ffded4,
-		0 0 1.5px #ffded4 !important;
+	text-shadow: 0 0 1.5px #ffded4, 0 0 1.5px #ffded4, 0 0 1.5px #ffded4, 0 0 1.5px #ffded4 !important;
 	background: url("../../image/styles/decade/shield.png") no-repeat;
 	background-size: 100% 100%;
-	z-index: 100;
 }
 
 /** 选中光效 */
@@ -157,27 +136,8 @@
 	top: -38.4px;
 }
 
-/** 遮罩层 */
-#arena > .player {
-	z-index: 4;
-}
-
 .player > .mask {
-	position: absolute;
-	left: 0;
-	top: 0;
-	width: 100%;
-	height: 100%;
-	border-radius: inherit;
 	background: rgba(0, 0, 0, 0.65);
-	opacity: 0;
-	transition: opacity 0.3s ease-in-out;
-	pointer-events: none;
-	z-index: 66;
-}
-
-.player.un-selectable:not(.selectable) > .mask {
-	opacity: 1;
 }
 
 /** 玩家尺寸 */
@@ -193,17 +153,10 @@
 	left: -15px;
 	width: 158px;
 	height: 32px;
-	visibility: hidden;
 	background: url("../../image/ui/chain/tie_suo1.png") no-repeat;
 	background-size: cover;
 	background-position-x: -120px;
-	transition-duration: 0.4s;
 	z-index: 86;
-}
-
-.player.linked2 > .chain {
-	visibility: visible;
-	background-position-x: center;
 }
 
 /** 主玩家位置 */
@@ -234,23 +187,12 @@
 
 /** 阵营栏 */
 .player > .camp-wrap {
-	display: block;
 	left: -19px;
 	top: -9px;
 	width: 34px;
 	height: 128px;
-	transition: none;
 	pointer-events: none;
 	z-index: 1;
-}
-
-.player.connect > div:not(.avatar):not(.name):not(.nameol):not(.hp):not(.room):not(.gaming):not(.identity).camp-wrap,
-.player.connect > div:not(.avatar):not(.name):not(.nameol):not(.hp):not(.room):not(.gaming):not(.identity).primary-avatar {
-	display: block !important;
-}
-
-.player > .camp-wrap div {
-	transition: none;
 }
 
 /* 阵营背景 */
@@ -316,7 +258,6 @@
 	background: linear-gradient(to bottom, rgb(100, 100, 100), rgb(0, 0, 0));
 }
 
-/** 龙框装饰 */
 /* 龙头 */
 .player > .long {
 	display: block;
@@ -403,9 +344,7 @@
 	white-space: nowrap;
 	writing-mode: vertical-rl;
 	-webkit-text-stroke: 0.1px rgba(43, 31, 25, 0.4);
-	text-shadow:
-		2px 0 3px rgba(0, 0, 0, 0.3),
-		2px 0 3px rgba(0, 0, 0, 0.3);
+	text-shadow: 2px 0 3px rgba(0, 0, 0, 0.3), 2px 0 3px rgba(0, 0, 0, 0.3);
 }
 
 /* 暗将名称 */
@@ -416,22 +355,9 @@
 	line-height: 14px;
 }
 
-/* 暗将名称隐藏 */
-.player.unseen > .camp-wrap > .avatar-name,
-.player:not(.unseen) > .camp-wrap > .avatar-name-default,
-.player:not(.unseen2) > .camp-wrap > .avatar2-name-default {
-	visibility: hidden;
-}
-
 .player > .unseen_show > .primary-avatar,
 .player > .unseen2_show > .deputy-avatar {
 	opacity: 0;
-}
-
-#arena:not(.observe) .player:not([data-position="0"]).unseen_show > .primary-avatar,
-#arena:not(.observe) .player:not([data-position="0"]).unseen2_show > .deputy-avatar {
-	opacity: 1 !important;
-	background-image: url("../../../../image/character/hidden_image.jpg") !important;
 }
 
 /* 阵营名称 */
@@ -446,10 +372,7 @@
 	font-family: shousha;
 	font-size: 14px;
 	text-align: center;
-	text-shadow:
-		0 0 5px #e0ea33,
-		0 0 15px #e0ea33,
-		0 0 25px #e0ea33;
+	text-shadow: 0 0 5px #e0ea33, 0 0 15px #e0ea33, 0 0 25px #e0ea33;
 	background-size: contain;
 	background-repeat: no-repeat;
 	background-position: center;
@@ -458,38 +381,23 @@
 
 /* 阵营名称颜色 */
 .player > .camp-wrap[data-camp="wei"] > .camp-name {
-	text-shadow:
-		0 0 5px rgb(50, 50, 255),
-		0 0 10px rgb(120, 120, 255),
-		0 0 15px rgb(100, 100, 255);
+	text-shadow: 0 0 5px rgb(50, 50, 255), 0 0 10px rgb(120, 120, 255), 0 0 15px rgb(100, 100, 255);
 }
 
 .player > .camp-wrap[data-camp="shu"] > .camp-name {
-	text-shadow:
-		0 0 5px rgb(255, 100, 100),
-		0 0 10px rgb(255, 50, 50),
-		0 0 15px rgb(255, 50, 50);
+	text-shadow: 0 0 5px rgb(255, 100, 100), 0 0 10px rgb(255, 50, 50), 0 0 15px rgb(255, 50, 50);
 }
 
 .player > .camp-wrap[data-camp="wu"] > .camp-name {
-	text-shadow:
-		0 0 5px rgb(100, 233, 100),
-		0 0 10px rgb(50, 255, 50),
-		0 0 15px rgb(50, 255, 50);
+	text-shadow: 0 0 5px rgb(100, 233, 100), 0 0 10px rgb(50, 255, 50), 0 0 15px rgb(50, 255, 50);
 }
 
 .player > .camp-wrap[data-camp="qun"] > .camp-name {
-	text-shadow:
-		0 0 5px rgb(170, 170, 170),
-		0 0 10px rgb(118, 118, 118),
-		0 0 15px rgb(118, 118, 118);
+	text-shadow: 0 0 5px rgb(170, 170, 170), 0 0 10px rgb(118, 118, 118), 0 0 15px rgb(118, 118, 118);
 }
 
 .player > .camp-wrap[data-camp="shen"] > .camp-name {
-	text-shadow:
-		0 0 5px rgb(255, 200, 0),
-		0 0 10px rgb(255, 200, 0),
-		0 0 15px rgb(255, 200, 0);
+	text-shadow: 0 0 5px rgb(255, 200, 0), 0 0 10px rgb(255, 200, 0), 0 0 15px rgb(255, 200, 0);
 }
 
 /* 副将名 */
@@ -516,16 +424,9 @@
 	display: none;
 }
 
-.player.fullskin.fullskin2 > .name.name2:empty::before {
-	content: "副将";
-}
-
 /* 联机名称 */
 .player > .nameol {
 	top: 5px;
-	font-size: 16px;
-	font-family: "shousha";
-	text-shadow: 0 0 2px black;
 	background: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.4) 40%, rgba(0, 0, 0, 0.4) 60%, transparent 100%);
 	z-index: 89;
 	pointer-events: none;
@@ -539,14 +440,8 @@
 	width: 12px;
 	height: 50px;
 	border-width: 24px 5px 21px 82px;
-	border-style: solid;
-	border-color: transparent;
-	border-image-slice: 32 6 25 113 fill;
 	pointer-events: none;
-	transition:
-		transform 0.1s linear,
-		opacity 0.1s linear,
-		height 0.1s linear;
+	transition: transform 0.1s linear, opacity 0.1s linear, height 0.1s linear;
 	z-index: 88;
 }
 
@@ -605,7 +500,6 @@
 	bottom: 0.5px;
 	width: 82%;
 	height: 100%;
-	opacity: 1;
 	border-radius: 8px;
 	background-size: cover;
 	background-repeat: no-repeat;
@@ -618,10 +512,6 @@
 	border-radius: 8px 0 0 8px;
 }
 
-.player.bossplayer > .primary-avatar:not(.hp):not(.identity):not(.avatar):not(.framebg) {
-	display: block !important;
-}
-
 /* 副将头像 */
 .player > .deputy-avatar {
 	left: 58.5%;
@@ -629,7 +519,6 @@
 	bottom: 0;
 	width: 40.5%;
 	height: 100%;
-	opacity: 1;
 	border-radius: 0 8px 8px 0;
 	background-size: cover;
 	background-repeat: no-repeat;
@@ -643,11 +532,6 @@
 .player.d-skin > .primary-avatar,
 .player.d-skin2 > .deputy-avatar {
 	opacity: 0;
-}
-
-#arena:not(.observe) > .player[data-position="0"].unseen > .primary-avatar,
-#arena:not(.observe) > .player[data-position="0"].unseen2 > .deputy-avatar {
-	opacity: 0.3;
 }
 
 /* 露头裁剪 - 十周年 */
@@ -672,11 +556,6 @@
 
 #arena[data-outcrop-skin="shousha"] > .player > .deputy-avatar.has-outcrop {
 	-webkit-clip-path: url(#duor-clip);
-}
-
-#arena:not(.observe) .player.unseen_show > .avatar.has-outcrop,
-#arena:not(.observe) .player.unseen2_show > .avatar2.has-outcrop {
-	opacity: 1 !important;
 }
 
 /** 动态皮肤 */
@@ -733,16 +612,6 @@
 	left: 40.5%;
 }
 
-.player.d-skin > .dynamic-wrap > .primary-bg,
-.player.d-skin2 > .dynamic-wrap > .deputy-bg {
-	opacity: 1;
-}
-
-#arena:not(.observe) > .player[data-position="0"].unseen.d-skin > .dynamic-wrap > .primary-bg,
-#arena:not(.observe) > .player[data-position="0"].unseen2.d-skin2 > .dynamic-wrap > .deputy-bg {
-	opacity: 0.3;
-}
-
 #window:not([data-radius_size=""]) .player {
 	border-radius: 8px;
 }
@@ -763,13 +632,11 @@
 /** 玩家标记(灯笼样式) */
 .player > .dui-marks {
 	display: flex;
-	flex-direction: column;
 	left: auto;
 	top: 1px;
 	right: -20px;
 	width: 18px;
 	height: auto;
-	padding-bottom: 0;
 	transition: opacity, transform, background;
 	z-index: 90;
 }
@@ -787,7 +654,6 @@
 	box-shadow: none;
 	background: none;
 	overflow: visible;
-	animation: open 0.5s;
 }
 
 .player > .dui-marks > .mark::before,
@@ -797,57 +663,23 @@
 
 .player > .dui-marks > .mark > .mark-text {
 	display: flex;
-	align-items: center;
-	justify-content: center;
-	position: relative;
-	padding: 3px 0;
 	width: 17px;
 	height: auto;
 	min-height: 16px;
 	line-height: 16px;
-	font-size: 20px;
-	font-family: xinwei, xingkai;
 	color: rgb(77, 60, 51);
-	text-align: center;
 	text-shadow: none;
-	border-radius: 5px;
 	background-image: radial-gradient(rgb(255, 255, 200) 0, rgb(255, 255, 120) 50%, rgb(255, 255, 10) 80%, yellow 100%);
-	box-shadow: 0 0 1px yellow;
-	animation: swing 1.5s alternate infinite ease-in-out;
-}
-
-.player > .dui-marks > .mark > .mark-text.small-text {
-	font-size: 14px;
-	line-height: 11px;
-}
-
-.player > .dui-marks > .mark > .mark-text::before {
-	content: "";
-	display: block;
-	position: absolute;
-	left: 30%;
-	top: -1px;
-	width: 40%;
-	height: calc(100% + 3px);
-	border-top: 1px solid black;
-	border-bottom: 2px solid #ff9900;
-	box-sizing: border-box;
 }
 
 .player > .dui-marks > .mark > .mark-count {
-	position: absolute;
 	top: -2px;
 	right: -5px;
 	width: 10px;
 	height: 10px;
 	line-height: 11px;
-	font-size: 11px;
-	font-weight: bold;
-	text-align: center;
 	text-shadow: none;
-	border-radius: 100%;
 	background: yellow;
-	box-shadow: 0 0 1px black inset;
 }
 
 .player > .dui-marks > .mark > .image {
@@ -856,16 +688,10 @@
 
 /* 红色灯笼样式 */
 #arena[data-player-mark-style="red"] > .player > .dui-marks > .mark > .mark-text {
-	color: yellow;
-	text-shadow:
-		0 0 1px black,
-		0 0 1px black;
-	box-shadow: 0 0 1px yellow;
 	background-image: radial-gradient(rgb(100, 255, 100), rgb(255, 120, 0), rgb(255, 0, 0));
 }
 
 #arena[data-player-mark-style="red"] > .player > .dui-marks > .mark > .mark-count {
-	color: #c86400;
 	background: #ffdc00;
 }
 
@@ -882,9 +708,7 @@
 	border-radius: 5px;
 	background: url("../../image/ui/misc/update_bg.png") no-repeat;
 	background-size: 100% 100%;
-	box-shadow:
-		0 -1px 2px rgba(0, 0, 0, 0.5),
-		0 2px 4px rgba(0, 0, 0, 0.5);
+	box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.5);
 	z-index: 63 !important;
 }
 
@@ -913,18 +737,9 @@
 	color: rgba(240, 240, 240, 1);
 	text-align: center;
 	-webkit-text-stroke: 0.01px rgba(0, 0, 0, 0.5);
-	text-shadow:
-		-1.3px 0 2.2px #000,
-		0 -1.3px 2.2px #000,
-		1.3px 0 2.2px #000,
-		0 1.3px 2.2px #000;
+	text-shadow: -1.3px 0 2.2px #000, 0 -1.3px 2.2px #000, 1.3px 0 2.2px #000, 0 1.3px 2.2px #000;
 	background-image: none;
 	box-shadow: none;
-	animation: none;
-}
-
-#arena[data-player-mark-style="decade"] > .player > .dui-marks > .mark > .mark-text::before {
-	display: none;
 }
 
 #arena[data-player-mark-style="decade"] > .player > .dui-marks > .mark > .mark-count {
@@ -938,11 +753,7 @@
 	color: rgba(240, 240, 240, 1);
 	text-align: center;
 	-webkit-text-stroke: 0.01px rgba(0, 0, 0, 0.5);
-	text-shadow:
-		-1.3px 0 2.2px #000,
-		0 -1.3px 2.2px #000,
-		1.3px 0 2.2px #000,
-		0 1.3px 2.2px #000;
+	text-shadow: -1.3px 0 2.2px #000, 0 -1.3px 2.2px #000, 1.3px 0 2.2px #000, 0 1.3px 2.2px #000;
 	background: none;
 	box-shadow: none;
 }
@@ -954,20 +765,15 @@
 
 .mark-container.marks > .mark > .mark-text {
 	display: flex;
-	position: absolute;
-	justify-content: center;
-	align-items: center;
 	top: 0;
 	left: 0;
 	width: 100%;
 	height: 100%;
 	color: black;
-	font-size: 20px;
 }
 
 .mark-container.marks > .mark > .mark-count {
 	display: block;
-	position: absolute;
 	right: -5px;
 	width: 15px;
 	background: white;
@@ -985,7 +791,6 @@
 	bottom: -1%;
 	width: auto;
 	height: 0;
-	padding-bottom: 0;
 	z-index: 99;
 }
 
@@ -1003,7 +808,6 @@
 	height: 16px;
 	opacity: 1;
 	box-shadow: none;
-	background: none !important;
 	transform: none;
 	overflow: visible;
 }
@@ -1018,7 +822,6 @@
 /* 判定标记 */
 .player > .judges > .card > .judge-mark {
 	display: block;
-	position: relative;
 	left: 5px;
 	top: 10px;
 	width: 100%;
@@ -1032,25 +835,10 @@
 }
 
 .player > .judges > .card > .judge-mark > .back {
-	display: block;
-	position: absolute;
 	left: 0;
 	top: 0;
 	width: 100%;
 	height: 100%;
-	transition: none;
-	z-index: -1;
-}
-
-.player > .judges > .card > .judge-mark > .back::before {
-	display: block;
-	position: absolute;
-	content: "";
-	left: 12%;
-	top: 12%;
-	right: 12%;
-	bottom: 12%;
-	z-index: -1;
 }
 
 .player > .judges > .card > .judge-mark > div:not(.back):not(.judge) {
@@ -1059,24 +847,10 @@
 
 /* 判定图标 */
 .player > .judges > .card > .judge-mark > .judge {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	position: absolute;
 	left: -16px;
 	top: -16px;
 	width: 45px;
 	height: 45px;
-	font-size: 16px;
-	font-family: xinwei, xingkai;
-	color: white;
-	text-align: center;
-	text-shadow:
-		#000 1px 0 0,
-		#000 0 1px 0,
-		#000 -1px 0 0,
-		#000 0 -1px 0,
-		0 0 8px #000;
 	background-position: center;
 	background-size: 100% 100%;
 }
@@ -1088,8 +862,6 @@
 
 /* 废除标记 */
 .player > .judges > .card.feichu > .judge-mark > .judge::before {
-	content: "";
-	position: absolute;
 	top: 13px;
 	left: -25px;
 	--w: 70px;
@@ -1098,8 +870,6 @@
 	height: var(--h);
 	background: url("../../image/ui/judge-mark/feichu.png") no-repeat;
 	background-size: 100% 100%;
-	pointer-events: none;
-	z-index: 3;
 }
 
 /** 座位号 */
@@ -1113,10 +883,7 @@
 	font-family: "shousha";
 	font-weight: bold;
 	color: rgb(5, 5, 5);
-	text-align: center;
-	text-shadow:
-		0 0 2px white,
-		0 0 1px white;
+	text-shadow: 0 0 2px white, 0 0 1px white;
 	white-space: nowrap;
 	pointer-events: none;
 	z-index: 89;
@@ -1124,10 +891,6 @@
 
 .player[data-position="0"] > .seat {
 	bottom: -10px;
-}
-
-.player > .name_seat {
-	display: none !important;
 }
 
 /** 手牌数 */
@@ -1141,7 +904,6 @@
 	font-size: 19px;
 	font-family: xinwei, xingkai;
 	color: white;
-	text-align: center;
 	text-shadow: none;
 	border: none;
 	border-radius: 0;
@@ -1185,22 +947,12 @@
 }
 
 .player > .identity[data-color="rYe"] {
-	text-shadow:
-		rgba(255, 120, 0, 1) 0 0 2px,
-		rgba(255, 120, 0, 1) 0 0 5px,
-		rgba(255, 120, 0, 1) 0 0 10px,
-		rgba(255, 120, 0, 1) 0 0 20px,
-		black 0 0 1px;
+	text-shadow: rgba(255, 120, 0, 1) 0 0 2px, rgba(255, 120, 0, 1) 0 0 5px, rgba(255, 120, 0, 1) 0 0 10px, rgba(255, 120, 0, 1) 0 0 20px, black 0 0 1px;
 }
 
 .player > .identity[data-color="bYe"],
 .player.opposite-camp > .identity {
-	text-shadow:
-		0 0 1px black,
-		0 0 5px blue,
-		0 0 10px rgb(100, 100, 250),
-		0 0 20px rgb(100, 100, 250),
-		0 0 20px white;
+	text-shadow: 0 0 1px black, 0 0 5px blue, 0 0 10px rgb(100, 100, 250), 0 0 20px rgb(100, 100, 250), 0 0 20px white;
 }
 
 .player > .identity > div:first-child {
@@ -1209,11 +961,7 @@
 	top: 0;
 	width: 100%;
 	height: 100%;
-	font-size: 31px;
 	line-height: 31px;
-	background-size: 100% 100%;
-	background-repeat: no-repeat;
-	background-position: center;
 }
 
 .player > .identity.guozhan-mode,
@@ -1283,11 +1031,6 @@
 	height: 5px;
 }
 
-.player > .timerbar > div:first-child {
-	background: rgb(100, 0, 0);
-	box-shadow: 0 0 4px yellow;
-}
-
 /* 联机等待状态 */
 .player.connect > .gaming {
 	display: block;
@@ -1305,17 +1048,11 @@
 /** 死亡状态 */
 .player.dead {
 	opacity: 1;
-	filter: none;
-}
-
-.player.dead > div {
-	filter: grayscale(1);
 }
 
 /* 死亡身份显示 */
 .player > .died-identity {
 	display: flex;
-	align-items: center;
 	justify-content: center;
 	left: calc(50% - 65px);
 	top: auto;
@@ -1326,10 +1063,7 @@
 	font-size: 38px;
 	font-family: xingkai, huangcao, xinwei;
 	color: rgb(210, 50, 50);
-	text-shadow:
-		0 0 5px black,
-		0 0 10px black,
-		0 0 15px black;
+	text-shadow: 0 0 5px black, 0 0 10px black, 0 0 15px black;
 	background-size: contain;
 	background-repeat: no-repeat;
 	background-position: center;
@@ -1345,7 +1079,6 @@
 
 .player.dead > .died-identity {
 	filter: none;
-	animation: fade-in 0.5s forwards 0.5s;
 }
 
 /* 死亡灰度遮罩 */
@@ -1391,10 +1124,6 @@
 	opacity: 1;
 }
 
-.turnedover > div {
-	opacity: initial;
-}
-
 /* 边框背景 */
 .player > .framebg {
 	z-index: 63;
@@ -1405,7 +1134,6 @@
 	display: flex;
 	position: absolute;
 	justify-content: center;
-	flex-wrap: wrap;
 	top: 20%;
 	left: 16%;
 	width: 68%;
@@ -1424,16 +1152,8 @@
 	font-weight: bold;
 	color: rgb(77, 60, 51);
 	text-shadow: none;
-	border-style: solid;
-	border-width: 10px;
-	border-image-width: 18px;
-	border-image-slice: 31 31 fill;
 	border-image-source: url("../../image/ui/misc/item_bg.png");
-	cursor: pointer;
-	transition:
-		opacity,
-		background,
-		transform 0.3s;
+	transition: opacity, background, transform 0.3s;
 }
 
 .player > .identity-mark-box > .identity-mark-item:active {
@@ -1453,32 +1173,22 @@
 	border-width: 6px 6px 14px 6px;
 	border-image-slice: 6 6 14 6 fill;
 	border-image-source: url("../../image/ui/dialog/chat_bubble_ShouSha.png");
-	box-sizing: border-box;
-	word-break: break-all;
 	z-index: 110;
 }
 
 /** Tip提示 */
 .player .tipContainer {
-	--bg: #383122;
-	width: 82% !important;
 	right: 2px;
 	bottom: 100px;
-	z-index: 110 !important;
 }
 
 .player .tipContainer > .tip {
 	width: 100%;
 	left: 0;
-	padding: 0 0 0 3px;
 	font-size: 16px;
 	font-family: "shousha" !important;
 	color: rgba(240, 240, 240, 1);
-	text-shadow:
-		-1.3px 0 2.2px #000,
-		0 -1.3px 2.2px #000,
-		1.3px 0 2.2px #000,
-		0 1.3px 2.2px #000;
+	text-shadow: -1.3px 0 2.2px #000, 0 -1.3px 2.2px #000, 1.3px 0 2.2px #000, 0 1.3px 2.2px #000;
 }
 
 /** 喝酒效果 */

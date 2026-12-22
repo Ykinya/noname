@@ -34,7 +34,9 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 			return void req.pipe(forward);
 		}
 		if (pathname === "/service-worker.js" || (!audio && pathname.endsWith(".mp3"))) return res.writeHead(404).end();
-		const file = roots.map(root => path.join(root, pathname === "/" ? "/index.html" : pathname)).find((f, i) => f.startsWith(roots[i]) && isFile(f));
+		// /__old/ 开头：明确要原版文件，供样式对照使用
+		const old = pathname.startsWith("/__old/");
+		const file = (old ? [roots[1]] : roots).map(root => path.join(root, old ? pathname.slice(6) : pathname === "/" ? "/index.html" : pathname)).find(f => roots.some(root => f.startsWith(root + path.sep)) && isFile(f));
 		if (!file) {
 			stats.missing.add(pathname);
 			return res.writeHead(404).end();

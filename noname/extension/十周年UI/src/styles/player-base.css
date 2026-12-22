@@ -1,0 +1,349 @@
+/* 六套皮肤共有的角色框样式。各套皮肤的差异在 player1–6.css，必须在本文件之后加载。 */
+
+@import "animation.css";
+
+/** 基础样式 */
+.player {
+	height: 180px;
+	width: 120px;
+	border-radius: 8px;
+}
+
+.player.dead {
+	animation: player-died 0.5s linear 1;
+}
+
+/** 遮罩层 */
+.player > .mask {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	border-radius: inherit;
+	opacity: 0;
+	transition: opacity 0.3s ease-in-out;
+	pointer-events: none;
+	z-index: 66;
+}
+
+.player.un-selectable:not(.selectable) > .mask {
+	opacity: 1;
+}
+
+/** 玩家尺寸 */
+#arena > .player {
+	z-index: 4;
+}
+
+/** 铁锁效果 */
+.player > .chain {
+	visibility: hidden;
+	transition-duration: 0.4s;
+}
+
+.player.linked2 > .chain {
+	visibility: visible;
+	background-position-x: center;
+}
+
+/** 势力条 */
+.player > .camp-wrap {
+	display: block;
+	transition: none;
+}
+
+.player.connect > div:not(.avatar):not(.name):not(.nameol):not(.hp):not(.room):not(.gaming):not(.identity).camp-wrap,
+.player.connect > div:not(.avatar):not(.name):not(.nameol):not(.hp):not(.room):not(.gaming):not(.identity).primary-avatar {
+	display: block !important;
+}
+
+.player > .camp-wrap div {
+	transition: none;
+}
+
+/* 副将名称样式 */
+.player.unseen > .camp-wrap > .avatar-name,
+.player:not(.unseen) > .camp-wrap > .avatar-name-default,
+.player:not(.unseen2) > .camp-wrap > .avatar2-name-default {
+	visibility: hidden;
+}
+
+#arena:not(.observe) .player:not([data-position="0"]).unseen_show > .primary-avatar,
+#arena:not(.observe) .player:not([data-position="0"]).unseen2_show > .deputy-avatar {
+	opacity: 1 !important;
+	background-image: url("../../../../image/character/hidden_image.jpg") !important;
+}
+
+.player.fullskin.fullskin2 > .name.name2:empty::before {
+	content: "副将";
+}
+
+/* 名称样式 */
+.player > .nameol {
+	font-size: 16px;
+	font-family: "shousha";
+	text-shadow: 0 0 2px black;
+}
+
+/** 血条显示 */
+.player > .hp-wrap {
+	border-style: solid;
+	border-color: transparent;
+	border-image-slice: 32 6 25 113 fill;
+}
+
+/* 护甲 */
+.hujia {
+	position: relative;
+	top: auto;
+	color: white;
+	z-index: 100;
+}
+
+/** 武将头像 */
+.player > .primary-avatar {
+	opacity: 1;
+}
+
+.player.bossplayer > .primary-avatar:not(.hp):not(.identity):not(.avatar):not(.framebg) {
+	display: block !important;
+}
+
+/* 副将头像 */
+.player > .deputy-avatar {
+	opacity: 1;
+}
+
+#arena:not(.observe) > .player[data-position="0"].unseen > .primary-avatar,
+#arena:not(.observe) > .player[data-position="0"].unseen2 > .deputy-avatar {
+	opacity: 0.3;
+}
+
+#arena:not(.observe) .player.unseen_show > .avatar.has-outcrop,
+#arena:not(.observe) .player.unseen2_show > .avatar2.has-outcrop {
+	opacity: 1 !important;
+}
+
+.player.d-skin > .dynamic-wrap > .primary-bg,
+.player.d-skin2 > .dynamic-wrap > .deputy-bg {
+	opacity: 1;
+}
+
+#arena:not(.observe) > .player[data-position="0"].unseen.d-skin > .dynamic-wrap > .primary-bg,
+#arena:not(.observe) > .player[data-position="0"].unseen2.d-skin2 > .dynamic-wrap > .deputy-bg {
+	opacity: 0.3;
+}
+
+/** 玩家标记(灯笼样式) */
+.player > .dui-marks {
+	flex-direction: column;
+	padding-bottom: 0;
+}
+
+.player > .dui-marks > .mark {
+	animation: open 0.5s;
+}
+
+.player > .dui-marks > .mark > .mark-text {
+	align-items: center;
+	justify-content: center;
+	position: relative;
+	padding: 3px 0;
+	font-size: 20px;
+	font-family: xinwei, xingkai;
+	text-align: center;
+	border-radius: 5px;
+	box-shadow: 0 0 1px yellow;
+	animation: swing 1.5s alternate infinite ease-in-out;
+}
+
+.player > .dui-marks > .mark > .mark-text.small-text {
+	font-size: 14px;
+	line-height: 11px;
+}
+
+.player > .dui-marks > .mark > .mark-text::before {
+	content: "";
+	display: block;
+	position: absolute;
+	left: 30%;
+	top: -1px;
+	width: 40%;
+	height: calc(100% + 3px);
+	border-top: 1px solid black;
+	border-bottom: 2px solid #ff9900;
+	box-sizing: border-box;
+}
+
+.player > .dui-marks > .mark > .mark-count {
+	position: absolute;
+	font-size: 11px;
+	font-weight: bold;
+	text-align: center;
+	border-radius: 100%;
+	box-shadow: 0 0 1px black inset;
+}
+
+/* 红色灯笼样式 */
+#arena[data-player-mark-style="red"] > .player > .dui-marks > .mark > .mark-text {
+	color: yellow;
+	text-shadow: 0 0 1px black, 0 0 1px black;
+	box-shadow: 0 0 1px yellow;
+}
+
+#arena[data-player-mark-style="red"] > .player > .dui-marks > .mark > .mark-count {
+	color: #c86400;
+}
+
+#arena[data-player-mark-style="decade"] > .player > .dui-marks > .mark > .mark-text {
+	animation: none;
+}
+
+#arena[data-player-mark-style="decade"] > .player > .dui-marks > .mark > .mark-text::before {
+	display: none;
+}
+
+.mark-container.marks > .mark > .mark-text {
+	position: absolute;
+	justify-content: center;
+	align-items: center;
+	font-size: 20px;
+}
+
+.mark-container.marks > .mark > .mark-count {
+	position: absolute;
+}
+
+/** 判定区 */
+.player > .judges,
+#arena > .player:not(.minskin) > .judges {
+	padding-bottom: 0;
+}
+
+.player > .judges > .card,
+#window:not(.nopointer).player.judges > .card {
+	background: none !important;
+}
+
+/* 判定标记 */
+.player > .judges > .card > .judge-mark {
+	position: relative;
+}
+
+.player > .judges > .card > .judge-mark > .back {
+	display: block;
+	position: absolute;
+	transition: none;
+	z-index: -1;
+}
+
+.player > .judges > .card > .judge-mark > .back::before {
+	display: block;
+	position: absolute;
+	content: "";
+	left: 12%;
+	top: 12%;
+	right: 12%;
+	bottom: 12%;
+	z-index: -1;
+}
+
+/* 判定图标 */
+.player > .judges > .card > .judge-mark > .judge {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	position: absolute;
+	font-size: 16px;
+	font-family: xinwei, xingkai;
+	color: white;
+	text-align: center;
+	text-shadow: #000 1px 0 0, #000 0 1px 0, #000 -1px 0 0, #000 0 -1px 0, 0 0 8px #000;
+}
+
+/* 废除标记 */
+.player > .judges > .card.feichu > .judge-mark > .judge::before {
+	content: "";
+	position: absolute;
+	pointer-events: none;
+	z-index: 3;
+}
+
+/** 座位号 */
+.player > .seat {
+	text-align: center;
+}
+
+.player > .name_seat {
+	display: none !important;
+}
+
+/** 手牌数 */
+.player > .card-count {
+	text-align: center;
+}
+
+.player > .identity > div:first-child {
+	font-size: 31px;
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	background-position: center;
+}
+
+.player > .timerbar > div:first-child {
+	background: rgb(100, 0, 0);
+	box-shadow: 0 0 4px yellow;
+}
+
+/** 死亡状态 */
+.player.dead {
+	filter: none;
+}
+
+.player.dead > div {
+	filter: grayscale(1);
+}
+
+/* 死亡身份显示 */
+.player > .died-identity {
+	align-items: center;
+}
+
+.player.dead > .died-identity {
+	animation: fade-in 0.5s forwards 0.5s;
+}
+
+.turnedover > div {
+	opacity: initial;
+}
+
+/** 身份标记框 */
+.player > .identity-mark-box {
+	flex-wrap: wrap;
+}
+
+.player > .identity-mark-box > .identity-mark-item {
+	border-style: solid;
+	border-width: 10px;
+	border-image-width: 18px;
+	border-image-slice: 31 31 fill;
+	cursor: pointer;
+}
+
+/** 聊天气泡 */
+.player > .chat-bubble {
+	box-sizing: border-box;
+	word-break: break-all;
+}
+
+/** Tip提示 */
+.player .tipContainer {
+	--bg: #383122;
+	width: 82% !important;
+	z-index: 110 !important;
+}
+
+.player .tipContainer > .tip {
+	padding: 0 0 0 3px;
+}

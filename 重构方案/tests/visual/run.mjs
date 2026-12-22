@@ -1,5 +1,6 @@
 // 皮肤对照：六套皮肤各停在同一局面，比较截图像素，并逐个元素比较最终生效的样式。
 // 用法：node run.mjs --a old --b new --out 目录
+//   --phone 1 用手机布局和尺寸；--style on 只测一套皮肤；--verbose 1 列出差异
 //   环境与 parity/run.mjs 相同。只截图不比较时，两边写成一样即可。
 import fs from "node:fs";
 import os from "node:os";
@@ -20,7 +21,7 @@ const names = [args.a ?? "old", args.b ?? "new"];
 const STYLES = { on: "十周年", off: "手杀", othersOff: "新杀", onlineUI: "online", babysha: "欢乐三国杀", codename: "名将杀" };
 const styles = args.style ? [args.style] : Object.keys(STYLES);
 /** 两边必须处在完全相同的牌局才可比。原版的缺陷会让部分种子走向不同，所以给出几个候选，用第一个对得上的 */
-const seeds = (args.seeds ?? args.seed ?? "3,5,6,7,8,9,10,11,12").split(",").map(Number);
+const seeds = (args.seeds ?? args.seed ?? "10,3,5,6,7,8,9,11,12,13,14,15,16,17").split(",").map(Number);
 const injectFor = seed => fs
 	.readFileSync(path.join(import.meta.dirname, "../parity/inject.js"), "utf8")
 	.replaceAll("__SEED__", seed)
@@ -46,9 +47,9 @@ const collect = `(() => {
 
 async function capture(name, style, i, seed) {
 	const site = await createSite({ ...environments[name], media });
-	const page = await launch();
+	const page = await launch(args.phone ? { width: 844, height: 390, mobile: true } : {});
 	try {
-		await prepare(page, site.url, { mode: "identity", modeConfig: { identity: { player_number: "8", identity_mode: "normal" } }, config: { extension_十周年UI_newDecadeStyle: style, extension_十周年UI_shiliyouhua: false, low_performance: true } });
+		await prepare(page, site.url, { mode: "identity", modeConfig: { identity: { player_number: "8", identity_mode: "normal" } }, config: { extension_十周年UI_newDecadeStyle: style, extension_十周年UI_shiliyouhua: false, low_performance: true, ...(args.phone && { phonelayout: true, touchscreen: true, totouched: true }) } });
 		await page.preload(injectFor(seed));
 		await page.goto(`${site.url}/?play=1`);
 		// 停在第 6 个回合开始时：场上已有装备、判定牌和标记
@@ -66,10 +67,29 @@ async function capture(name, style, i, seed) {
 		// 循环动画停在第一帧，两边才可比
 		await page.run("document.getAnimations().forEach(a => { a.pause(); a.currentTime = 0; })");
 		await new Promise(r => setTimeout(r, 200));
-		const file = path.join(out, `${STYLES[style]}-${i ? "现" : "原"}.png`);
+		const name2 = `${STYLES[style]}${args.phone ? "-手机" : ""}`;
+		const file = path.join(out, `${name2}-${i ? "现" : "原"}.png`);
 		await page.screenshot(file);
-		const { result } = await page.send("Runtime.evaluate", { expression: `JSON.stringify(${collect})`, returnByValue: true });
-		return { file, computed: JSON.parse(result.value), errors: page.errors.filter(e => !/play\(\)|骨骼没有加载|特效未加载|播放组件不足/.test(e)), log: JSON.parse(await page.run("return JSON.stringify(__parity.log)")) };
+		const styles = async () => JSON.parse((await page.send("Runtime.evaluate", { expression: `JSON.stringify(${collect})`, returnByValue: true })).result.value);
+		const computed = await styles();
+		// 第二个场景：打开一名角色的详情面板
+		await page.run(`
+			const target = game.players.find(p => p !== game.me);
+			// 已暂停时面板不会打开，所以换一种方式让牌局停住：普通暂停，并且不再恢复
+			game.pause();
+			game.resume = () => {};
+			_status.paused2 = false;
+			await new Promise(r => setTimeout(r, 700));
+			document.querySelectorAll(".popup, .damage, .thrown").forEach(e => e.remove());
+			target.dispatchEvent(new MouseEvent(lib.config.touchscreen ? "touchend" : "contextmenu", { bubbles: true, cancelable: true }));
+			ui.click.intro.call(target, { clientX: 400, clientY: 200, stopPropagation() {}, preventDefault() {} });
+			_status.paused2 = true;
+			await new Promise(r => setTimeout(r, 900));
+			document.getAnimations().forEach(a => { a.pause(); a.currentTime = 0; });
+		`).catch(e => page.errors.push("面板：" + e.message));
+		await page.screenshot(path.join(out, `${name2}-面板-${i ? "现" : "原"}.png`));
+		for (const [k, v] of Object.entries(await styles())) computed["面板 " + k] = v;
+		return { file, computed, errors: page.errors.filter(e => !/play\(\)|骨骼没有加载|特效未加载|播放组件不足/.test(e)), log: JSON.parse(await page.run("return JSON.stringify(__parity.log)")) };
 	} finally {
 		await page.close();
 		site.close();
@@ -126,7 +146,7 @@ let bad = 0;
 const report = [];
 for (const style of styles) {
 	const [a, b] = [shots[style + 0], shots[style + 1]];
-	const ratio = await comparePixels(judge, a.file, b.file, path.join(out, `${STYLES[style]}-差异.png`));
+	const ratio = await comparePixels(judge, a.file, b.file, path.join(out, `${STYLES[style]}${args.phone ? "-手机" : ""}-差异.png`));
 	const keys = new Set([...Object.keys(a.computed), ...Object.keys(b.computed)]);
 	const changed = [];
 	for (const key of keys) {

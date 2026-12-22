@@ -1,9 +1,7 @@
 /**
  * 手杀风格 - 按钮控制样式
  */
-
 .lbtn-controls {
-	--width: 66px;
 	--height: 55px;
 	left: 18px;
 	bottom: 14.2%;
@@ -23,7 +21,6 @@
 	background-image: url("../../../assets/lbtn/shousha/yemian.png");
 	z-index: 68;
 	position: relative;
-	transition: opacity 1s ease-in-out;
 }
 
 /* 菜单按钮 */
@@ -71,17 +68,7 @@
 	background-image: url("../../../assets/lbtn/shousha/tuoguan.png");
 }
 
-#arena:not(.single-handcard):not(.chess).cxy-new-ui > .lbtn-controls ~ #mebg,
-#arena:not(.single-handcard):not(.chess).cxy-new-ui > .lbtn-controls ~ #me {
-	left: 40px !important;
-}
-
-.lbtn-controls ~ #me #handcards1 {
-	--lessw: 40px;
-}
-
 .lbtn-controls > div {
-	display: block;
 	position: relative;
 }
 
@@ -121,106 +108,41 @@
 	z-index: 5;
 }
 
-.lbtn-confirm:not(.closing).removing {
-	opacity: 1 !important;
-}
-
-/* 禁用所有按钮动画 - 防止点击技能/手牌时按钮抽搐 */
-.lbtn-confirm,
-.lbtn-confirm > *,
-.control,
-.control > div {
-	transition: none !important;
-}
-
 /* 控制按钮 */
 .control {
 	--height: 40px;
-	width: auto !important;
 	background: transparent;
-	box-shadow: none;
 	line-height: normal;
-	padding: 0;
-	margin-top: 7.5px;
-	margin-bottom: 0px;
-}
-
-#arena > #dui-controls {
-	bottom: calc(20% + 50px);
-}
-
-#arena.dui-mobile:not(.choose-character) > #dui-controls {
-	bottom: calc(23% + 50px);
-}
-
-/* 无懈按钮位置 */
-#arena > #dui-controls > .control.stayleft {
-	left: calc(50% - 450px) !important;
-	margin-bottom: 0px !important;
-	order: 3;
 }
 
 .control > div {
 	background-image: url("../../../assets/lbtn/uibutton/cbtn.png");
-	background-size: 100% 100%;
-	line-height: 30px;
 	text-align: center;
-	padding: 10px 15px !important;
-	min-width: 140px !important;
-	min-height: 18px !important;
-	margin-left: 2px !important;
-	margin-right: 2px !important;
-	margin-top: 20px !important;
-	margin-bottom: 0px !important;
-	-webkit-text-stroke: 0.5px #5b6727;
-	text-shadow:
-		1px 1px 0px #5b6727,
-		-1px -1px 0px #5b6727;
+	text-shadow: 1px 1px 0px #5b6727, -1px -1px 0px #5b6727;
 	color: #e3d08b;
 	font-family: "HYZLSJ";
 	font-size: 30px;
-	font-weight: 500;
-	border-radius: 4px;
 	overflow: visible;
-	transition: none;
 }
 
 .control > div.primary {
-	--p: calc(var(--h) * 11 / 75);
 	background-image: none;
 }
 
 /* 确认按钮 */
 .control > div.primary > span {
-	--sh: calc(var(--h) - 6px);
-	display: block;
-	font-size: 40px;
-	line-height: var(--sh);
-	margin: 0px 10px !important;
 	background-image: url("../../../assets/lbtn/uibutton/btn.png");
-	padding: 18px 50px !important;
-	min-height: 18px;
-	min-width: 50px;
-	background-size: 100% 100%;
-	text-shadow: 1px 1px 2.5px rgba(62, 57, 38, 0.1);
-	position: relative;
 }
 
 /* 取消按钮 */
 .control > div.primary2 {
-	font-size: 35px !important;
 	background-image: url("../../../assets/lbtn/uibutton/game_btn_bg2.png");
 	transform: scale(0.75);
 	padding: 20px 0px !important;
 }
 
-.control > div + div {
-	margin-left: 15px;
-}
-
 /* 按钮禁用 */
 .control > div.disabled:not([data-type="endButton"]) {
-	background-size: 100% 100%;
 	filter: grayscale(100%) !important;
 	-webkit-filter: grayscale(100%) !important;
 }
@@ -233,49 +155,21 @@
 /* lbtn-confirm 中的 gskills 按钮样式（排除重铸按钮） */
 .lbtn-confirm > [data-type="skill2"]:not(.recasting-btn) {
 	background-image: url("../../../assets/lbtn/uibutton/cbtn.png") !important;
-	background-size: 100% 100% !important;
-	padding: 10px 15px !important;
-	margin: 0 2px !important;
-	transform: none !important;
-	-webkit-text-stroke: 0.5px #5b6727;
-	text-shadow:
-		1px 1px 0px #5b6727,
-		-1px -1px 0px #5b6727;
 	color: #e3d08b;
-	font-family: "HYZLSJ";
-	font-size: 30px;
 	border-radius: 4px;
-	text-align: center;
 	line-height: 30px;
-	min-width: 80px !important;
-	min-height: 18px !important;
-}
-
-.lbtn-confirm[data-skill] > [data-type="skill2"] {
-	display: none;
 }
 
 /* gskills 按钮样式 */
 .control > [data-type="skill2"] {
-	font-size: 35px !important;
 	background-image: url("../../../assets/lbtn/uibutton/game_btn_bg2.png");
 	background-size: 100% 100%;
 	transform: scale(0.75);
-	padding: 25px 10px !important;
-	margin-top: 18px !important;
-	margin-left: -10px !important;
-	margin-right: -10px !important;
-	-webkit-text-stroke: 0.5px #5b6727;
-	text-shadow:
-		1px 1px 0px #5b6727,
-		-1px -1px 0px #5b6727;
+	text-shadow: 1px 1px 0px #5b6727, -1px -1px 0px #5b6727;
 	color: #e3d08b;
 	font-family: "HYZLSJ";
-	border-radius: 4px;
 	text-align: center;
 	line-height: 30px;
-	min-width: 80px !important;
-	min-height: 18px !important;
 }
 
 /* 换牌按钮 */
@@ -344,7 +238,6 @@
 	background-size: 100% 100%;
 	position: relative;
 	z-index: -10;
-	pointer-events: none;
 }
 
 .handcardNumber > .cardNumber {
@@ -356,10 +249,7 @@
 	line-height: 25px;
 	text-align: right;
 	font-size: 18px;
-	text-shadow:
-		#000000 0 0 1px,
-		black 0 0 2px,
-		black 0 0 2px;
+	text-shadow: #000000 0 0 1px, black 0 0 2px, black 0 0 2px;
 	white-space: nowrap;
 }
 
@@ -377,13 +267,7 @@
 	pointer-events: none;
 	white-space: nowrap;
 	text-align: center;
-	text-shadow:
-		0 0 2px white,
-		0 0 1px white;
-}
-
-.player.dead > .distance-display {
-	display: none !important;
+	text-shadow: 0 0 2px white, 0 0 1px white;
 }
 
 /* 牌堆数 */
@@ -391,11 +275,7 @@
 	top: 20px;
 	right: 120px;
 	font-family: "shousha";
-	text-shadow:
-		black 1px 1px 1px,
-		black 1px -1px 1px,
-		black -1px 1px 1px,
-		black -1px -1px 1px;
+	text-shadow: black 1px 1px 1px, black 1px -1px 1px, black -1px 1px 1px, black -1px -1px 1px;
 }
 
 .cardRoundNumber > .cardPileNumber {
@@ -411,20 +291,11 @@
 .cardRoundNumber > .cardPileNumber > span {
 	left: 3.7px;
 	bottom: 18px;
-	width: 100%;
-	color: #e2d3c2;
 	display: block;
 	position: absolute;
 	line-height: 16px;
-	text-align: center;
-	font-family: "HYZLSJ";
-	font-stretch: ultra-condensed;
 	font-size: 25px;
-	text-shadow:
-		black 0 0 2px,
-		black 0 0 2px,
-		black 0 0 2px;
-	font-weight: 400;
+	text-shadow: black 0 0 2px, black 0 0 2px, black 0 0 2px;
 }
 
 .cardRoundNumber > .roundNumber,
@@ -437,11 +308,7 @@
 	font-family: "shousha";
 	font-size: 18px;
 	font-weight: 900;
-	text-shadow:
-		-1.7px 0px 3px #2b1f19,
-		0px -1.7px 3px #2b1f19,
-		1.7px 0px 3px #2b1f19,
-		0px 1.7px 3px #2b1f19;
+	text-shadow: -1.7px 0px 3px #2b1f19, 0px -1.7px 3px #2b1f19, 1.7px 0px 3px #2b1f19, 0px 1.7px 3px #2b1f19;
 	white-space: nowrap;
 	color: #97856a;
 }
@@ -485,8 +352,6 @@
 	position: relative;
 	width: 100%;
 	height: 10%;
-	align-items: center;
-	justify-items: center;
 	background-size: 100% 100%;
 	background-image: url("../../../assets/lbtn/uibutton/paiduiming.png");
 }
@@ -498,8 +363,6 @@
 	color: #7f7768;
 	font-family: xinwei;
 	font-size: 25px;
-	align-items: center;
-	justify-items: center;
 	text-shadow: none;
 }
 
@@ -515,29 +378,19 @@
 	overflow: auto;
 	flex: 1;
 	position: relative;
-	border-right: 3px solid;
-	border-image-slice: 0 100% 0 0;
 	border-image-source: url("../../../assets/lbtn/uibutton/paiduixian.png");
-	height: 96%;
 }
 
 .card-statistics-content .items {
-	margin: 5px 0;
 	height: 30px;
 	position: relative;
 	color: #000000;
 	width: 100%;
-	display: flex;
-	align-items: center;
-	justify-items: center;
 }
 
 .card-statistics-content .items .item {
 	position: relative;
 	flex: 0.8;
-	background-size: 90% 100%;
-	background-repeat: no-repeat;
-	background-position: center;
 	background-image: url("../../../assets/lbtn/uibutton/shousha.png");
 	line-height: 2;
 	border-radius: 6px;
@@ -550,35 +403,13 @@
 }
 
 #arenalog > div {
-	position: relative;
-	display: block;
-	width: calc(100% - 23px);
-	left: 20px;
-	font-size: 18px;
-	line-height: 21px;
 	background: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.5) 10%, rgba(0, 0, 0, 0.5) 90%, transparent 100%);
 	background-size: 100% 100%;
 }
 
-#window:not(.low_performance) #arena #arenalog > div {
-	animation: game_start 0.5s;
-}
-
 /* 托管中图片 */
 #autonode > div:last-child {
-	z-index: 10;
-	margin-left: 150px !important;
-	margin-bottom: -46px !important;
-	font-size: 0px;
-	text-shadow: none;
-	--w: 285px;
-	--h: calc(var(--w) * 169 / 365);
-	width: var(--w);
-	height: var(--h);
 	background-image: url("../../../assets/lbtn/shousha/tuoguan2.png");
-	background-size: 100% 100%;
-	-webkit-text-fill-color: transparent;
-	text-shadow: none !important;
 }
 
 /* 身份任务提示 */
@@ -813,7 +644,6 @@
 	background-size: 100% 100%;
 	position: relative;
 	z-index: -1;
-	perspective: 800px;
 	transform: rotateY(180deg);
 }
 

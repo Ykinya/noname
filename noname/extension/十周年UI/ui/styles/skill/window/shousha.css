@@ -1,8 +1,3 @@
-/**
- * 手杀风格技能样式 - 非触屏布局
- * Shousha style skill CSS for non-touch layout
- */
-
 /* 技能控制区 */
 .skill-control {
 	max-width: 191px;
@@ -32,14 +27,7 @@
 	white-space: nowrap;
 	font-family: "HYZLSJ";
 	color: yellow;
-	text-shadow:
-		#f5d78e 0 0 2px,
-		black 0 0 3px,
-		black 0 0 3px,
-		black 0 0 3px,
-		black 0 0 3px,
-		black 0 0 3px,
-		black 0 0 3px;
+	text-shadow: #f5d78e 0 0 2px, black 0 0 3px, black 0 0 3px, black 0 0 3px, black 0 0 3px, black 0 0 3px, black 0 0 3px;
 	font-size: 24px;
 }
 
@@ -209,13 +197,8 @@
 
 /* 技能标记区 */
 .skillMarks {
-	max-height: 80px;
-	overflow-y: auto;
 	left: 98px;
 	top: 30px;
-	z-index: 101 !important;
-	justify-content: center;
-	align-items: center;
 }
 
 .skillMarks > .skillMarkItem {
@@ -223,15 +206,9 @@
 	width: 34px;
 	height: 20px;
 	right: 0px;
-	line-height: 20.5px;
-	text-align: center;
-	display: block;
 	position: relative;
 	justify-content: center;
-	align-items: center;
-	letter-spacing: -0.5px;
 	white-space: nowrap;
-	border-radius: 50%;
 	font-family: "HYZLSJ";
 	font-size: 16px;
 }
@@ -241,18 +218,9 @@
 	background-image: url("../../../assets/skill/shousha/xianding.png");
 	background-size: 100% 100%;
 	text-shadow: none;
+	text-shadow: 0 0 2px #996633, 0 0 2px #996633, 0 0 2px #996633, 0 0 2px #996633, 0 0 2px #996633, 0 0 2px #996633, 0 0 2px #996633, 0 0 2px #996633, 0 0 2px #996633;
 	font-family: "HYZLSJ";
 	font-weight: 500;
-	text-shadow:
-		0 0 2px #996633,
-		0 0 2px #996633,
-		0 0 2px #996633,
-		0 0 2px #996633,
-		0 0 2px #996633,
-		0 0 2px #996633,
-		0 0 2px #996633,
-		0 0 2px #996633,
-		0 0 2px #996633;
 	--w: 35px;
 	font-size: 16px;
 	--h: calc(var(--w) * 13 / 22);
@@ -265,57 +233,7 @@
 /* 转换技标记 */
 .skillMarkItem.zhuanhuanji {
 	background-size: 100% 100%;
-	background-repeat: no-repeat;
-	text-shadow:
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c,
-		0 0 1.3px #3c3c3c;
+	text-shadow: 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c, 0 0 1.3px #3c3c3c;
 	--w: 48px;
 	font-size: 15px;
 	font-family: "FZLBJW";
@@ -337,18 +255,9 @@
 	background-image: url("../../../assets/skill/shousha/used.png");
 	background-size: 100% 100%;
 	text-shadow: none;
+	text-shadow: 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040;
 	font-family: "HYZLSJ";
 	font-weight: 500;
-	text-shadow:
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040;
 	filter: blur(0.2px);
 }
 
@@ -379,18 +288,9 @@
 	height: var(--h);
 	left: 2px;
 	text-shadow: none;
+	text-shadow: 0 0 1.2px #483d8b, 0 0 1.2px #483d8b, 0 0 1.2px #483d8b, 0 0 1.2px #483d8b, 0 0 1.2px #483d8b, 0 0 1.2px #483d8b, 0 0 1.2px #483d8b, 0 0 1.2px #483d8b, 0 0 1.2px #483d8b;
 	font-family: "HYZLSJ";
 	font-weight: 500;
-	text-shadow:
-		0 0 1.2px #483d8b,
-		0 0 1.2px #483d8b,
-		0 0 1.2px #483d8b,
-		0 0 1.2px #483d8b,
-		0 0 1.2px #483d8b,
-		0 0 1.2px #483d8b,
-		0 0 1.2px #483d8b,
-		0 0 1.2px #483d8b,
-		0 0 1.2px #483d8b;
 	filter: blur(0.2px);
 }
 
@@ -405,18 +305,9 @@
 	height: var(--h);
 	left: 2px;
 	text-shadow: none;
+	text-shadow: 0 0 1.2px #dc143c, 0 0 1.2px #dc143c, 0 0 1.2px #dc143c, 0 0 1.2px #dc143c, 0 0 1.2px #dc143c, 0 0 1.2px #dc143c, 0 0 1.2px #dc143c, 0 0 1.2px #dc143c, 0 0 1.2px #dc143c;
 	font-family: "HYZLSJ";
 	font-weight: 500;
-	text-shadow:
-		0 0 1.2px #dc143c,
-		0 0 1.2px #dc143c,
-		0 0 1.2px #dc143c,
-		0 0 1.2px #dc143c,
-		0 0 1.2px #dc143c,
-		0 0 1.2px #dc143c,
-		0 0 1.2px #dc143c,
-		0 0 1.2px #dc143c,
-		0 0 1.2px #dc143c;
 	filter: blur(0.2px);
 }
 
@@ -432,18 +323,9 @@
 	background-image: url("../../../assets/skill/shousha/used.png");
 	background-size: 100% 100%;
 	text-shadow: none;
+	text-shadow: 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040, 0 0 1.2px #404040;
 	font-family: "HYZLSJ";
 	font-weight: 500;
-	text-shadow:
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040,
-		0 0 1.2px #404040;
 	filter: blur(0.2px);
 }
 
@@ -455,7 +337,6 @@
 	--w: 38px;
 	--h: calc(var(--w) * 1 / 2);
 	width: var(--w);
-	height: var(--h) !important;
 	background-image: url("../../../assets/skill/shousha/noxianding.png");
 	background-size: 100% 100%;
 	right: -1px;
@@ -646,14 +527,7 @@
 	white-space: nowrap;
 	font-family: "HYZLSJ";
 	color: yellow;
-	text-shadow:
-		#f5d78e 0 0 2px,
-		black 0 0 3px,
-		black 0 0 3px,
-		black 0 0 3px,
-		black 0 0 3px,
-		black 0 0 3px,
-		black 0 0 3px;
+	text-shadow: #f5d78e 0 0 2px, black 0 0 3px, black 0 0 3px, black 0 0 3px, black 0 0 3px, black 0 0 3px, black 0 0 3px;
 	font-size: 24px;
 }
 

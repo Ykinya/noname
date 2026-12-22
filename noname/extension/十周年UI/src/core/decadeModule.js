@@ -94,6 +94,7 @@ export function initDecadeModule() {
 
 		const style = getConfigValue("newDecadeStyle", "on");
 		const styleIndex = STYLE_OPTIONS.indexOf(style);
+		this.css(`${decadeUIPath}src/styles/player-base.css`); // 六套皮肤共有的部分，必须先加载
 		this.css(`${decadeUIPath}src/styles/player${styleIndex !== -1 ? styleIndex + 1 : 2}.css`);
 		this.css(`${decadeUIPath}src/styles/equip.css`);
 		this.css(`${decadeUIPath}src/styles/layout.css`);

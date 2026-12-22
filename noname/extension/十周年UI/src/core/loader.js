@@ -18,7 +18,7 @@ export function createScriptElement(path, isAsync = false) {
 	if (isAsync) {
 		script.async = true;
 		script.defer = true;
-		script.src = `${path}?v=${version}&t=${Date.now()}`;
+		script.src = `${path}?v=${version}`;
 		script.onload = () => script.remove();
 		script.onerror = () => script.remove();
 		document.head.appendChild(script);
@@ -26,7 +26,7 @@ export function createScriptElement(path, isAsync = false) {
 	}
 
 	return new Promise((resolve, reject) => {
-		script.src = `${path}?v=${version}&t=${Date.now()}`;
+		script.src = `${path}?v=${version}`;
 		script.onload = () => {
 			script.remove();
 			resolve(script);
@@ -51,7 +51,7 @@ export function createLinkElement(path) {
 	const version = lib.extensionPack.十周年UI.version;
 	const link = document.createElement("link");
 	link.rel = "stylesheet";
-	link.href = `${path}?v=${version}&t=${Date.now()}`;
+	link.href = `${path}?v=${version}`;
 	document.head.appendChild(link);
 
 	return link;
