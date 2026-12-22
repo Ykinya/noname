@@ -22,7 +22,7 @@ const collect = `
 	await document.fonts.ready;
 	await Promise.all([...document.fonts].filter(f => f.status === "loading").map(f => f.loaded.catch(() => {})));
 	await new Promise(r => setTimeout(r, 500));
-	document.getAnimations().forEach(a => { if (a instanceof CSSTransition) a.finish(); else { a.pause(); a.currentTime = 0; } });
+	document.getAnimations().forEach(a => { try { if (a instanceof CSSTransition || Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish(); else { a.pause(); a.currentTime = 0; } } catch {} });
 	const result = {};
 	const clean = s => s.replace(/http:\\/\\/127\\.0\\.0\\.1:\\d+/g, "").replace(/\\/__old/g, "").replace(/\\?v=[^"')]*/g, "");
 	const text = (el, pseudo) => { const s = getComputedStyle(el, pseudo); return pseudo && s.content === "none" ? "" : clean([...s].sort().map(p => p + ":" + s.getPropertyValue(p).trim()).join(";")); };
@@ -72,12 +72,19 @@ async function check(style, phone) {
 		await page.until("window.__parity?.phases >= 6", "对局推进", 60_000);
 		await page.run(panel);
 		// 面板已打开，桌面、手牌、装备、面板都在同一画面里
-		const now = JSON.parse(await page.run(collect));
+		// 立绘等图片加载好才会设上，等到连续两次取样相同再开始
+		let now = JSON.parse(await page.run(collect));
+		for (let i = 0; i < 8; i++) {
+			const again = JSON.parse(await page.run(collect)), same = JSON.stringify(again) === JSON.stringify(now);
+			now = again;
+			if (same) break;
+		}
+		const panelShown = await page.run(`return [...document.querySelectorAll(".popup-container, .popped")].flatMap(e => [e, ...e.children]).some(e => { const r = e.getBoundingClientRect(); if (r.width < 200 || r.height < 150 || e.classList.contains("hidden") || !e.textContent.trim()) return false; for (let n = e; n && n !== document.body; n = n.parentElement) if (Number(getComputedStyle(n).opacity) < 0.9 || getComputedStyle(n).visibility === "hidden") return false; return true; })`);
 		const sheets = await page.run(swap);
 		const old = JSON.parse(await page.run(collect));
 		const changed = Object.keys(now).filter(k => JSON.stringify(now[k]) !== JSON.stringify(old[k]));
 		const detail = changed.slice(0, 5).map(k => `${k}\n      ${now[k].flatMap((s, i) => { const [a, b] = [new Set(s.split(";")), new Set((old[k]?.[i] ?? "").split(";"))]; return [...a].filter(x => !b.has(x)).slice(0, 4).map(x => `现 ${x}`).concat([...b].filter(x => !a.has(x)).slice(0, 4).map(x => `原 ${x}`)); }).join("\n      ").slice(0, 700)}`);
-		return { style, phone, elements: Object.keys(now).length, sheets, changed: changed.length, detail };
+		return { panelShown, style, phone, elements: Object.keys(now).length, sheets, changed: changed.length, detail };
 	} finally {
 		await page.close();
 		site.close();
@@ -90,8 +97,8 @@ await Promise.all(
 	Array.from({ length: 4 }, async () => {
 		for (let job; (job = jobs.shift()); ) {
 			const r = await check(...job);
-			if (r.changed) bad++;
-			console.log(`${r.changed ? "✖" : "✔"} ${r.style}${r.phone ? "（手机）" : ""}：${r.sheets} 张样式表，${r.elements} 个元素，样式不同 ${r.changed}`);
+			if (r.changed || !r.panelShown) bad++;
+			console.log(`${r.changed || !r.panelShown ? "✖" : "✔"} ${r.style}${r.phone ? "（手机）" : ""}：${r.sheets} 张样式表，${r.elements} 个元素，样式不同 ${r.changed}，面板显示 ${r.panelShown}`);
 			if (verbose) r.detail.forEach(d => console.log("   ", d));
 		}
 	})

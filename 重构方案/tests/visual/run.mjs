@@ -82,16 +82,20 @@ async function capture(name, style, i, seed) {
 			await new Promise(r => setTimeout(r, 700));
 			document.querySelectorAll(".popup, .damage, .thrown").forEach(e => e.remove());
 			target.dispatchEvent(new MouseEvent(lib.config.touchscreen ? "touchend" : "contextmenu", { bubbles: true, cancelable: true }));
-			ui.click.intro.call(target, { clientX: 400, clientY: 200, stopPropagation() {}, preventDefault() {} });
+			await new Promise(r => setTimeout(r, 400));
+			// 手机布局不响应上面的事件，改从引擎入口打开
+			if (!document.querySelector(".popup-container, .popped")) ui.click.intro.call(target, { clientX: 400, clientY: 200, stopPropagation() {}, preventDefault() {} });
 			_status.paused2 = true;
 			await new Promise(r => setTimeout(r, 900));
 			// 回合倒计时条按真实时间走，座次文字随它显示或隐藏，不参与比较
 			document.querySelectorAll(".timePhase, .player > .seat").forEach(e => e.remove());
-			document.getAnimations().forEach(a => { a.pause(); a.currentTime = 0; });
+			document.getAnimations().forEach(a => { try { if (a instanceof CSSTransition || Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish(); else { a.pause(); a.currentTime = 0; } } catch {} });
+			await new Promise(r => setTimeout(r, 300));
 		`).catch(e => page.errors.push("面板：" + e.message));
+		const panel = await page.run(`return [...document.querySelectorAll(".popup-container, .popped")].flatMap(e => [e, ...e.children]).some(e => { const r = e.getBoundingClientRect(); if (r.width < 200 || r.height < 150 || e.classList.contains("hidden") || !e.textContent.trim()) return false; for (let n = e; n && n !== document.body; n = n.parentElement) if (Number(getComputedStyle(n).opacity) < 0.9 || getComputedStyle(n).visibility === "hidden") return false; return true; })`);
 		await page.screenshot(path.join(out, `${name2}-面板-${i ? "现" : "原"}.png`));
 		for (const [k, v] of Object.entries(await styles())) computed["面板 " + k] = v;
-		return { file, computed, errors: page.errors.filter(e => !/play\(\)|骨骼没有加载|特效未加载|播放组件不足/.test(e)), log: JSON.parse(await page.run("return JSON.stringify(__parity.log)")) };
+		return { panel, file, computed, errors: page.errors.filter(e => !/play\(\)|骨骼没有加载|特效未加载|播放组件不足/.test(e)), log: JSON.parse(await page.run("return JSON.stringify(__parity.log)")) };
 	} finally {
 		await page.close();
 		site.close();
@@ -159,9 +163,9 @@ for (const style of styles) {
 	}
 	report.push({ style, ratio, elements: keys.size, changed });
 	// 手杀皮肤的头像框动画由脚本逐帧切换，停不到同一帧，约有 1% 的像素浮动；样式必须完全相同
-	const ok = ratio < 0.015 && !changed.length;
+	const ok = ratio < 0.015 && !changed.length && a.panel && b.panel;
 	if (!ok) bad++;
-	console.log(`${ok ? "✔" : "✖"} ${STYLES[style]}：像素差异 ${(ratio * 100).toFixed(3)}%，${keys.size} 个元素中样式不同 ${changed.length}，牌局${a.log.join() === b.log.join() ? "相同" : "不同"}，报错 ${a.errors.length}/${b.errors.length}`);
+	console.log(`${ok ? "✔" : "✖"} ${STYLES[style]}：像素差异 ${(ratio * 100).toFixed(3)}%，${keys.size} 个元素中样式不同 ${changed.length}，牌局${a.log.join() === b.log.join() ? "相同" : "不同"}，面板显示 ${a.panel}/${b.panel}，报错 ${a.errors.length}/${b.errors.length}`);
 	if (args.verbose) for (const e of new Set(b.errors)) console.log("    报错", e.split("\n").slice(0, 2).join(" ").slice(0, 220));
 	if (args.verbose) for (const c of changed.slice(0, changed.length > 200 ? 0 : 6)) console.log("   ", JSON.stringify(c).slice(0, 400));
 }

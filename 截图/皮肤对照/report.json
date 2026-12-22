@@ -1,72 +1,65 @@
 [
 	{
 		"style": "on",
-		"ratio": 0,
-		"elements": 2492,
+		"ratio": 0.00024409694354842832,
+		"elements": 2405,
 		"changed": []
 	},
 	{
 		"style": "off",
-		"ratio": 0.018128351540494532,
-		"elements": 2586,
+		"ratio": 0.014069441107458888,
+		"elements": 2499,
 		"changed": [
 			{
 				"元素": "body>5>1>8>2.time",
 				"原": [
-					"inset-inline-end:77.7031px",
-					"right:77.7031px",
-					"width:56.2969px"
+					"inset-inline-end:80.0312px",
+					"right:80.0312px",
+					"width:53.9688px"
 				],
 				"现": [
-					"inset-inline-end:83.0469px",
-					"right:83.0469px",
-					"width:50.9531px"
+					"inset-inline-end:77.0781px",
+					"right:77.0781px",
+					"width:56.9219px"
+				]
+			},
+			{
+				"元素": "面板 body>5>1>8>2.time",
+				"原": [
+					"inset-inline-end:77px",
+					"right:77px",
+					"width:57px"
+				],
+				"现": [
+					"inset-inline-end:76.5781px",
+					"right:76.5781px",
+					"width:57.4219px"
 				]
 			}
 		]
 	},
 	{
 		"style": "othersOff",
-		"ratio": 0.00029905070570854567,
-		"elements": 2499,
+		"ratio": 0.00026454485504986736,
+		"elements": 2412,
 		"changed": []
 	},
 	{
 		"style": "onlineUI",
-		"ratio": 0.0003782863627766219,
-		"elements": 2547,
-		"changed": [
-			{
-				"元素": "面板 body>5>12>0>0>1>1.wanjia",
-				"原": [
-					"bottom:-116px",
-					"height:20px",
-					"inset-block-end:-116px",
-					"inset-inline-end:10.0469px",
-					"right:10.0469px",
-					"width:144.953px"
-				],
-				"现": [
-					"bottom:-123px",
-					"height:27px",
-					"inset-block-end:-123px",
-					"inset-inline-end:7.65625px",
-					"right:7.65625px",
-					"width:147.344px"
-				]
-			}
-		]
+		"ratio": 0.0005380356713816142,
+		"elements": 2460,
+		"changed": []
 	},
 	{
 		"style": "babysha",
-		"ratio": 0,
-		"elements": 2511,
+		"ratio": 0.00013035543582167377,
+		"elements": 2424,
 		"changed": []
 	},
 	{
 		"style": "codename",
-		"ratio": 0,
-		"elements": 2490,
+		"ratio": 0.00026837883845638716,
+		"elements": 2403,
 		"changed": []
 	}
 ]

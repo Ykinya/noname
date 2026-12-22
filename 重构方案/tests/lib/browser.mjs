@@ -133,6 +133,8 @@ async function prepareOnce(page, url, { mode = "identity", config = {}, modeConf
 	// 模式设置的默认值要等菜单建好才写入。加速后的对局会跑在它前面，所以先等它写完并存下来。
 	await page.goto(`${url}/?play=1&prepare=${mode}`);
 	await page.until(`lib.config.mode==="${mode}" && Object.keys(lib.config.mode_config["${mode}"] ?? {}).some(k => k.startsWith("choice_"))`, "模式默认设置", 30_000);
+	// 通用设置的默认值（显示连环、整理手牌等按钮）同样要等菜单建好才写入，漏掉的话界面会缺东西
+	await page.until(`lib.config.show_sortcard !== undefined && lib.config.show_commonCardpile !== undefined && (await game.getDB("config", "show_sortcard")) !== undefined`, "通用默认设置", 30_000);
 	await page.run(`
 		for (let count = -1; count !== Object.keys(lib.config.mode_config["${mode}"]).length; ) {
 			count = Object.keys(lib.config.mode_config["${mode}"]).length;
