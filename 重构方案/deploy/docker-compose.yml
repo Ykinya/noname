@@ -27,6 +27,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${GAME_DIR:?请在 .env 里设置 GAME_DIR}:/srv/game:ro
+      - ${WEBP_DIR:-./webp}:/srv/webp:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

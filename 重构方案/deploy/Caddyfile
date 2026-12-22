@@ -35,8 +35,29 @@
 		respond 404
 	}
 
+	# 武将图的 WebP 版本（tools/to_webp.py 生成，可选）。网址不变：浏览器声明支持、且转换过的图存在时才发送，否则走下面的原图
+	@webp {
+		path *.jpg
+		header Accept *image/webp*
+		file {
+			root /srv/webp
+			try_files {path}.webp
+		}
+	}
+	handle @webp {
+		root * /srv/webp
+		rewrite * {path}.webp
+		header Content-Type image/webp
+		header Cache-Control "public, max-age=2592000"
+		header Vary Accept
+		file_server
+	}
+
 	handle {
 		root * /srv/game
+		# 同一网址可能返回两种格式，要让中间缓存区分
+		@jpg path *.jpg
+		header @jpg Vary Accept
 
 		# 图片、音频、字体：文件名不带版本号，缓存 30 天；换图后需要玩家强制刷新
 		@media path *.jpg *.png *.webp *.gif *.mp3 *.wav *.ogg *.woff2 *.ttf

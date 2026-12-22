@@ -62,7 +62,7 @@ const until = async (test, what, ms = 20_000) => {
 	for (const end = Date.now() + ms; !test(); await sleep(10)) if (Date.now() > end) throw new Error("等待超时：" + what);
 };
 
-const totals = { drops: 0, resumed: 0, lost: 0, down: 0, up: 0, errors: [] }, latencies = [];
+const totals = { drops: 0, resumed: 0, lost: 0, down: 0, up: 0, errors: [] }, latencies = [], recoveries = [];
 async function player(key) {
 	const p = { key, line: await line(), got: new Map(), closed: null, next: 0, sent: 0 };
 	p.ws = createOnlineSocket(`ws://127.0.0.1:${p.line.port}/lobby`, { isAuto: () => false, toggleAuto() {} });
@@ -74,7 +74,8 @@ async function player(key) {
 			if (n !== p.next) totals.errors.push(`${key} 应收到 ${p.next}，实际 ${n}`);
 			p.next = n + 1;
 			totals.down++;
-			if (!p.dropping) latencies.push(Date.now() - at);
+			// 只统计发出和收到时双方网络都正常的消息；断网期间的补发另算
+			if (!p.dropping && !p.host?.dropping && at > Math.max(p.steadyAt ?? 0, p.host?.steadyAt ?? 0)) latencies.push(Date.now() - at);
 			return;
 		}
 		const m = JSON.parse(e.data);
@@ -109,6 +110,7 @@ for (let r = 0; r < ROOMS; r++) {
 	}
 	await until(() => host.members.length === PLAYERS - 1, "全员进房");
 	host.say("server", "config", { observe: false, mode: "identity", number: PLAYERS, gameStarted: true });
+	members.forEach(m => (m.host = host));
 	rooms.push({ host, members, n: 0 });
 	all.push(host, ...members);
 }
@@ -143,14 +145,18 @@ for (const p of all) tasks.push((async () => {
 		const seconds = Math.random() < 0.8 ? Math.random() * 2 : 2 + Math.random() * 18;
 		p.dropping = true;
 		totals.drops++;
+		// 假死的线路要等客户端自己发现并换一条新连接，才算恢复
+		const before = p.ws.socket;
 		Math.random() < 0.2 ? p.line.freeze() : p.line.cut();
 		await sleep(seconds * 1000);
 		p.line.restore();
 		const from = Date.now();
-		while (!p.ws.linked && !p.closed && Date.now() - from < 60_000) await sleep(50);
-		if (p.ws.linked) totals.resumed++;
+		const back = () => p.ws.linked && p.ws.socket !== before;
+		while (!back() && !p.closed && Date.now() - from < 60_000) await sleep(20);
+		if (back()) totals.resumed++, recoveries.push(Date.now() - from);
 		else totals.lost++;
-		setTimeout(() => (p.dropping = false), 1000);
+		p.dropping = false;
+		p.steadyAt = Date.now() + 500;
 	}
 })());
 
@@ -172,13 +178,15 @@ for (const { host, members, n } of rooms) {
 	if (answered !== said) totals.errors.push(`${host.key} 收到回应 ${answered}/${said}`);
 }
 latencies.sort((a, b) => a - b);
-const at = q => latencies[Math.floor((latencies.length - 1) * q)];
+recoveries.sort((a, b) => a - b);
+const at = (q, list = latencies) => list[Math.floor((list.length - 1) * q)];
 const rss = samples.map(s => s.rss), half = Math.floor(rss.length / 2);
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 const report = {
 	规模: `${ROOMS} 个房间 × ${PLAYERS} 人，${MINUTES} 分钟`,
 	消息: { 下行送达: totals.down, 上行送达: totals.up, 丢失重复乱序: totals.errors.length },
 	断网: { 次数: totals.drops, 恢复: totals.resumed, 失败: totals.lost, 成功率: totals.drops ? `${((totals.resumed / totals.drops) * 100).toFixed(2)}%` : "—" },
+	网络通了之后多久恢复毫秒: { 中位: at(0.5, recoveries), p95: at(0.95, recoveries), 最大: at(1, recoveries) },
 	延迟毫秒: { 中位: at(0.5), p99: at(0.99), 最大: at(1) },
 	网关: { 内存峰值MB: mb(Math.max(...rss)), 前半段平均MB: mb(mean(rss.slice(0, half))), 后半段平均MB: mb(mean(rss.slice(half))), 平均CPU: `${(mean(samples.map(s => s.cpu)) * 100).toFixed(1)}%`, 最长卡顿毫秒: Math.max(...samples.map(s => s.lag)).toFixed(0) },
 };

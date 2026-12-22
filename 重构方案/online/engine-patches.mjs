@@ -111,7 +111,10 @@ export const patches = {
       exec: function(func) {`,
 			`          ui.updatehl();
           ui.create.connecting(true);
-          setTimeout(function() {
+          // 等主循环停在“等待消息”那一步再执行：它的第一步会清空作答状态，先执行的询问会被一起清掉，之后永远答不上
+          var checks = 0;
+          setTimeout(function release() {
+            if (!_status.paused && checks++ < 250) return setTimeout(release, 20);
             var waiting = _status.restoringMessages;
             delete _status.restoringMessages;
             for (var message of waiting) {

@@ -12,7 +12,7 @@ const TYPES = {
 };
 const isFile = file => fs.statSync(file, { throwIfNoEntry: false })?.isFile();
 
-export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions }) {
+export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions, webp }) {
 	const roots = [path.resolve(code), path.resolve(media)];
 	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions });
 	await new Promise(resolve => files.listen(0, "127.0.0.1", resolve));
@@ -46,6 +46,15 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 		if (!file) {
 			stats.missing.add(pathname);
 			return res.writeHead(404).end();
+		}
+		// 与 Caddy、Nginx 配置相同的规则：浏览器支持且转换过的图存在，就发送 WebP
+		const small = webp && pathname.endsWith(".jpg") && /image\/webp/.test(req.headers.accept ?? "") ? path.join(path.resolve(webp), pathname + ".webp") : null;
+		if (small && isFile(small)) {
+			const { size } = fs.statSync(small);
+			stats.webp = (stats.webp ?? 0) + size;
+			stats.replaced = (stats.replaced ?? 0) + fs.statSync(file).size;
+			res.writeHead(200, { "Content-Type": "image/webp", "Content-Length": size, "Cache-Control": "max-age=3600", Vary: "Accept" });
+			return void fs.createReadStream(small).pipe(res);
 		}
 		const { size } = fs.statSync(file);
 		stats.requests++;

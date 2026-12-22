@@ -5,10 +5,14 @@
 //   grace     断线超过保留时间，AI 接管；恢复后自动回到原座位
 //   hostdrop  房主断线 18 秒，没有人被踢或被托管
 //             [--players 8 --members 7 --seconds 25]
+//   timeout   网络正常但一直不作答：超时转托管，页面自动重载并回到原座位
+//   timeout-select  同上，但发生在选将阶段
 //   rules     扩展检查：内容不一致时列出差异、由玩家决定；版本不够的扩展被跳过，游戏照常进入
 //   play      不断线，打完若干回合，比较每位玩家看到的局面，并统计流量
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { createGateway } from "../../online/gateway.ts";
 import { launch, prepare } from "../lib/browser.mjs";
 import { createSite } from "../lib/site.mjs";
@@ -32,7 +36,17 @@ async function join(name, options = {}) {
 	// 房主实际发出的消息，用来换算“不合并广播”要多少
 	p.sent = [];
 	await page.send("Network.enable");
-	page.onEvent = m => m.method === "Network.webSocketFrameSent" && p.sent.push(m.params.response.payloadData);
+	p.ended = [];
+	p.frames = [];
+	page.onEvent = m => {
+		const note = text => p.ended.push(`${((Date.now() - T0) / 1000).toFixed(1)}s ${text}`);
+		if (m.method === "Runtime.consoleAPICalled" && m.params.type === "debug") note(String(m.params.args[0]?.value).slice(0, 900));
+		if (m.method === "Page.frameRequestedNavigation" || m.method === "Page.frameScheduledNavigation") note(`导航 ${m.params.reason}`);
+		if (m.method === "Network.webSocketClosed" || m.method === "Network.webSocketCreated") note(m.method.slice(17));
+		if (m.method === "Network.webSocketFrameSent") p.sent.push(m.params.response.payloadData);
+		if (args.debug && /webSocketFrame(Sent|Received)/.test(m.method) && m.params.response.payloadData.includes('"p"')) p.frames.push([((Date.now() - T0) / 1000).toFixed(1), /Sent/.test(m.method) ? "→" : "←", JSON.parse(m.params.response.payloadData).p.replace(/\s+/g, " ")]), p.frames.splice(0, p.frames.length - 4000);
+		if (m.method === "Network.webSocketFrameReceived" && m.params.response.payloadData.startsWith('{"t":"end"')) p.ended.push(`${((Date.now() - T0) / 1000).toFixed(1)}s ${m.params.response.payloadData}`);
+	};
 	await prepare(page, site.url, {
 		mode: "identity",
 		config: { connect_nickname: name, last_ip: `ws://127.0.0.1:${site.port}/lobby`, connect_mode: "identity", ...(args.old && { extension_十周年UI_shiliyouhua: true }) },
@@ -107,9 +121,13 @@ try {
 		await m.until("game.connectPlayers && game.online && _status.waitingForPlayer", "进入房间");
 	}
 	const loads = everyone.map(p => p.page.loads);
+	// 记下是谁触发了重载，平时用不到，偶发问题靠它定位
+	for (const p of everyone) await p.run(`const { reload } = game; game.reload = function () { console.debug("RELOAD " + new Error().stack + " | ws " + game.ws?.readyState + " mode " + game.ws?.mode + " linked " + game.ws?.linked); return reload.apply(this, arguments); };`);
 	const seat = await member.run("return game.onlineID");
 	await host.run("setTimeout(() => game.resume(), 0)");
 	for (const m of members) await m.until("_status.gameStarted", "开局");
+	const mute = p => p.run("const { send } = game; game.send = function (type) { return type === 'result' || type === 'tempResult' ? undefined : send.apply(this, arguments); }");
+	if (scenario === "timeout-select") await mute(member); // 从选将开始就不作答
 	for (const p of everyone) await p.run("_status.auto = true");
 	await host.until(`game.players.length === ${args.players ?? 4} && game.players.every(p => p.name1) && game.phaseNumber > 0`, "第一回合", 60_000);
 	log("第一回合");
@@ -179,6 +197,32 @@ try {
 		await sleep(5000);
 		result.同步 = await compare();
 		result.房主看到在线 = await host.run(`return !!lib.playerOL["${seat}"].isOnline2()`);
+	} else if (scenario.startsWith("timeout")) {
+		if (scenario === "timeout") {
+			await member.run("_status.auto = false");
+			await asked(member);
+			await mute(member);
+		}
+		// 模拟页面卡住：作答发不出去。重载后恢复正常
+		if (!reloaded()[1]) await host.until(`lib.playerOL["${seat}"].ws.closed`, "超时转托管", 30_000);
+		await sleep(2000);
+		await member.until(`game.online && game.me && game.players.length > 0 && ${NO_NOTICE}`, "自动返回", 30_000);
+		result.原座位 = (await member.run("return game.me.playerid")) === seat;
+		result.只重载一次 = reloaded()[1] === 1;
+		const before = member.sent.length;
+		await answer(member); // 询问可能已经打开，要按界面的方式进入托管
+		// 画面同步还不够，要确认回来后真的能作答
+		for (const end = Date.now() + 40_000; Date.now() < end && !member.sent.slice(before).some(t => t.includes('"p":"[\\"result\\"')); ) await sleep(200);
+		result.能继续作答 = member.sent.slice(before).some(t => t.includes('"p":"[\\"result\\"')) || (await member.run("return game.me.isDead()"));
+		await sleep(4000);
+		result.没有再次掉线 = reloaded()[1] === 1;
+		if (args.debug && !result.没有再次掉线) {
+			const ends = member.ended.filter(x => /"reason":"timeout"/.test(x)).map(x => parseFloat(x)), created = member.ended.filter(x => /Created/.test(x)).map(x => parseFloat(x));
+			log("返回座位", created[1], "再次掉线", ends[1]);
+			for (const [at, way, text] of member.frames.filter(([at]) => at >= created[1] - 0.1 && at <= ends[1] + 0.1)) console.log(`   ${at} ${way} ${text.length > 260 ? text.slice(0, 170) + " … " + text.slice(-90) : text}`);
+		}
+		if (args.debug) log("成员经过：", member.ended.slice(-14).join("\n      "), "\n      此刻：", await member.run("return JSON.stringify({ event: _status.event?.name, step: _status.event?.step, paused: _status.paused, imchoosing: _status.imchoosing, auto: _status.auto, over: _status.over, dialog: ui.dialog?.textContent?.slice(0, 80), errors: 0 })"));
+		result.同步 = await compare();
 	} else if (scenario === "hostdrop") {
 		await member.run("_status.auto = false");
 		await asked(member);
@@ -216,6 +260,8 @@ try {
 			each += m ? m[2].reduce((n, id) => n + Buffer.byteLength(JSON.stringify({ t: "msg", seq: 10000, ack: 100, p: JSON.stringify(["server", "send", id, m[3]]) })), 0) : bytes;
 		}
 		const kb = n => (n / 1024).toFixed(0) + " KB";
+		// --trace 文件：把广播内容录下来，供压测使用
+		if (args.trace) fs.writeFileSync(args.trace, zlib.gzipSync(JSON.stringify(host.sent.map(t => JSON.parse(t).p).filter(p => p?.startsWith('["server","cast"')).map(p => JSON.parse(p)[3])), { level: 9 }));
 		log(`房主上传：逐人发送 ${kb(each)} → 合并广播 ${kb(once)} → 加压缩后实际 ${kb(host.site.traffic.up)}（${casts} 次广播，${members.length} 位接收者）`);
 	}
 	const errors = everyone.flatMap(p => p.page.errors.filter(e => !/play\(\)|骨骼没有加载|特效未加载|播放组件不足|WebSocket connection|Failed to load|ERR_/.test(e)));
@@ -225,6 +271,7 @@ try {
 	// 重载后会再次出现联机页那条已知报错
 	for (let i = errors.length - 1; i >= 0; i--) if (everyone.some(p => p.early.includes(errors[i])) || /lbtn模块加载失败/.test(errors[i])) errors.splice(i, 1);
 	result.页面报错 = errors.length;
+	reloaded().forEach((n, i) => n && !/^(grace|timeout)/.test(scenario) && log(`${everyone[i].name} 重载了 ${n} 次；弹窗：`, everyone[i].page.dialogs.slice(-3).map(d => d.slice(0, 120)).join(" / "), "｜经过：", everyone[i].ended.slice(-12).join("\n      ")));
 	const early = new Set(everyone.flatMap(p => p.early).map(e => e.split("\n")[0]));
 	if (early.size) log("进大厅前：", [...early].join(" / ").slice(0, 300));
 	for (const e of new Set(errors)) log("报错", e.slice(0, 400));
