@@ -6,6 +6,7 @@
 import { lib, game, ui, get, ai, _status } from "noname";
 import { initGTBB } from "./gtbb.js";
 import { initPhaseTipsSkills } from "./phase-tips.js";
+import { record } from "../bridge/index.js";
 
 // ==================== 常量定义 ====================
 
@@ -248,6 +249,7 @@ const createTipImg = (className, imgName) => {
  */
 export function initPrecontentUI() {
 	// 玩家进度条
+	record(game, "Jindutiaoplayer");
 	game.Jindutiaoplayer = () => {
 		clearTimer("timer");
 		clearTimer("timer2");
@@ -307,6 +309,7 @@ export function initPrecontentUI() {
 	/**
 	 * 移除文字显示
 	 */
+	record(game, "as_removeText");
 	game.as_removeText = () => {
 		_status.as_showText?.remove();
 		delete _status.as_showText;
@@ -323,6 +326,7 @@ export function initPrecontentUI() {
 	 * @param {string} [color] - 颜色
 	 * @returns {boolean} 是否成功
 	 */
+	record(game, "as_showText");
 	game.as_showText = (str, pos, time, font = "shousha", size = 16, color = "#ffffff") => {
 		if (!str) return false;
 		pos = Array.isArray(pos) ? pos : DEFAULT_POS;
@@ -345,6 +349,7 @@ export function initPrecontentUI() {
 	/**
 	 * 移除图片显示
 	 */
+	record(game, "as_removeImage");
 	game.as_removeImage = () => {
 		if (_status.as_showImage) {
 			const el = _status.as_showImage;
@@ -361,6 +366,7 @@ export function initPrecontentUI() {
 	 * @param {boolean|number} [time] - 显示时间
 	 * @returns {boolean} 是否成功
 	 */
+	record(game, "as_showImage");
 	game.as_showImage = (url, pos, time) => {
 		if (!url) return false;
 		pos = Array.isArray(pos) ? pos : DEFAULT_POS;
@@ -604,6 +610,8 @@ const setupCardTipWatcher = () => {
  */
 export function registerLegacyModules(config) {
 	// 兼容旧API
+	record(lib, "removeFirstByClass");
+	record(lib, "createTipImg");
 	lib.removeFirstByClass = lib.removeFirstByClass || ((p, c) => p.getElementsByClassName(c)[0]?.remove());
 	lib.createTipImg =
 		lib.createTipImg ||

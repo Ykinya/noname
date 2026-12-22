@@ -2,6 +2,7 @@
  * @fileoverview 联机模式模块，处理联机状态和布局可视化菜单
  */
 import { lib, game, ui, get, ai, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 /**
  * 设置联机模式监听
@@ -21,6 +22,7 @@ export function setupConnectMode() {
 				if (!decadeExtension) return;
 
 				const startBeforeFunction = lib.init.startBefore;
+				record(lib.init, "startBefore");
 				lib.init.startBefore = function (...args) {
 					try {
 						_status.extension = decadeExtension[0];

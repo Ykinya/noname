@@ -6,6 +6,7 @@
 "use strict";
 
 import { lib, game, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 /**
  * 播放扩展音效
@@ -26,6 +27,7 @@ export function setupEnhancedAudio() {
 
 	if (!game._decadeUI_playAudioWrapped) {
 		const originalPlayAudio = game.playAudio;
+		record(game, "playAudio");
 		game.playAudio = function (...args) {
 			if (args[0] === "effect" && game._decadeUI_blockedEquipAudios?.has(args[1])) return;
 			return originalPlayAudio.apply(this, args);
@@ -62,9 +64,11 @@ export function setupEnhancedAudio() {
 		};
 
 		document.body.addEventListener("pointerdown", uiClickAudioHandler, { capture: true, passive: true });
+		record(game, "_decadeUI_uiClickAudioHandler");
 		game._decadeUI_uiClickAudioHandler = uiClickAudioHandler;
 	}
 
+	record(lib.skill, "_preparePhaseAudio");
 	lib.skill._preparePhaseAudio = {
 		charlotte: true,
 		forced: true,
@@ -76,6 +80,7 @@ export function setupEnhancedAudio() {
 		},
 	};
 
+	record(lib.skill, "_hpLossAudio");
 	lib.skill._hpLossAudio = {
 		charlotte: true,
 		forced: true,

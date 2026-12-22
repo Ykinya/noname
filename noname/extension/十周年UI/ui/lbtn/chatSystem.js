@@ -4,6 +4,7 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { hideDialog as hideDialogUtil, addClickEffect as addClickEffectUtil } from "../utils.js";
+import { record } from "../../src/bridge/index.js";
 
 // ==================== 常量 ====================
 const MAX_CHAT_RECORDS = 50;
@@ -281,17 +282,20 @@ export function initChatSystem(lib, game, ui, get) {
 	const EMOTION_SIZE = lib.config.extension_星之梦_emotionsize || 50;
 
 	// 添加聊天记录
+	record(game, "addChatWord");
 	game.addChatWord = str => {
 		if (window.chatRecord.length > MAX_CHAT_RECORDS) window.chatRecord.shift();
 		if (str) window.chatRecord.push(str);
 		if (window.chatBackground2) game.updateChatWord(window.chatRecord.map(r => `<br>${r}<br>`).join(""));
 	};
 
+	record(game, "updateChatWord");
 	game.updateChatWord = str => {
 		if (window.chatBackground2) window.chatBackground2.innerHTML = str;
 	};
 
 	// 显示聊天界面
+	record(game, "showChatWordBackgroundX");
 	game.showChatWordBackgroundX = () => {
 		if (window.chatBg?.show) {
 			window.chatBg.hide();
@@ -351,6 +355,7 @@ export function initChatSystem(lib, game, ui, get) {
 		window.chatBg.appendChild(window.hudongkuang);
 
 		// 语音按钮
+		record(game, "open_lifesay");
 		game.open_lifesay = () => {
 			hideOtherDialogs("dialog_lifesay", [
 				{ name: "dialog_emoji", prop: "top", value: "100%" },
@@ -479,6 +484,7 @@ export function initChatSystem(lib, game, ui, get) {
 	};
 
 	// 显示聊天记录
+	record(game, "showChatWord");
 	game.showChatWord = () => {
 		hideOtherDialogs("chatBackground", [
 			{ name: "dialog_lifesay", prop: "left", value: `-${window.dialog_lifesay?.style.width}` },
@@ -501,6 +507,7 @@ export function initChatSystem(lib, game, ui, get) {
 		window.chatBackground.style.boxShadow = "none";
 		setTimeout(() => (window.chatBackground.style.left = "calc(50% - 300px)"), DIALOG_ANIMATION_DELAY);
 
+		record(game, "mouseChatDiv");
 		game.mouseChatDiv = div => {
 			if (lib.device === undefined) {
 				div.onmouseover = function () {
@@ -538,9 +545,11 @@ export function initChatSystem(lib, game, ui, get) {
 
 	// 聊天记录技能
 	if (!lib._originalPlayerSay) {
+		record(lib, "_originalPlayerSay");
 		lib._originalPlayerSay = lib.element.player.say;
 	}
 
+	record(lib.skill, "_wmkzSayChange");
 	lib.skill._wmkzSayChange = {
 		trigger: { global: ["gameStart", "phaseBegin", "phaseAfter", "useCardAfter"] },
 		forced: true,
@@ -629,6 +638,7 @@ function createThrowItemElement(config, chatAssetPath, game, ui, lib) {
 
 // 创建鸡蛋风暴元素
 function createXuwuElement(chatAssetPath, game, ui, lib) {
+	record(game, "open_xuwu");
 	game.open_xuwu = () => {
 		game.players.forEach(player => {
 			player.onclick = function () {
@@ -675,6 +685,7 @@ function createCailanziElement(chatAssetPath, ui) {
 
 // 创建表情按钮
 function createEmojiButton(chatAssetPath, EMOTION_SIZE, game, ui, lib) {
+	record(game, "open_emoji");
 	game.open_emoji = () => {
 		hideOtherDialogs("dialog_emoji", [
 			{ name: "dialog_lifesay", prop: "left", value: `-${window.dialog_lifesay?.style.width}` },

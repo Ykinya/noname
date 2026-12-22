@@ -6,7 +6,9 @@
 
 import { lib, game, ui, get, ai, _status } from "noname";
 import { skillDefines, cardDefines, chupaiAnimations } from "./configs/skillAnimations.js";
-import { cardTriggers } from "./configs/cardTriggers.js";
+import { cardEffects } from "./configs/cardTriggers.js";
+import { withEffect } from "../bridge/settlement.js";
+import { extend, record } from "../bridge/index.js";
 
 /**
  * 初始化技能动画定义和绑定
@@ -42,6 +44,7 @@ export function initSkillAnimations(animation) {
 	};
 
 	// 玩家初始化钩子 - 添加出牌指示观察器
+	record(lib.element.player, "inits");
 	lib.element.player.inits = [].concat(lib.element.player.inits || []).concat(async player => {
 		if (player.ChupaizhishiXObserver) return;
 
@@ -107,9 +110,16 @@ export function initSkillAnimations(animation) {
 		};
 	}
 
-	// 应用卡牌触发器
-	for (const [cardName, triggers] of Object.entries(cardTriggers)) {
-		if (!lib.card[cardName]) continue;
-		Object.assign(lib.card[cardName], triggers);
+	decadeUI.playCardEffect = (player, name) => lib.animate.skill[name]?.call(player, name);
+
+	// 卡牌特效：包在原效果外面。旧写法的效果函数不能直接调用，遇到就放弃特效，保证效果不出错
+	for (const [cardName, effects] of Object.entries(cardEffects)) {
+		const card = lib.card[cardName];
+		if (!card) continue;
+		for (const [timing, [effect, when]] of Object.entries(effects)) {
+			const original = card[timing];
+			if (original && original.constructor.name !== "AsyncFunction") continue;
+			extend(lib.card, cardName, { [timing]: withEffect(original, effect, when) });
+		}
 	}
 }

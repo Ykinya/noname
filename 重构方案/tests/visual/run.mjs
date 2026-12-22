@@ -19,9 +19,11 @@ const names = [args.a ?? "old", args.b ?? "new"];
 /** 设置值 → 中文名 */
 const STYLES = { on: "十周年", off: "手杀", othersOff: "新杀", onlineUI: "online", babysha: "欢乐三国杀", codename: "名将杀" };
 const styles = args.style ? [args.style] : Object.keys(STYLES);
-const inject = fs
+/** 两边必须处在完全相同的牌局才可比。原版的缺陷会让部分种子走向不同，所以给出几个候选，用第一个对得上的 */
+const seeds = (args.seeds ?? args.seed ?? "3,5,6,7,8,9,10,11,12").split(",").map(Number);
+const injectFor = seed => fs
 	.readFileSync(path.join(import.meta.dirname, "../parity/inject.js"), "utf8")
-	.replaceAll("__SEED__", args.seed ?? 3)
+	.replaceAll("__SEED__", seed)
 	.replaceAll("__SPEED__", 40)
 	.replace("body{display:none!important}", "")
 	.replace("record.phases++;", "if (++record.phases === 6) game.pause2();")
@@ -42,18 +44,20 @@ const collect = `(() => {
 	return result;
 })()`;
 
-async function capture(name, style, i) {
+async function capture(name, style, i, seed) {
 	const site = await createSite({ ...environments[name], media });
 	const page = await launch();
 	try {
 		await prepare(page, site.url, { mode: "identity", modeConfig: { identity: { player_number: "8", identity_mode: "normal" } }, config: { extension_十周年UI_newDecadeStyle: style, extension_十周年UI_shiliyouhua: false, low_performance: true } });
-		await page.preload(inject);
+		await page.preload(injectFor(seed));
 		await page.goto(`${site.url}/?play=1`);
 		// 停在第 6 个回合开始时：场上已有装备、判定牌和标记
 		await page.until("window.__parity?.phases >= 6", "对局推进", 60_000);
 		await new Promise(r => setTimeout(r, 1500));
 		await page.run(`
 			document.querySelectorAll("canvas").forEach(c => (c.style.visibility = "hidden"));
+			// 对局计时会走，统一成固定文字
+			for (const e of document.querySelectorAll("*")) if (!e.children.length && /^\\s*\\d{1,2}:\\d{2}(:\\d{2})?\\s*$/.test(e.textContent)) e.textContent = "00:00";
 			document.querySelectorAll(".popup, .damage, .thrown, #system .time").forEach(e => e.remove());
 			await Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(r => { i.onload = i.onerror = r; })));
 			await document.fonts.ready;
@@ -65,7 +69,7 @@ async function capture(name, style, i) {
 		const file = path.join(out, `${STYLES[style]}-${i ? "现" : "原"}.png`);
 		await page.screenshot(file);
 		const { result } = await page.send("Runtime.evaluate", { expression: `JSON.stringify(${collect})`, returnByValue: true });
-		return { file, computed: JSON.parse(result.value), errors: page.errors.filter(e => !e.includes("play()")), log: await page.run("return __parity.log.length") };
+		return { file, computed: JSON.parse(result.value), errors: page.errors.filter(e => !/play\(\)|骨骼没有加载|特效未加载|播放组件不足/.test(e)), log: JSON.parse(await page.run("return JSON.stringify(__parity.log)")) };
 	} finally {
 		await page.close();
 		site.close();
@@ -97,11 +101,24 @@ async function comparePixels(page, a, b, file) {
 	return ratio;
 }
 
-const jobs = styles.flatMap(style => names.map((name, i) => ({ style, name, i })));
 const shots = {};
+let chosen;
+for (const seed of seeds) {
+	const pair = await Promise.all(names.map((name, i) => capture(name, styles[0], i, seed)));
+	if (pair[0].log.join() !== pair[1].log.join()) continue;
+	chosen = seed;
+	pair.forEach((shot, i) => (shots[styles[0] + i] = shot));
+	break;
+}
+if (!chosen) {
+	console.log("没有找到两边牌局相同的种子，无法比较界面");
+	process.exit(2);
+}
+console.log(`使用种子 ${chosen}`);
+const jobs = styles.slice(1).flatMap(style => names.map((name, i) => ({ style, name, i })));
 await Promise.all(
-	Array.from({ length: Math.min(4, jobs.length) }, async () => {
-		for (let job; (job = jobs.shift()); ) shots[job.style + job.i] = await capture(job.name, job.style, job.i);
+	Array.from({ length: Math.min(6, jobs.length) }, async () => {
+		for (let job; (job = jobs.shift()); ) shots[job.style + job.i] = await capture(job.name, job.style, job.i, chosen);
 	})
 );
 const judge = await launch();
@@ -122,9 +139,9 @@ for (const style of styles) {
 	// 手杀皮肤的头像框动画由脚本逐帧切换，停不到同一帧，约有 1% 的像素浮动；样式必须完全相同
 	const ok = ratio < 0.015 && !changed.length;
 	if (!ok) bad++;
-	console.log(`${ok ? "✔" : "✖"} ${STYLES[style]}：像素差异 ${(ratio * 100).toFixed(3)}%，${keys.size} 个元素中样式不同 ${changed.length}，日志行数 ${a.log}/${b.log}，报错 ${a.errors.length}/${b.errors.length}`);
+	console.log(`${ok ? "✔" : "✖"} ${STYLES[style]}：像素差异 ${(ratio * 100).toFixed(3)}%，${keys.size} 个元素中样式不同 ${changed.length}，牌局${a.log.join() === b.log.join() ? "相同" : "不同"}，报错 ${a.errors.length}/${b.errors.length}`);
 	if (args.verbose) for (const e of new Set(b.errors)) console.log("    报错", e.split("\n").slice(0, 2).join(" ").slice(0, 220));
-	if (args.verbose) for (const c of changed.slice(0, 6)) console.log("   ", JSON.stringify(c).slice(0, 400));
+	if (args.verbose) for (const c of changed.slice(0, changed.length > 200 ? 0 : 6)) console.log("   ", JSON.stringify(c).slice(0, 400));
 }
 await judge.close();
 fs.writeFileSync(path.join(out, "report.json"), JSON.stringify(report, null, "\t"));

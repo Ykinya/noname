@@ -5,6 +5,7 @@
 
 import { lib, game, ui, get, ai, _status } from "noname";
 import { isDoubleCharacterMode } from "./characterBackground.js";
+import { record } from "../bridge/index.js";
 
 /**
  * 播放扩展音效
@@ -210,9 +211,11 @@ export function initSkillDisplay() {
 	["showCharacterEnd", "hideCharacter", "changeCharacter", "removeCharacter"].forEach(event => {
 		const original = lib.element.player[event];
 		if (typeof original !== "function") return;
+		record(lib.element.player, event);
 		lib.element.player[event] = function (...args) {
-			original.apply(this, args);
+			const result = original.apply(this, args);
 			refreshPlayerSkills(this);
+			return result;
 		};
 	});
 
@@ -220,6 +223,7 @@ export function initSkillDisplay() {
 	const origAdd = lib.element.player.addSkill;
 	const origRemove = lib.element.player.removeSkill;
 
+	record(lib.element.player, "addSkill");
 	lib.element.player.addSkill = function (skill, ...args) {
 		const res = origAdd.apply(this, [skill, ...args]);
 		const skills = Array.isArray(skill) ? skill : [skill];
@@ -227,6 +231,7 @@ export function initSkillDisplay() {
 		return res;
 	};
 
+	record(lib.element.player, "removeSkill");
 	lib.element.player.removeSkill = function (skill, ...args) {
 		const res = origRemove.apply(this, [skill, ...args]);
 		const skills = Array.isArray(skill) ? skill : [skill];
@@ -237,6 +242,7 @@ export function initSkillDisplay() {
 	// 钩子：控制状态变化
 	const origIsUnderControl = lib.element.player.isUnderControl;
 	if (typeof origIsUnderControl === "function") {
+		record(lib.element.player, "isUnderControl");
 		lib.element.player.isUnderControl = function (...args) {
 			const result = origIsUnderControl.apply(this, args);
 			const prev = this.__babyshaUnderControl;
@@ -249,6 +255,7 @@ export function initSkillDisplay() {
 	}
 
 	// 转换技更新监听
+	record(lib.skill, "_zhuanhuanjiUpdate");
 	lib.skill._zhuanhuanjiUpdate = {
 		charlotte: true,
 		forced: true,
@@ -261,6 +268,7 @@ export function initSkillDisplay() {
 		},
 	};
 
+	record(lib, "refreshPlayerSkills");
 	lib.refreshPlayerSkills = refreshPlayerSkills;
 }
 
@@ -281,5 +289,6 @@ export function setupSkillDisplay() {
 	if (lib.config.extension_十周年UI_newDecadeStyle === "babysha" && game.players.length <= 5) {
 		initSkillDisplay();
 	}
+	record(lib, "clearAllSkillDisplay");
 	lib.clearAllSkillDisplay = clearAllSkillDisplay;
 }

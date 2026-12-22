@@ -4,6 +4,7 @@
  */
 
 import { lib, game, ui, get, ai, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 /**
  * 处理势力样式V2（强制样式2）
@@ -89,6 +90,7 @@ function handleGroupStyleV2(group) {
  * 为玩家元素添加势力属性的getter和setter
  */
 export function definePlayerGroupProperty() {
+	record(lib.element.player, "group");
 	Object.defineProperties(lib.element.player, {
 		group: {
 			configurable: true,

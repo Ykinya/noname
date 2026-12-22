@@ -6,6 +6,7 @@
 import { _status } from "noname";
 import { createBaseLbtnPlugin } from "./base.js";
 import { initChatSystem } from "../chatSystem.js";
+import { record } from "../../../src/bridge/index.js";
 
 /**
  * 创建手杀风格lbtn插件
@@ -355,6 +356,7 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		 * @description 注册技能更新触发器
 		 */
 		content(next) {
+			record(lib.skill, "_uicardupdate");
 			lib.skill._uicardupdate = {
 				trigger: { player: "phaseJieshuBegin" },
 				forced: true,
@@ -416,6 +418,7 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		 */
 		initConfirmRewrite() {
 			const self = this;
+			record(ui.create, "confirm");
 			ui.create.confirm = (str, func) => {
 				if (ui.confirm?.classList.contains("closing")) {
 					ui.confirm.remove();
@@ -521,6 +524,7 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				ui.arena.appendChild(game.ui_identityShowx);
 			}
 
+			record(game, "ui_identityShow_update");
 			game.ui_identityShow_update = () => self.updateIdentityShow();
 			setInterval(() => game.ui_identityShow_update?.(), 1000);
 		},

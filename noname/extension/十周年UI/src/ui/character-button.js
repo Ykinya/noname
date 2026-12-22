@@ -22,9 +22,6 @@ export function createCharacterButtonPreset() {
 			if (_status.noReplaceCharacter) type = "character";
 			else if (lib.characterReplace[item]?.length) item = lib.characterReplace[item].randomGet();
 		}
-		if (type === "characterx" && lib.characterReplace[item]?.length) {
-			item = lib.characterReplace[item].randomGet();
-		}
 
 		node.link = item;
 		decadeUI.element.create("character", node);

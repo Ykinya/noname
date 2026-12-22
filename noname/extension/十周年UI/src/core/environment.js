@@ -3,6 +3,7 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { SVG_NS, CLIP_PATHS } from "./constants.js";
+import { record } from "../bridge/index.js";
 
 /**
  * 初始化SVG裁剪路径
@@ -25,6 +26,7 @@ export function initSvgClipPaths() {
 export function patchGlobalMethods(ctx) {
 	if (typeof ui.create.cardTempName === "function") {
 		const original = ui.create.cardTempName;
+		record(ui.create, "cardTempName");
 		ui.create.cardTempName = function (card, applyNode) {
 			const node = (applyNode || card)?._tempName;
 			// Core 图片模式首次创建背景时不会清空已有文本，避免与十周年UI的牌名重复。

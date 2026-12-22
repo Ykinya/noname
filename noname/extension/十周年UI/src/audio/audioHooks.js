@@ -9,6 +9,7 @@ import { lib, game, get, _status } from "noname";
 import { cardEasterEggs } from "./easterEggs/cardEasterEggs.js";
 import { damageEasterEggs, deathEasterEggs, phaseStartEasterEggs } from "./easterEggs/eventEggs.js";
 import { gameStartDialogues } from "./easterEggs/dialogueEggs.js";
+import { record } from "../bridge/index.js";
 
 /**
  * @type {Array<Object>}
@@ -207,6 +208,7 @@ const matchCardEasterEgg = (rule, ctx) => {
  */
 export function setupAudioHooks() {
 	const originalUseCard = lib.element.Player.prototype.useCard;
+	record(lib.element.Player.prototype, "useCard");
 	lib.element.Player.prototype.useCard = function (...args) {
 		const event = originalUseCard.apply(this, args);
 		if (!event?.card || !event?.player) return event;
@@ -231,6 +233,7 @@ export function setupAudioHooks() {
 	};
 
 	const originalDamage = lib.element.Player.prototype.damage;
+	record(lib.element.Player.prototype, "damage");
 	lib.element.Player.prototype.damage = function (...args) {
 		const event = originalDamage.apply(this, args);
 		if (!lib.config.extension_十周年UI_audioEasterEggs) return event;
@@ -253,6 +256,7 @@ export function setupAudioHooks() {
 	};
 
 	const originalDie = lib.element.Player.prototype.$die;
+	record(lib.element.Player.prototype, "$die");
 	lib.element.Player.prototype.$die = function (...args) {
 		const result = originalDie.apply(this, args);
 		if (!lib.config.extension_十周年UI_audioEasterEggs) return result;
@@ -269,6 +273,7 @@ export function setupAudioHooks() {
 	};
 
 	const originalTrigger = lib.element.GameEvent.prototype.trigger;
+	record(lib.element.GameEvent.prototype, "trigger");
 	lib.element.GameEvent.prototype.trigger = function (name) {
 		const result = originalTrigger.apply(this, arguments);
 

@@ -2,6 +2,7 @@
  * 卡牌提示模块 - 为玩家操作提供上下文提示
  */
 import { lib, game, ui, get, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 const MAX_PARENT_DEPTH = 5;
 const COMPARE_EVENT_NAMES = ["compareMultiple", "chooseToCompare", "chooseToCompareMultiple"];
@@ -444,6 +445,8 @@ const buildNormalTrickWuxieTip = (sourceName, targetName, cardName, stateWord) =
 const buildWuxieTipText = event => {
 	const parentEvent = event.getParent?.();
 	const parentMap = parentEvent?._info_map;
+	// 联机时，非房主玩家的询问事件没有这份资料
+	if (!parentMap) return [{ text: "是否使用" }, { text: "无懈可击", style: "phase" }, { text: "？" }];
 
 	const currentState = parentMap.state || 1;
 	const stateWord = getWuxieStateWord(currentState);
@@ -919,6 +922,7 @@ export function initCardPrompt({ game, ui }) {
 	if (!game.__decadePromptCleanupInstalled && typeof game.over === "function") {
 		game.__decadePromptCleanupInstalled = true;
 		const originalGameOver = game.over;
+		record(game, "over");
 		game.over = function (...args) {
 			try {
 				resetHandTips();

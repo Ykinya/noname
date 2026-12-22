@@ -6,6 +6,7 @@
  */
 
 import { lib, get, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 /**
  * 前缀到样式名的映射表
@@ -347,6 +348,7 @@ export const prefixMarkModule = {
 	setupShowCharacterHook() {
 		const self = this;
 
+		record(lib.skill, "_decadePrefixMark");
 		lib.skill._decadePrefixMark = {
 			charlotte: true,
 			forced: true,

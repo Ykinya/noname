@@ -4,6 +4,7 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseLbtnPlugin } from "./base.js";
+import { record } from "../../../src/bridge/index.js";
 
 export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app);
@@ -75,6 +76,7 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		skinName: "online",
 
 		content(next) {
+			record(lib.skill, "_uicardupdate");
 			lib.skill._uicardupdate = {
 				trigger: { player: "phaseJieshuBegin" },
 				forced: true,
@@ -118,6 +120,7 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		initPauseOverride() {
 			const self = this;
 
+			record(ui.create, "pause");
 			ui.create.pause = function () {
 				if (_status.pausing) return;
 				ui.click.shortcut(false);
@@ -138,6 +141,7 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				return node;
 			};
 
+			record(ui.click, "pause");
 			ui.click.pause = function () {
 				if (_status.paused2 || _status.pausing || _status.nopause || !ui.pause) return;
 				if (!_status.video && (ui.pause.classList.contains("hidden") || !_status.gameStarted)) return;
@@ -150,6 +154,7 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		// 初始化确认按钮覆写
 		initConfirmRewrite() {
 			const self = this;
+			record(ui.create, "confirm");
 			ui.create.confirm = function (str, func) {
 				if (ui.confirm?.classList.contains("closing")) {
 					ui.confirm.remove();
@@ -309,6 +314,7 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 			if (!ui.identityShow) {
 				ui.identityShow = ui.create.div(".identityShow", "身份加载中......", ui.window);
 			}
+			record(ui, "identityShow_update");
 			ui.identityShow_update = () => self.updateIdentityShow();
 			setInterval(() => ui.identityShow_update?.(), 1000);
 		},
@@ -492,12 +498,14 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 			lib.config.show_time2 = false;
 			lib.config.show_cardpile_number = false;
 
+			record(game, "updateRoundNum");
 			game.updateRoundNum = () => {
 				const num = Math.max(1, game.roundNumber || 1);
 				roundNode.innerHTML = `<span>第${get.cnNumber(num, true)}轮</span>`;
 				ui.cardRoundTimeNode.style.display = "block";
 			};
 
+			record(game, "updateCardNum");
 			game.updateCardNum = (num, step) => {
 				clearTimeout(cardPileNode.interval);
 				if (!cardPileNode._num) {
@@ -524,6 +532,7 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 
 			// 覆写轮数更新
 			const originUpdate = game.updateRoundNumber;
+			record(game, "updateRoundNumber");
 			game.updateRoundNumber = function () {
 				originUpdate.apply(this, arguments);
 				const cardNumber = ui.cardPile.childNodes.length || 0;

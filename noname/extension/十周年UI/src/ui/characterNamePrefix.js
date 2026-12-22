@@ -2,6 +2,7 @@
  * @fileoverview 武将名前缀处理模块，过滤隐藏前缀并格式化武将名称显示
  */
 import { lib, game, ui, get, ai, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 /**
  * 隐藏前缀列表
@@ -25,6 +26,7 @@ const removeHiddenPrefix = name => {
  */
 export function setupCharacterNamePrefix() {
 	/** 获取精简横向名称 */
+	record(get, "slimNameHorizontal");
 	get.slimNameHorizontal = function (str) {
 		const slimName = lib.translate[`${str}_ab`] || lib.translate[str];
 		if (!slimName) return "";
@@ -58,6 +60,7 @@ export function setupCharacterNamePrefix() {
 
 	// 包装 prefixSpan 以过滤隐藏前缀
 	const originalPrefixSpan = get.prefixSpan;
+	record(get, "prefixSpan");
 	get.prefixSpan = function (prefix, name) {
 		return HIDDEN_PREFIXES.includes(prefix) ? "" : originalPrefixSpan.call(this, prefix, name);
 	};

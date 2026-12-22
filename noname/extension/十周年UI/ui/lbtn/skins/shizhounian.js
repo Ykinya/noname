@@ -4,6 +4,7 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseLbtnPlugin } from "./base.js";
+import { record } from "../../../src/bridge/index.js";
 
 export function createShizhounianLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app);
@@ -14,6 +15,7 @@ export function createShizhounianLbtnPlugin(lib, game, ui, get, ai, _status, app
 		skinName: "shizhounian",
 
 		content(next) {
+			record(lib.skill, "_uicardupdate");
 			lib.skill._uicardupdate = {
 				trigger: { player: "phaseJieshuBegin" },
 				forced: true,

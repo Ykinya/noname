@@ -133,37 +133,4 @@ export const baseSkill = {
 			}, trigger.discardid);
 		},
 	},
-
-	/**
-	 * 旧版胆守
-	 * @description 造成伤害后摸牌并结束当前阶段
-	 */
-	olddanshou: {
-		audio: "danshou",
-		trigger: { source: "damageSource" },
-		check(event, player) {
-			return get.attitude(player, event.player) <= 0;
-		},
-		async content(event, trigger, player) {
-			await player.draw();
-
-			while (ui.ordering.childNodes.length) {
-				ui.ordering.firstChild.discard();
-			}
-
-			const evt = _status.event.getParent("phase", true);
-			if (evt) {
-				if (window.decadeUI?.eventDialog) {
-					decadeUI.eventDialog.finished = true;
-					decadeUI.eventDialog.finishing = false;
-					decadeUI.eventDialog = undefined;
-				}
-				game.resetSkills();
-				_status.event = evt;
-				_status.event.finish();
-				_status.event.untrigger(true);
-			}
-		},
-		ai: { jueqing: true },
-	},
 };

@@ -5,6 +5,7 @@
  */
 
 import { lib, game, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 /** @type {Record<string, string>} 露头样式对应的子目录名 */
 const OUTCROP_SUBDIRS = {
@@ -404,6 +405,7 @@ function hookSmoothAvatar() {
 
 	const originalSmoothAvatar = lib.element.Player.prototype.smoothAvatar;
 
+	record(lib.element.Player.prototype, "smoothAvatar");
 	lib.element.Player.prototype.smoothAvatar = function (vice, video) {
 		const result = originalSmoothAvatar.call(this, vice, video);
 
@@ -430,6 +432,7 @@ function hookChangeSkin() {
 
 	const originalChangeSkin = lib.element.Player.prototype.changeSkin;
 
+	record(lib.element.Player.prototype, "changeSkin");
 	lib.element.Player.prototype.changeSkin = function (map, character) {
 		const result = originalChangeSkin.call(this, map, character);
 
@@ -456,6 +459,7 @@ function hookShowCharacter() {
 
 	const original$showCharacter = lib.element.Player.prototype.$showCharacter;
 
+	record(lib.element.Player.prototype, "$showCharacter");
 	lib.element.Player.prototype.$showCharacter = function (num, log) {
 		const result = original$showCharacter.call(this, num, log);
 

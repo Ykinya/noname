@@ -6,6 +6,7 @@
  */
 
 import { lib, game, ui, get, ai, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 /** @type {string} 存储键名 */
 const STORAGE_KEY = "extension_十周年UI_closedExtensions";
@@ -107,6 +108,7 @@ export function setupExtensionToggle() {
 		const btn = ui.create.system(getButtonText(), toggleExtensions, true);
 
 		const _saveConfig = game.saveConfig;
+		record(game, "saveConfig");
 		game.saveConfig = function (key) {
 			const result = _saveConfig.apply(this, arguments);
 			if (key === STORAGE_KEY) btn.innerHTML = getButtonText();

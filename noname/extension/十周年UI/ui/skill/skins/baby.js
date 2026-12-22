@@ -6,6 +6,7 @@ import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseSkillPlugin } from "./base.js";
 import { getAvailableSkills, updateSkillUsability, isGSkillCacheSame, shouldSkipEquipSkill } from "./gskillMixin.js";
 import { skillButtonTooltip } from "../../../src/ui/skillButtonTooltip.js";
+import { record, replaceTree } from "../../../src/bridge/index.js";
 
 const ASSETS_PATH = "extension/十周年UI/ui/assets/skill/baby";
 
@@ -32,7 +33,7 @@ export function createBabySkillPlugin(lib, game, ui, get, ai, _status, app) {
 		},
 
 		initCreateMethods() {
-			Object.assign(ui.create, {
+			replaceTree(ui.create, {
 				skills: skills => {
 					ui.skills = plugin.createSkills(skills, ui.skills);
 					ui.skillControl?.update();
@@ -92,6 +93,7 @@ export function createBabySkillPlugin(lib, game, ui, get, ai, _status, app) {
 		},
 
 		initUpdateMethods() {
+			record(ui, "updateSkillControl");
 			ui.updateSkillControl = (player, clear) => {
 				const eSkills = player.getSkills("e", true, false).slice(0);
 				eSkills.addArray(plugin._getExtraEquipSkills(player));

@@ -126,6 +126,8 @@ function showSelector(skills, player) {
 function clearSelectable() {
 	if (!game.me) return;
 	for (const node of getEquipNodes(game.me)) {
+		// 只撤销自己加的标记。引擎标为可选的装备要留着，否则托管时 AI 选不到
+		if (!node._equipSkills && !node.classList.contains("equip-card-selectable")) continue;
 		if (!node.classList.contains("selected")) {
 			node.classList.remove("selectable");
 		}

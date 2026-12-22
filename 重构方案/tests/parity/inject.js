@@ -32,11 +32,12 @@
 	Error.stackTraceLimit = 200;
 	// 动画（名字以 $ 开头的方法）、音效、元素编号属于界面；其余看离得最近的调用者是不是十周年 UI。
 	// 只看最近的一层：十周年 UI 包装了发牌等规则函数，那里面的随机数仍然属于规则。
-	const VIEW_ANYWHERE = /\.\$\w+ |\[as \$\w+\]|[pP]layAudio|SkillAudio|tryAudio|DieAudio|get\/audio\.js/;
+	// 例外：$cardsGotoPile 等虽然以 $ 开头，却是把牌放进牌堆的规则
+	const VIEW_ANYWHERE = /\.\$(?!cards)\w+ |\[as \$(?!cards)\w+\]|[pP]layAudio|SkillAudio|tryAudio|DieAudio|get\/audio\.js/;
 	const RULES = /GameEvent|\/mode\/|\/character\/|\/card\//;
 	const isView = stack => {
 		if (VIEW_ANYWHERE.test(stack) || !RULES.test(stack)) return true;
-		const nearest = stack.split("\n").slice(2).find(line => !/Array\.|polyfill|<anonymous>/.test(line)) ?? "";
+		const nearest = stack.split("\n").slice(2).find(line => !/Array\.|polyfill|\(<anonymous>\)/.test(line)) ?? "";
 		// 选将按钮随机换成同一武将的另一版本：选中后真的会用这个版本，算规则
 		if (/Object\.character .*\/ui\/create\/|character-button\.js/.test(nearest)) return false;
 		return /\bGet\.id /.test(nearest) || /\/extension\/%E5%8D%81%E5%91%A8%E5%B9%B4UI\/(?!src\/skills\/)/.test(nearest);
@@ -47,22 +48,24 @@
 		if (!rules) return original();
 		const { stack } = new Error();
 		if (isView(stack)) return view();
-		if (calls.length < 200_000) calls.push(stack.split("\n").slice(2, 6).map(line => line.trim().replace(/^at (async )?/, "").replace(/ ?\(?http.*/, "")).join(" ← "));
+		if (calls.length < 200_000) calls.push(stack.split("\n").slice(2).filter(line => !/%E5%8D%81%E5%91%A8%E5%B9%B4UI|Object\.character /.test(line)).slice(0, 4).map(line => line.trim().replace(/^at (async )?/, "").replace(/ ?\(?http.*/, "")).join(" ← "));
 		return rules();
 	};
 
 	// ── 记录 ──
 	const record = (window.__parity = { log: [], done: null, errors: [], phases: 0, calls });
 	// 临时技能的名字带随机后缀
-	const strip = s => String(s).replace(/<[^>]*>/g, "").replace(/player_when_\w+/g, "player_when");
+	const strip = s => String(s).replace(/<\/?[a-z][^>]*>/g, "").replace(/player_when_\w+/g, "player_when");
 	window.addEventListener("error", e => record.errors.push(String(e.error?.stack ?? e.message).slice(0, 400)));
 	window.addEventListener("unhandledrejection", e => record.errors.push(String(e.reason?.stack ?? e.reason).slice(0, 400)));
 
 	const install = async () => {
-		const { lib, game, get, ui, _status } = await import("/noname.js");
-		window.__engine = { lib, game, get, ui, _status };
+		const { lib, game, get, ui, ai, _status } = await import("/noname.js");
+		window.__engine = { lib, game, get, ui, ai, _status };
+		Object.defineProperty(record, "themed", { enumerable: true, get: () => !!window.decadeUI?.layout && !!document.querySelector(".hand-wrap") });
 		const cardText = c => `${get.suit(c, false)}${get.number(c, false)}${c.name}${c.nature ? `.${c.nature}` : ""}`;
-		const areaText = (p, area) => p.getCards(area).map(cardText).sort().join(",");
+		// 快照里连牌上的标记一起记：有些技能靠标记判断
+		const areaText = (p, area) => p.getCards(area).map(c => cardText(c) + (c.gaintag?.length ? `<${[...c.gaintag].sort().join("+")}>` : "")).sort().join(",");
 		const snapshot = () =>
 			game.players
 				.concat(game.dead)
@@ -75,21 +78,31 @@
 				rules = makeRandom(SEED);
 				rate = SPEED;
 				_status.auto = true;
+				// 牌堆里有花色点数完全相同的牌（如两张红桃10杀），建牌堆时给每张编号，排序时才不会认错
+				const { cards: buildPile } = ui.create;
+				let serial = 0;
+				ui.create.cards = function (...args) {
+					const result = buildPile.apply(this, args);
+					for (const card of ui.cardPile.childNodes) card.__order ??= serial++;
+					return result;
+				};
 				// 新获得的手牌，引擎放在最前，十周年 UI 放在最后。这只是排列不同，但 AI 遇到同分的牌会取靠前的一张，
 				// 所以先统一成固定顺序，否则之后的对局会完全不同，看不出真正的结算差异。
 				const proto = lib.element.Player.prototype;
 				const { iterableGetCards } = proto;
-				const order = (a, b) => (a.suit + a.name).localeCompare(b.suit + b.name) || a.number - b.number || String(a.nature).localeCompare(String(b.nature));
+				const order = (a, b) => (a.suit + a.name).localeCompare(b.suit + b.name) || a.number - b.number || String(a.nature).localeCompare(String(b.nature)) || (a.__order ?? 0) - (b.__order ?? 0);
 				proto.iterableGetCards = function* (...args) {
 					const cards = [...iterableGetCards.apply(this, args)];
 					const inHand = card => card.parentNode === this.node.handcards1 || card.parentNode === this.node.handcards2;
 					const hand = cards.filter(inHand).sort(order);
 					for (const card of cards) yield inHand(card) ? hand.shift() : card;
 				};
+				/* __PROBE__ */
 				const { log, over } = game;
 				game.log = function (...args) {
 					const line = args.map(a => (get.itemtype(a) === "card" ? cardText(a) : get.itemtype(a) === "cards" ? a.map(cardText).join(",") : typeof a === "string" ? get.translation(a.replace(/^#[rygb]/, "")) : get.translation(a))).map(strip).join("");
-					if (line) record.log.push(line);
+					// 引擎在获得牌已全部转移时，仍会打一行没有内容的“获得了”；十周年 UI 不打
+					if (line && !line.endsWith("获得了")) record.log.push(line);
 					if (line.endsWith("回合开始")) {
 						record.phases++;
 						record.log.push(...snapshot());

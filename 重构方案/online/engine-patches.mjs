@@ -52,7 +52,7 @@ export const patches = {
 	],
 };
 
-/** 十周年 UI 的联机缺陷修复。每个文件各自独立，对不上就用原文件；没装这个扩展则忽略。 */
+/** 原版十周年 UI 的联机缺陷修复。每个文件各自独立，对不上就用原文件；没装这个扩展则忽略。重构后的版本自带这些修复，不需要打。 */
 export const extensionPatches = {
 	"extension/十周年UI/src/core/decadeUI.js": [
 		// D1 身份局等模式没有 setModeState，原代码仍然覆写它，导致重连恢复牌局时必定抛错并卡在“正在重连”
@@ -108,9 +108,11 @@ export function createEngineOverlay(root, warn = console.error) {
 		} catch (e) {
 			warn(`断线恢复未启用，游戏版本与补丁不匹配：${e.message}`);
 		}
+		const refactored = fs.existsSync(path.join(root, "extension/十周年UI/src/bridge/index.js"));
 		for (const name of extras) {
 			const source = fs.readFileSync(path.join(root, name), "utf8");
 			files.set("/" + name, source);
+			if (refactored) continue;
 			try {
 				files.set("/" + name, applyPatch(name, source));
 			} catch (e) {

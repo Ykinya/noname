@@ -4,6 +4,7 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseLbtnPlugin } from "./base.js";
+import { record } from "../../../src/bridge/index.js";
 
 export function createXinshaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app);
@@ -14,6 +15,7 @@ export function createXinshaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		skinName: "xinsha",
 
 		content(next) {
+			record(lib.skill, "_uicardupdate");
 			lib.skill._uicardupdate = {
 				trigger: { player: "phaseJieshuBegin" },
 				forced: true,
@@ -67,6 +69,7 @@ export function createXinshaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		// 初始化全选按钮覆盖
 		initSelectAllOverride() {
 			// 禁用原生全选按钮
+			record(ui.create, "cardChooseAll");
 			ui.create.cardChooseAll = () => null;
 
 			// 移除已存在的全选控件

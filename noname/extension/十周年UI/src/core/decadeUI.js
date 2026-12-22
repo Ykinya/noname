@@ -23,13 +23,14 @@ import { definePlayerGroupProperty } from "../ui/player-group.js";
 import { createLayoutInit } from "../ui/layout-init.js";
 import { uiClickIdentity, uiClickVolumn, uiClear, uiCreateMe } from "../overrides/ui.js";
 
-import { setBaseCardMethods, setBaseContentMethods, setBasePlayerMethods, setBasePlayerDraw, setBaseUiMethods, setBaseUiCreateMethods } from "../overrides/index.js";
+import { setBaseCardMethods, setBasePlayerMethods, setBasePlayerDraw, setBaseUiMethods, setBaseUiCreateMethods } from "../overrides/index.js";
 
 import { controlAdd, controlOpen, controlClose, controlReplace, controlUpdateLayout } from "../overrides/control.js";
 import { dialogOpen, applyDialogOverrides } from "../overrides/dialog.js";
 import { eventAddMessageHook, eventTriggerMessage } from "../overrides/event.js";
 import { cardCopy, cardInit, cardUpdateTransform, cardMoveTo, cardMoveDelete } from "../overrides/card.js";
-import { createContentGain, contentJudge, createContentLose } from "../overrides/content.js";
+import { gainWithScene, judgeWithScene, loseWithScene } from "../bridge/settlement.js";
+import { bridge, replace, replaceTree } from "../bridge/index.js";
 import { applyLibOverrides } from "../overrides/lib.js";
 import { getObjtype, applyGetOverrides } from "../overrides/get.js";
 import { gameLogv, applyGameOverrides } from "../overrides/game.js";
@@ -59,26 +60,6 @@ export const createDecadeUIObject = () => ({
 	 * 初始化方法覆写
 	 */
 	initOverride() {
-		/**
-		 * 递归覆写对象属性
-		 * @param {Object} dest - 目标对象
-		 * @param {Object} src - 源对象
-		 * @returns {boolean} 是否完全覆写
-		 */
-		const override = (dest, src) => {
-			let ok = true;
-			for (const key in src) {
-				if (dest[key]) {
-					ok = override(dest[key], src[key]);
-					if (ok) dest[key] = src[key];
-				} else {
-					dest[key] = src[key];
-				}
-				ok = false;
-			}
-			return ok;
-		};
-
 		const base = {
 			ui: {
 				create: {
@@ -120,7 +101,7 @@ export const createDecadeUIObject = () => ({
 						$changeZhuanhuanji: lib.element.player.$changeZhuanhuanji,
 						trySkillAnimate: lib.element.player.trySkillAnimate,
 					},
-					content: { lose: lib.element.content.lose, gain: lib.element.content.gain },
+					content: { lose: lib.element.content.lose, gain: lib.element.content.gain, judge: lib.element.content.judge },
 				},
 			},
 		};
@@ -161,7 +142,8 @@ export const createDecadeUIObject = () => ({
 						useCardAnimateBefore: playerUseCardAnimateBefore,
 						respondAnimateBefore: playerRespondAnimateBefore,
 						$changeZhuanhuanji: playerChangeZhuanhuanji,
-						setModeState: playerSetModeState,
+						// 身份局等模式没有这个方法；凭空加上会让重连恢复牌局时出错
+						...(base.lib.element.player.setModeState && { setModeState: playerSetModeState }),
 						$handleEquipChange: playerHandleEquipChange,
 						mark: playerMark,
 						markCharacter: playerMarkCharacter,
@@ -199,9 +181,9 @@ export const createDecadeUIObject = () => ({
 						directgains: playerDirectgains,
 					},
 					content: {
-						gain: createContentGain(base.lib.element.content.gain),
-						judge: contentJudge(),
-						lose: createContentLose(base.lib.element.content.lose),
+						gain: gainWithScene(base.lib.element.content.gain),
+						judge: judgeWithScene(base.lib.element.content.judge),
+						lose: loseWithScene(base.lib.element.content.lose),
 					},
 				},
 			},
@@ -238,7 +220,6 @@ export const createDecadeUIObject = () => ({
 		};
 
 		setBaseCardMethods(base.lib.element.card.$init, base.lib.element.card.copy);
-		setBaseContentMethods(base.lib.element.content);
 		setBasePlayerMethods(base.lib.element.player);
 		setBasePlayerDraw(base.lib.element.player.$draw);
 		setBaseUiMethods(base.ui);
@@ -256,10 +237,10 @@ export const createDecadeUIObject = () => ({
 
 		this._overrideRestoreFns = restoreFns;
 
-		override(lib, ride.lib);
-		override(ui, ride.ui);
-		override(game, ride.game);
-		override(get, ride.get);
+		replaceTree(lib, ride.lib);
+		replaceTree(ui, ride.ui);
+		replaceTree(game, ride.game);
+		replaceTree(get, ride.get);
 
 		// 挂载动画模块
 		Object.assign(decadeUI, {
@@ -299,17 +280,19 @@ export const createDecadeUIObject = () => ({
 	 * 初始化UI扩展
 	 */
 	initUIExtensions() {
-		ui.click.identity = uiClickIdentity;
-		ui.click.volumn = uiClickVolumn;
-		ui.clear = uiClear;
-		ui.create.me = uiCreateMe;
-		ui.create.player = createPlayerElement;
-		ui.create.card = createCardElement;
-		ui.create.cards = createCardsWrapper(ui.create.cards);
-		lib.init.layout = createLayoutInit();
+		replace(ui.click, "identity", uiClickIdentity);
+		replace(ui.click, "volumn", uiClickVolumn);
+		replace(ui, "clear", uiClear);
+		replace(ui.create, "me", uiCreateMe);
+		replace(ui.create, "player", createPlayerElement);
+		replace(ui.create, "card", createCardElement);
+		replace(ui.create, "cards", createCardsWrapper(ui.create.cards));
+		replace(lib.init, "layout", createLayoutInit());
 		definePlayerGroupProperty();
 	},
 
+	/** 覆写登记，见 src/bridge */
+	bridge,
 	/** @type {Object} 对话框模块 */
 	dialog: createDecadeUIDialogModule(),
 	/** @type {Object} 动画模块 */

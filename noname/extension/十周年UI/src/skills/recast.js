@@ -2,6 +2,7 @@
  * 重铸交互模块 - 实现可重铸卡牌的"使用/重铸"合并交互
  */
 import { lib, game, ui, get, _status } from "noname";
+import { record, replace } from "../bridge/index.js";
 export function canRecastCard(card, player) {
 	if (!card || !player) return false;
 	if (lib.config.extension_十周年UI_enableRecastInteraction === false) return false;
@@ -235,11 +236,11 @@ export function initRecast() {
 	if (lib.config.extension_十周年UI_enableRecastInteraction === false) return;
 	if (lib.config.extension_十周年UI_newDecadeStyle === "off") return;
 
-	Object.assign(lib.skill, recastAnimateSkill, recastBaseSkill);
+	for (const [key, skill] of Object.entries({ ...recastAnimateSkill, ...recastBaseSkill })) replace(lib.skill, key, skill);
 	game.addGlobalSkill("_decadeUI_recastable_recast");
 	game.addGlobalSkill("_decadeUI_recastable_enable");
 
-	if (lib.skill._recasting) {
+	if (lib.skill._recasting && record(lib.skill, "_recasting")) {
 		const oldFilter = lib.skill._recasting.filter;	//隐藏而不是关掉，不然ai不会重铸
 		lib.skill._recasting.filter = (event, player) => {
 			if (player === game.me) return false;

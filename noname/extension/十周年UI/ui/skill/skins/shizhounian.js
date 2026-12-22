@@ -6,6 +6,7 @@ import { lib, game, ui, get, ai, _status } from "noname";
 import { createBaseSkillPlugin } from "./base.js";
 import { getAvailableSkills, updateSkillUsability, isGSkillCacheSame, shouldSkipEquipSkill } from "./gskillMixin.js";
 import { skillButtonTooltip } from "../../../src/ui/skillButtonTooltip.js";
+import { record, replaceTree } from "../../../src/bridge/index.js";
 
 export function createShizhounianSkillPlugin(lib, game, ui, get, ai, _status, app) {
 	const base = createBaseSkillPlugin(lib, game, ui, get, ai, _status, app);
@@ -44,7 +45,7 @@ export function createShizhounianSkillPlugin(lib, game, ui, get, ai, _status, ap
 
 		// 扩展ui.create
 		_extendUICreate() {
-			Object.assign(ui.create, {
+			replaceTree(ui.create, {
 				skills: skills => {
 					ui.skills = plugin.createSkills(skills, ui.skills);
 					ui.skillControl?.update();
@@ -131,6 +132,7 @@ export function createShizhounianSkillPlugin(lib, game, ui, get, ai, _status, ap
 
 		// 扩展ui
 		_extendUI() {
+			record(ui, "updateSkillControl");
 			ui.updateSkillControl = (player, clear) => {
 				const eSkills = player.getSkills("e", true, false).slice(0);
 				eSkills.addArray(plugin._getExtraEquipSkills(player));

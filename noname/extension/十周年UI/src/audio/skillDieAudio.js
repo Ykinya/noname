@@ -6,6 +6,7 @@
 "use strict";
 
 import { lib, game, get } from "noname";
+import { record } from "../bridge/index.js";
 
 /**
  * 初始化技能/阵亡语音功能
@@ -22,6 +23,7 @@ export function setupSkillDieAudio() {
 	 * @param {Array} args - 额外参数
 	 * @returns {*} 音频播放结果
 	 */
+	record(game, "trySkillAudio");
 	game.trySkillAudio = function (skill, player, directaudio, nobroadcast, skillInfo, args) {
 		if (!nobroadcast) {
 			game.broadcast(game.trySkillAudio, skill, player, directaudio, nobroadcast, skillInfo, args);
@@ -50,6 +52,7 @@ export function setupSkillDieAudio() {
 	 * @param {Object} dieInfo - 阵亡信息
 	 * @returns {*} 音频播放结果
 	 */
+	record(game, "tryDieAudio");
 	game.tryDieAudio = function (player, dieInfo) {
 		game.broadcast(game.tryDieAudio, player, dieInfo);
 

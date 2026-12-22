@@ -3,6 +3,7 @@
  * 提供所有样式共用的基础功能
  */
 import { lib, game, ui, get, ai, _status } from "noname";
+import { record } from "../../../src/bridge/index.js";
 
 /**
  * 创建基础lbtn插件
@@ -94,6 +95,7 @@ export function createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		// 初始化轮次更新
 		initRoundUpdate() {
 			const originUpdateRoundNumber = game.updateRoundNumber;
+			record(game, "updateRoundNumber");
 			game.updateRoundNumber = function () {
 				originUpdateRoundNumber.apply(this, arguments);
 				if (ui.cardRoundTime) ui.cardRoundTime.updateRoundCard();
@@ -369,6 +371,7 @@ export function createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		// 拦截出牌阶段取消
 		initCancelIntercept() {
 			const originalCancel = ui.click.cancel;
+			record(ui.click, "cancel");
 			ui.click.cancel = function (node) {
 				const event = _status.event;
 				if (event?.type === "phase" && ui.confirm && node === ui.confirm.node?.cancel && node?.link === "cancel" && !event.skill && (ui.selected.cards.length || ui.selected.targets.length)) {
@@ -457,6 +460,7 @@ export function createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		// 确认对话框重写
 		initConfirmRewrite() {
 			const self = this;
+			record(ui.create, "confirm");
 			ui.create.confirm = (str, func) => {
 				if (ui.confirm?.classList.contains("closing")) {
 					ui.confirm.remove();

@@ -28,7 +28,7 @@ const GROUPS = [
 	["view", "lib.element.player", "useCard respond lose useCardAnimateBefore respondAnimateBefore directgain directgains"],
 	["hook", "lib.hooks", "checkBegin checkCard checkTarget checkButton checkEnd uncheckBegin uncheckCard uncheckTarget uncheckButton uncheckEnd checkOverflow checkSkillAnimate addSkillCheck removeSkillCheck gameStart gameOver"],
 	["hook", "lib", "onover"],
-	["view", "lib.skill", "global _usecard _discard _decadePrefixMark dcqixin dddfenye mx_start mx_borderLevel decadeUI_usecardBegin decadeUI_dieKillEffect _hpLossAnimation _wjmh_huifushuzi_ _wjmh_xunishuzi_ _wjmh_shanghaishuzi_ _preparePhaseAudio _hpLossAudio _wjBackground jsrgzhasi_undist olhedao guhuo_guess"],
+	["view", "lib.skill", "global _usecard _discard _decadePrefixMark dcqixin dddfenye mx_start mx_borderLevel decadeUI_usecardBegin decadeUI_dieKillEffect _hpLossAnimation _wjmh_huifushuzi_ _wjmh_xunishuzi_ _wjmh_shanghaishuzi_ _preparePhaseAudio _hpLossAudio _wjBackground _uicardupdate _zhuanhuanjiUpdate _wmkzSayChange ghujia jsrgzhasi_undist olhedao guhuo_guess"],
 	["view", "lib.card", "lebu shandian bingliang taipingyaoshu wuliu qixingbaodao duanjian yonglv numa zheji nvzhuang"],
 ];
 

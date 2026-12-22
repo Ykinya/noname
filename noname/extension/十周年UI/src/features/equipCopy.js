@@ -206,7 +206,11 @@ export function setupEquipCopy() {
 			cleanup(copyOwnerEvent, copyOwnerEvent.player);
 		}
 
-		if (event.player !== game.me) return;
+		// 托管或混乱时由 AI 选牌：副本只给真人点选用，AI 必须直接看到装备区的牌，否则会漏掉能用的装备
+		if (!event.isMine()) {
+			if (event.copyCards) cleanup(event, event.player);
+			return;
+		}
 
 		const player = event.player;
 		const valid = event.position?.includes("e") && player.countCards("e") && !event.copyCards && VALID_EVENTS.includes(event.name);

@@ -398,8 +398,8 @@ export function playerGive(cards, target, log, record) {
 			let hs = player == game.me;
 
 			if (hs) {
-				if (card.throwWith) {
-					hs = card.throwWith == "h" || card.throwWith == "s";
+				if (card.original) {
+					hs = card.original == "h" || card.original == "s";
 				} else {
 					hs = card.parentNode == player.node.handcards1;
 				}
@@ -478,7 +478,7 @@ export function playerThrow(cards, time, record, nosource) {
 		card = cards[i];
 		if (card) {
 			clone = card.copy("thrown");
-			if (duiMod && (card.throwWith == "h" || card.throwWith == "s")) {
+			if (duiMod && (card.original == "h" || card.original == "s")) {
 				clone.tx = Math.round(hand.x + card.tx);
 				clone.ty = Math.round(hand.y + 30 + card.ty);
 				clone.scaled = true;

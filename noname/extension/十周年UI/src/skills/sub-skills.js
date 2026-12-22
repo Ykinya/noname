@@ -12,42 +12,6 @@ import { lib, game, get, _status } from "noname";
  */
 export const inheritSubSkill = {
 	/**
-	 * 自若排序
-	 * @description 自若技能的手牌排序子技能
-	 */
-	olziruo: {
-		sort: {
-			async content(event, trigger, player) {
-				event.getParent(2).goto(0);
-
-				if (_status.connectMode || !event.isMine()) {
-					player.tempBanSkill("olziruo_sort", {
-						player: ["useCard1", "useSkillBegin", "chooseToUseEnd"],
-					});
-				}
-
-				const next = player.chooseToMove("自若：请整理手牌顺序", true);
-				next.set("list", [["手牌", player.getCards("h")]]);
-				next.set("processAI", list => {
-					const player = get.player();
-					const cards = list[0][1].slice();
-					cards.sort((a, b) => get.useful(b, player) - get.useful(a, player));
-					if (player.storage.olziruo) cards.reverse();
-					return [cards];
-				});
-
-				const result = await next.forResult();
-				if (!result?.bool) return;
-
-				result.moved[0].reverse().forEach(card => {
-					player.node.handcards1.insertBefore(card, player.node.handcards1.firstChild);
-				});
-				decadeUI.queueNextFrameTick(decadeUI.layoutHand, decadeUI);
-			},
-		},
-	},
-
-	/**
 	 * 诈死距离显示控制
 	 * @description 控制诈死状态下的距离显示
 	 */

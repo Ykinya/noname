@@ -1,9 +1,12 @@
+import { record } from "../bridge/index.js";
+
 /**
  * 在原始方法执行后追加逻辑
  */
 export function wrapAfter(target, key, afterFn) {
 	if (!target || typeof target[key] !== "function") return () => {};
 
+	if (!record(target, key)) return () => {};
 	const original = target[key];
 	target[key] = function (...args) {
 		const result = original.apply(this, args);
@@ -24,6 +27,7 @@ export function wrapAfter(target, key, afterFn) {
 export function wrapBefore(target, key, beforeFn) {
 	if (!target || typeof target[key] !== "function") return () => {};
 
+	if (!record(target, key)) return () => {};
 	const original = target[key];
 	target[key] = function (...args) {
 		try {
@@ -43,11 +47,20 @@ export function wrapBefore(target, key, beforeFn) {
 export function wrapAround(target, key, wrapperFn) {
 	if (!target || typeof target[key] !== "function") return () => {};
 
+	if (!record(target, key)) return () => {};
 	const original = target[key];
 	target[key] = function (...args) {
+		// 包装逻辑出错时退回原方法；但原方法若已经执行过，就不能再执行一遍
+		let called = false;
+		const once = function (...inner) {
+			called = true;
+			return original.apply(this, inner);
+		};
 		try {
-			return wrapperFn.call(this, original, ...args);
+			return wrapperFn.call(this, once, ...args);
 		} catch (e) {
+			if (called) throw e;
+			console.error(`[十周年UI] ${key} 的包装出错，已改用原方法`, e);
 			return original.apply(this, args);
 		}
 	};

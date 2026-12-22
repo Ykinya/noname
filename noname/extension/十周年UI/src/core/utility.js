@@ -62,6 +62,15 @@ export const registerDecadeUIUtilityModule = decadeUI => {
 		});
 	};
 
+	/** 把牌放到桌面中央；extra 是附加的变换，例如翻转 */
+	decadeUI.placeAtTableCenter = (node, extra = "") => {
+		const bounds = decadeUI.boundsCaches.arena;
+		if (!bounds.updated) bounds.update();
+		const x = Math.round((bounds.width - bounds.cardWidth) / 2);
+		const y = Math.round(bounds.height * 0.45 - bounds.cardHeight / 2);
+		node.style.transform = `translate(${x}px, ${y}px) scale(${bounds.cardScale}) ${extra}`;
+	};
+
 	decadeUI.layoutHand = () => decadeUI.layout.updateHand();
 	decadeUI.layoutHandDraws = cards => layoutHandDraws(cards, decadeUI.boundsCaches);
 	decadeUI.layoutDrawCards = (cards, player, center) => layoutDrawCards(cards, player, center, decadeUI.boundsCaches);

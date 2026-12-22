@@ -2,6 +2,7 @@
  * @fileoverview App全局对象模块，提供事件系统、插件管理和工具函数
  */
 import { lib, game, ui, get, ai, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 /**
  * 初始化app全局对象
@@ -296,6 +297,7 @@ export function initApp() {
 			if (name && typeof name === "object") {
 				return app.each(name, (item, index) => app.reWriteFunction(target, index, item[0], item[1]), target);
 			}
+			if (!record(target, name)) return target[name];
 			if ((typeof replace === "string" || replace instanceof RegExp) && (typeof str === "string" || str instanceof RegExp)) {
 				eval(`target.${name} = ${target[name].toString().replace(replace, str)}`);
 			} else {
@@ -321,7 +323,7 @@ export function initApp() {
 			if (name && typeof name === "object") {
 				return app.each(name, (item, index) => app.reWriteFunction(target, index, item), target);
 			}
-			if (!Array.isArray(replace)) return target[name];
+			if (!Array.isArray(replace) || !record(target, name)) return target[name];
 
 			let [item1, item2, item3] = replace;
 			if (item3 === "append") item2 = item1 + item2;

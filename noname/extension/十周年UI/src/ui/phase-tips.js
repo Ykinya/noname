@@ -4,6 +4,7 @@
  */
 
 import { lib, game, ui, get, ai, _status } from "noname";
+import { record } from "../bridge/index.js";
 
 /**
  * 获取图片路径
@@ -115,6 +116,7 @@ export function initPhaseTipsSkills() {
 	 * @param {string} imageName - 图片名称
 	 * @param {boolean|number} durationOrPersistent - 持续时间或是否持久显示
 	 */
+	record(game, "showJDTsImage");
 	game.showJDTsImage = (imageName, durationOrPersistent) => {
 		if (!isEnabled()) return;
 		game.as_showImage(getImagePath(imageName), getPosition(), durationOrPersistent);
@@ -125,6 +127,7 @@ export function initPhaseTipsSkills() {
 
 	// 阶段开始事件
 	phaseEvents.forEach(([event, image, phase]) => {
+		record(lib.skill, `_jdts_${event}`);
 		lib.skill[`_jdts_${event}`] = {
 			trigger: { player: event },
 			silent: true,
@@ -142,6 +145,7 @@ export function initPhaseTipsSkills() {
 
 	// 阶段结束事件
 	phaseEndEvents.forEach(([event, phase]) => {
+		record(lib.skill, `_jdts_${event}`);
 		lib.skill[`_jdts_${event}`] = {
 			trigger: { player: event },
 			silent: true,
@@ -157,6 +161,7 @@ export function initPhaseTipsSkills() {
 	});
 
 	// 等待响应提示
+	record(lib.skill, "_jdts_ddxy_respond");
 	lib.skill._jdts_ddxy_respond = {
 		trigger: { player: "chooseToRespondBegin" },
 		silent: true,
@@ -169,6 +174,7 @@ export function initPhaseTipsSkills() {
 	};
 
 	// 杀响应提示
+	record(lib.skill, "_jdts_ddxy_sha");
 	lib.skill._jdts_ddxy_sha = {
 		trigger: { target: "shaBegin" },
 		silent: true,
@@ -182,6 +188,7 @@ export function initPhaseTipsSkills() {
 	};
 
 	// 无懈可击提示
+	record(lib.skill, "_jdts_ddxy_wuxie");
 	lib.skill._jdts_ddxy_wuxie = {
 		trigger: { player: ["useCardToBegin", "phaseJudge"] },
 		silent: true,
@@ -212,6 +219,7 @@ export function initPhaseTipsSkills() {
 	};
 
 	// 闪使用后恢复
+	record(lib.skill, "_jdts_shan_used");
 	lib.skill._jdts_shan_used = {
 		trigger: { player: ["useCard", "respondAfter"] },
 		silent: true,
@@ -225,6 +233,7 @@ export function initPhaseTipsSkills() {
 	};
 
 	// 等待响应结束
+	record(lib.skill, "_jdts_ddxy_end");
 	lib.skill._jdts_ddxy_end = {
 		trigger: { player: ["chooseToRespondEnd", "useCardToEnd", "phaseJudgeEnd", "respondSha", "shanBegin"] },
 		silent: true,
@@ -236,6 +245,7 @@ export function initPhaseTipsSkills() {
 	};
 
 	// 对方思考提示（双人模式）
+	record(lib.skill, "_jdts_dfsk");
 	lib.skill._jdts_dfsk = {
 		trigger: { global: ["phaseBegin", "phaseEnd", "phaseJudgeBegin", "phaseDrawBegin", "phaseUseBegin", "phaseDiscardBegin"] },
 		silent: true,
@@ -248,6 +258,7 @@ export function initPhaseTipsSkills() {
 	};
 
 	// 清除提示
+	record(lib.skill, "_jdts_clear");
 	lib.skill._jdts_clear = {
 		trigger: { global: ["phaseEnd", "useCardAfter"] },
 		silent: true,
@@ -260,6 +271,7 @@ export function initPhaseTipsSkills() {
 	};
 
 	// 死亡时清除
+	record(lib.skill, "_jdts_die");
 	lib.skill._jdts_die = {
 		trigger: { global: "dieAfter" },
 		silent: true,

@@ -4,6 +4,7 @@
  */
 
 import { lib, game, ui, get, _status } from "noname";
+import { record, replace } from "../bridge/index.js";
 
 /**
  * UI工具类 - 管理换牌界面的显示和交互
@@ -130,66 +131,6 @@ class LuckyCardUI {
  * 游戏逻辑类 - 处理发牌和换牌逻辑
  */
 class GameDrawLogic {
-	/**
-	 * 为单个玩家发牌
-	 * @param {Object} player - 玩家对象
-	 * @param {number|Function} num - 发牌数量或计算函数
-	 * @param {Object} context - 上下文对象
-	 */
-	static dealCardsToPlayer(player, num, context) {
-		const numx = typeof num === "function" ? num(player) : num;
-		const cards = [];
-		const otherGetCards = context.otherPile?.[player.playerid]?.getCards;
-
-		// 获取卡牌
-		if (otherGetCards) {
-			cards.addArray(otherGetCards(numx));
-		} else if (player.getTopCards) {
-			cards.addArray(player.getTopCards(numx));
-		} else {
-			cards.addArray(get.cards(numx));
-		}
-
-		// 处理卡牌标签
-		if (context.gaintag?.[player.playerid]) {
-			const gaintag = context.gaintag[player.playerid];
-			const list = typeof gaintag === "function" ? gaintag(numx, cards) : [[cards, gaintag]];
-
-			game.broadcastAll(
-				(p, l) => {
-					for (let i = l.length - 1; i >= 0; i--) {
-						p.directgain(l[i][0], null, l[i][1]);
-					}
-				},
-				player,
-				list
-			);
-		} else {
-			player.directgain(cards);
-		}
-
-		// 单体力武将双倍摸牌
-		if (player.singleHp === true && get.mode() !== "guozhan" && (lib.config.mode !== "doudizhu" || _status.mode !== "online")) {
-			player.doubleDraw();
-		}
-
-		player._start_cards = player.getCards("h");
-	}
-
-	/**
-	 * 为所有玩家发牌
-	 * @param {Object} player - 起始玩家
-	 * @param {number|Function} num - 发牌数量
-	 * @param {Object} context - 上下文对象
-	 */
-	static dealCardsToAll(player, num, context) {
-		const end = player;
-		do {
-			this.dealCardsToPlayer(player, num, context);
-			player = player.next;
-		} while (player !== end);
-	}
-
 	/**
 	 * 检查是否允许换牌
 	 * @param {Object} context - 上下文对象
@@ -329,47 +270,43 @@ async function cardChangeLoop(context) {
  */
 export function setupLuckyCard() {
 	// 挂载工具类到 lib，保持向后兼容
+	record(lib, "_luckyCard");
 	lib._luckyCard = LuckyCardUI;
 
-	/**
-	 * 重写游戏发牌逻辑
-	 * 使用现代 async/await 替代 step 编译器
-	 */
-	lib.element.content.gameDraw = async function () {
-		// 检查是否禁用发牌
-		if (_status.brawl?.noGameDraw) {
-			return;
+	const { gameDraw } = lib.element.content;
+	/** 发牌完全由引擎完成。这里只是让引擎跳过它自己的手气卡询问，换成十周年 UI 的界面 */
+	replace(lib.element.content, "gameDraw", async function (event, trigger, player, ...rest) {
+		const changeCard = get.config("change_card");
+		const settings = lib.config.mode_config[lib.config.mode] ?? {};
+		// 引擎在第一次等待之前就读取这个设置，所以同步改回即可
+		settings.change_card = "disabled";
+		let dealing;
+		try {
+			dealing = gameDraw.call(this, event, trigger, player, ...rest);
+		} finally {
+			settings.change_card = changeCard;
 		}
+		await dealing;
+		if (_status.brawl?.noGameDraw) return;
 
-		// 上下文对象，包含所有状态
 		const context = {
-			player: this.player,
-			num: this.num,
-			otherPile: this.otherPile,
-			gaintag: this.gaintag,
-			changeCard: get.config("change_card"),
+			otherPile: event.otherPile,
+			gaintag: event.gaintag,
+			changeCard,
 			freeChanges: LuckyCardUI.FREE_CHANGES,
 			luckyCards: 10000 + Math.floor(Math.random() * 90000), // 虚拟手气卡数量
 		};
-
-		// 为所有玩家发牌
-		GameDrawLogic.dealCardsToAll(context.player, context.num, context);
-
-		// 检查是否禁用换牌功能
+		// 与引擎相同的限制：这些情况不提供手气卡
 		if (
 			_status.connectMode ||
+			!event.targets.includes(game.me) ||
 			(lib.config.mode === "single" && _status.mode !== "wuxianhuoli") ||
 			(lib.config.mode === "doudizhu" && _status.mode === "online") ||
 			!["identity", "guozhan", "doudizhu", "single"].includes(lib.config.mode)
 		) {
 			context.changeCard = "disabled";
 		}
-
-		// 执行换牌流程
-		if (GameDrawLogic.canShowChangeDialog(context)) {
-			await cardChangeLoop(context);
-		} else {
-			setTimeout(() => decadeUI.effect?.gameStart?.(), 51);
-		}
-	};
+		if (GameDrawLogic.canShowChangeDialog(context)) await cardChangeLoop(context);
+		else setTimeout(() => decadeUI.effect?.gameStart?.(), 51);
+	});
 }
