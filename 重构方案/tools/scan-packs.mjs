@@ -18,10 +18,9 @@ const data = JSON.parse(
 		`
 	const packs = {};
 	for (const name of lib.config.all.characters) {
-		const module = await import("/character/" + name + ".js");
-		let pack = module.default;
-		if (typeof pack === "function") pack = await pack(lib, game, ui, get, ai, _status);
-		packs[name] = pack;
+		const pack = lib.imported?.character?.[name] ?? lib.imported?.character?.[name.replace(/\\W/g, "")];
+		if (pack) packs[name] = pack;
+		else throw new Error("没有读到武将包 " + name + "，已有：" + Object.keys(lib.imported?.character ?? {}));
 	}
 	const owner = {}, chars = {}, cards = {};
 	for (const [name, p] of Object.entries(packs)) {
