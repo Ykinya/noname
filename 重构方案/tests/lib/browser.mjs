@@ -21,7 +21,13 @@ export async function launch({ width = 1280, height = 720, mobile = false, image
 	const child = spawn(exe, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--mute-audio", "--disable-extensions", "--disable-sync", `--window-size=${width},${height}`, ...(images ? [] : ["--blink-settings=imagesEnabled=false", "--disable-gpu"]), "about:blank"], { stdio: "ignore" });
 	process.on("exit", () => child.kill()); // 测试中途出错时也不留下浏览器
 	const portFile = path.join(profile, "DevToolsActivePort");
-	for (let i = 0; i < 100 && !(fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").includes("\n")); i++) await sleep(100);
+	// 构建机上第一次启动可能要十几秒
+	const ready = () => fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").includes("\n");
+	for (let i = 0; i < 600 && !ready(); i++) {
+		if (child.exitCode !== null) throw new Error(`浏览器启动后就退出了（${child.exitCode}）：${exe}`);
+		await sleep(100);
+	}
+	if (!ready()) throw new Error(`浏览器 60 秒内没有启动好：${exe}`);
 	const port = fs.readFileSync(portFile, "utf8").split("\n")[0];
 	const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
 	const ws = new WebSocket(targets.find(t => t.type === "page").webSocketDebuggerUrl);

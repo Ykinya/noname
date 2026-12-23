@@ -148,7 +148,8 @@ if (/firefox/.test(ua)) {
 	return server;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// 可能是通过符号链接（releases 的 current）运行的，要先换成真实路径再比较
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
 	const { GAME_ROOT = "/srv/game", MEDIA_ROOT, PORT = "8124", HOST = "0.0.0.0", EXTENSIONS, LOBBY_PATH } = process.env;
 	if (!fs.existsSync(path.join(GAME_ROOT, "noname.js"))) console.error(`警告：${GAME_ROOT} 里没有 noname.js，请检查 GAME_DIR 是否指向解压后的游戏目录`);
 	const server = createFilesServer({ warm: true, root: GAME_ROOT, mediaRoot: MEDIA_ROOT || GAME_ROOT, extensions: list(EXTENSIONS), lobbyPath: LOBBY_PATH || "/lobby" });
