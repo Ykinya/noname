@@ -181,6 +181,20 @@ ctl switch legacy
 page /legacy-only.js >/dev/null
 [ -f /opt/noname/www/image/character/drill.jpg ]
 ctl prune
+
+step "删除旧版"
+fails ctl remove-legacy --yes
+ctl switch r2
+ctl remove-legacy
+[ -d /opt/noname/www ]
+ctl remove-legacy --yes
+[ ! -e /opt/noname/www ] && [ ! -e /opt/noname/lobby ]
+page "/?play=1" >/dev/null
+[ "$(page /image/character/drill.jpg)" = original ]
+fails ctl switch legacy
+fails ctl rollback
+make r4; ctl install "$work/noname-r4.tar.gz"; ctl switch r4; ctl rollback
+is_live r2
 ctl status
 echo
 [ "$smoke" = 通过 ] || { echo "✖ 部署和回滚都正常，但真实浏览器检查没有通过，见上文"; trap - ERR; exit 1; }

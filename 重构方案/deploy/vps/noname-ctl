@@ -5,6 +5,7 @@
 #   noname-ctl rollback [--force]        退回上一个版本
 #   noname-ctl status                    当前版本、健康状态、联机连接数
 #   noname-ctl prune                     删除既不是当前、也不是上一个的旧发布
+#   noname-ctl remove-legacy --yes       永久删除重构前的旧版。之后只能在新版之间回滚
 #
 # 旧版（legacy）指重构前的那套：/opt/noname/www + noname.service + noname-lobby.service。
 # 新版用另外的端口和服务，旧版的服务一直保持运行，所以退回旧版只需要换回 Caddy 配置。
@@ -148,6 +149,7 @@ cmd_switch() {
 	local target=${1:-} force=${2:-} from port count begin=$SECONDS
 	from=$(live)
 	valid_id "$target" || die "用法：noname-ctl switch <版本|legacy> [--force]"
+	[ "$target" != legacy ] || [ ! -e "$STATE/legacy-removed" ] || die "旧版已经删除，不能切回"
 	[ "$target" = legacy ] || [ -f "$ROOT/releases/$target/version.json" ] || die "没有安装 $target"
 	[ "$target" != "$from" ] || die "现在就是 $target"
 	port=$GATEWAY_PORT
@@ -185,6 +187,28 @@ cmd_status() {
 	df -h "$ROOT" | awk 'NR==2{print "磁盘剩余：" $4}'
 }
 
+# 旧版的文件。Caddyfile.legacy 不在内：它是生成新版配置的底稿，里面有证书和登录设置
+LEGACY_FILES="www www-optimised www-before-opt server.mjs server.mjs.bak-opt library-index.js.orig lobby"
+cmd_remove_legacy() {
+	local name
+	[ "$(live)" != legacy ] || die "现在运行的就是旧版，不能删除"
+	front_ok || die "新版入口检查不正常，先不删除旧版"
+	if [ "${1:-}" != --yes ]; then
+		say "将永久删除（不能恢复）："
+		for name in $LEGACY_FILES; do [ ! -e "$ROOT/$name" ] || du -sh "$ROOT/$name"; done
+		say "以及服务 noname、noname-lobby。确认请加 --yes"
+		return 0
+	fi
+	systemctl disable -q --now noname noname-lobby || true
+	rm -f "$UNIT_DIR/noname.service" "$UNIT_DIR/noname-lobby.service"
+	systemctl daemon-reload
+	for name in $LEGACY_FILES; do rm -rf "${ROOT:?}/$name"; done
+	touch "$STATE/legacy-removed"
+	[ "$(previous)" != legacy ] || rm -f "$STATE/previous"
+	front_ok || die "删除后入口检查不正常，请查看 noname-ctl status"
+	say "✔ 旧版已删除，新版运行正常"
+}
+
 cmd_prune() {
 	local dir id
 	for dir in "$ROOT"/releases/*/; do
@@ -202,5 +226,6 @@ case $command in
 	rollback) [ -n "$(previous)" ] || die "没有上一个版本可以退回"; cmd_switch "$(previous)" "$@" ;;
 	status) cmd_status ;;
 	prune) cmd_prune ;;
+	remove-legacy) cmd_remove_legacy "$@" ;;
 	*) die "不认识的命令：$command" ;;
 esac
