@@ -1,0 +1,7 @@
+{
+	"name": "noname-publish",
+	"private": true,
+	"type": "module",
+	"scripts": { "test": "node --test publish.test.mjs" },
+	"dependencies": { "libsodium-wrappers": "0.7.15" }
+}

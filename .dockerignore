@@ -1,0 +1,9 @@
+# 只有游戏代码和部署文件需要进构建
+*
+!noname
+!重构方案
+重构方案/tests
+重构方案/tools
+**/node_modules/.cache
+重构方案/online/node_modules
+重构方案/online/test

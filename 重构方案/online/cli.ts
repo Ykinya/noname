@@ -1,7 +1,7 @@
 import { createGateway, defaults } from "./gateway.ts";
 
 /** 环境变量名 → 配置项。未设置时用默认值；写错时直接报错，不悄悄忽略。 */
-const variables: Record<string, keyof typeof defaults> = {
+const variables: Record<string, Exclude<{ [K in keyof typeof defaults]: (typeof defaults)[K] extends number ? K : never }[keyof typeof defaults], never>> = {
 	PORT: "port",
 	HEARTBEAT_MS: "heartbeatMs",
 	PEER_GRACE_MS: "peerGraceMs",
@@ -11,7 +11,7 @@ const variables: Record<string, keyof typeof defaults> = {
 	MAX_SESSIONS: "maxSessions",
 };
 
-const options: Partial<typeof defaults> = {};
+const options: Partial<typeof defaults> = { host: process.env.HOST ?? "" };
 for (const [name, key] of Object.entries(variables)) {
 	const raw = process.env[name];
 	if (!raw) continue;

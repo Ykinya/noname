@@ -184,6 +184,9 @@ export function applyPatch(file, source) {
 
 const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts" };
 
+/** 所有由文件服务现场生成的网址。入口（Caddy、Nginx）必须把它们转给文件服务，不能直接发原文件 */
+export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)];
+
 /** 浏览器不认识 .ts，去掉类型并改写互相引用的扩展名 */
 export function browserModule(file) {
 	const source = fs.readFileSync(path.join(import.meta.dirname, file), "utf8");
@@ -224,7 +227,7 @@ export function createEngineOverlay(root, warn = console.error) {
 		for (const [url, file] of Object.entries(modules)) files.set(url, browserModule(file));
 		return (cache = { stamp, files, patched });
 	};
-	const handled = new Set([...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)]);
+	const handled = new Set(patchedPaths);
 	const overlay = pathname => (handled.has(pathname) ? (load().files.get(pathname) ?? null) : null);
 	overlay.status = () => load().patched;
 	return overlay;

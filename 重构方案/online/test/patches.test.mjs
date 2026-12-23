@@ -103,14 +103,11 @@ test("发给浏览器的模块不含类型，也不引用 .ts", () => {
 	}
 });
 
-test("两份入口配置都转发了全部补丁文件", () => {
+test("镜像的入口配置转发了全部补丁文件", () => {
 	const deploy = path.join(import.meta.dirname, "../../deploy");
-	const caddy = fs.readFileSync(path.join(deploy, "Caddyfile"), "utf8").match(/@patched path (.+)/)[1].split(" ").sort();
-	const nginx = new RegExp(fs.readFileSync(path.join(deploy, "nginx.conf"), "utf8").match(/location ~ "(\^\/\(online.+)" \{/)[1]);
+	const caddy = fs.readFileSync(path.join(deploy, "docker/Caddyfile"), "utf8").match(/@backend path (.+)/)[1].split(" ");
 	const files = [...names, ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name);
-	assert.deepEqual(caddy, [...files, "/online/*"].sort());
-	for (const file of [...files, "/online/client.js", "/online/protocol.js"]) assert.match(file, nginx);
-	assert.doesNotMatch("/noname/ui/index.js", nginx);
+	assert.deepEqual([...files, "/online/*"].filter(file => !caddy.includes(file)), []);
 });
 
 test("真实游戏文件", { skip: !process.env.GAME_DIR && "未设置 GAME_DIR" }, () => {

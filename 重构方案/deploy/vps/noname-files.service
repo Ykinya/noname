@@ -1,0 +1,24 @@
+[Unit]
+Description=noname files, start page and patched modules
+After=network.target
+
+[Service]
+ExecStart=/opt/noname/node/bin/node --max-old-space-size=160 /opt/noname/current/app/deploy/files/server.mjs
+Environment=HOST=127.0.0.1 PORT=8134 GAME_ROOT=/opt/noname/current/www EXTENSIONS=十周年UI
+EnvironmentFile=/opt/noname/state/files.env
+DynamicUser=yes
+Restart=on-failure
+RestartSec=1
+MemoryMax=250M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

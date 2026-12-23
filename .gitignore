@@ -19,6 +19,10 @@
 
 # 自己安装的依赖可用 npm ci 还原。noname/node_modules 是发行包自带、运行必需的，要保留
 /重构方案/online/node_modules/
+/重构方案/tools/publish/node_modules/
+
+# 推送脚本保存的构建日志
+/.publish/
 
 # 本地配置和密钥
 .env

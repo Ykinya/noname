@@ -1,0 +1,84 @@
+# 镜像内的入口配置。不写 log 指令，所以不产生访问日志，也就不留访客地址。
+{
+	admin off
+	# 容器里用普通用户运行，监听高位端口；对外的 80 / 443 由 Docker 映射过来
+	http_port 8080
+	https_port 8443
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+# 只给容器自己的健康检查用
+http://127.0.0.1:8079 {
+	bind 127.0.0.1
+	respond /healthz ok
+}
+
+{$SITE_ADDRESS::8080} {
+	encode zstd gzip
+
+	handle {$LOBBY_PATH:/lobby} {
+		reverse_proxy 127.0.0.1:8082
+	}
+
+	# 第一次打开先进起始页，再带着 ?play=1 进游戏
+	@start {
+		path /
+		not query play=1
+	}
+	handle @start {
+		rewrite * /start
+		reverse_proxy 127.0.0.1:8124
+	}
+
+	# 只读接口，以及由文件服务现场打补丁的文件。清单要与 online/engine-patches.mjs 的 patchedPaths 一致
+	@backend path /start /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir /online/* /noname/game/index.js /noname/library/index.js /noname/library/element/player.js /mode/connect.js /noname/init/import.js /noname/ui/click/index.js /extension/十周年UI/src/core/decadeUI.js /extension/十周年UI/src/ui/cardPrompt.js
+	handle @backend {
+		reverse_proxy 127.0.0.1:8124
+	}
+
+	handle /service-worker.js {
+		respond 404
+	}
+
+	# 武将图的 WebP 版本，可选：挂载到 /srv/webp 才生效
+	@webp {
+		path *.jpg
+		header Accept *image/webp*
+		file {
+			root /srv/webp
+			try_files {path}.webp
+		}
+	}
+	handle @webp {
+		root * /srv/webp
+		rewrite * {path}.webp
+		header Content-Type image/webp
+		header Cache-Control "public, max-age=2592000"
+		header Vary Accept
+		file_server
+	}
+
+	# 图片、音频、字体来自挂载的素材目录
+	@media path *.jpg *.jpeg *.png *.webp *.gif *.ico *.mp3 *.wav *.ogg *.mp4 *.woff *.woff2 *.ttf
+	handle @media {
+		root * /srv/media
+		@jpg path *.jpg
+		header @jpg Vary Accept
+		header Cache-Control "public, max-age=2592000"
+		file_server
+	}
+
+	# 其余都是代码，来自镜像
+	handle {
+		root * /srv/www
+		header Cache-Control "no-cache"
+		file_server {
+			precompressed br gzip
+		}
+	}
+
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy no-referrer
+}

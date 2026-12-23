@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# 无名杀的部署、切换、回滚。在 VPS 上以 root 运行。
+#   noname-ctl install <发布包.tar.gz>   解压并检查，不影响正在运行的版本
+#   noname-ctl switch <版本|legacy>      切换；失败自动退回。有人在联机时会拒绝，加 --force 强制
+#   noname-ctl rollback [--force]        退回上一个版本
+#   noname-ctl status                    当前版本、健康状态、联机连接数
+#   noname-ctl prune                     删除既不是当前、也不是上一个的旧发布
+#
+# 旧版（legacy）指重构前的那套：/opt/noname/www + noname.service + noname-lobby.service。
+# 新版用另外的端口和服务，旧版的服务一直保持运行，所以退回旧版只需要换回 Caddy 配置。
+# 本脚本只统计连接个数，不显示、不记录任何地址。
+set -Eeuo pipefail
+umask 022
+
+ROOT=${NONAME_ROOT:-/opt/noname}
+CADDYFILE=${CADDYFILE:-/etc/caddy/Caddyfile}
+UNIT_DIR=/etc/systemd/system
+NODE=$ROOT/node/bin/node
+STATE=$ROOT/state
+FILES_PORT=8134 GATEWAY_PORT=8135 OLD_LOBBY_PORT=8125
+MEDIA='.*\.\(png\|jpe?g\|gif\|webp\|ico\|mp3\|wav\|ogg\|mp4\|woff2?\|ttf\)'
+
+say() { echo "$*"; }
+die() { echo "✖ $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "请用 root 运行"
+mkdir -p "$STATE" "$ROOT/releases"
+exec 9>"$STATE/lock"
+flock -n 9 || die "另一个 noname-ctl 正在运行"
+
+live() { cat "$STATE/live" 2>/dev/null || echo legacy; }
+previous() { cat "$STATE/previous" 2>/dev/null || true; }
+valid_id() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; }
+players() { ss -Htn state established "( sport = :$1 )" | wc -l; }
+
+# 等到网址返回的内容包含指定文字
+wait_for() { # 网址 文字 秒
+	local end=$((SECONDS + $3))
+	while [ $SECONDS -lt $end ]; do
+		curl -fs --max-time 3 "$1" 2>/dev/null | grep -qF "$2" && return 0
+		sleep 0.5
+	done
+	return 1
+}
+
+# 从入口走一遍：网页要求登录，联机地址有服务在应答。地址和密钥不输出
+front_ok() {
+	local site lobby code end=$((SECONDS + 30))
+	site=$(sed -nE 's#^(https://[^ ]+) \{$#\1#p' "$CADDYFILE" | head -1)
+	lobby=$(sed -nE 's#.*@private not path ([^ ]+).*#\1#p' "$CADDYFILE" | head -1)
+	[ -n "$site" ] && [ -n "$lobby" ] || return 1
+	while [ $SECONDS -lt $end ]; do
+		code=$(curl -sk --max-time 4 -o /dev/null -w '%{http_code}' "$site/" || true)
+		if [ "$code" = 401 ]; then
+			code=$(curl -sk --max-time 4 --http1.1 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: bm9uYW1lLWhlYWx0aC1jaA==' "$site$lobby" || true)
+			[ "$code" = 101 ] && return 0
+		fi
+		sleep 1
+	done
+	return 1
+}
+
+node_ok() { [ -x "$NODE" ] && "$NODE" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=18)?0:1)'; }
+
+cmd_install() {
+	local package=${1:-} id media
+	[ -f "$package" ] || die "找不到发布包：$package"
+	node_ok || die "需要 Node 22.18 以上，放在 $ROOT/node（见运维说明）。系统自带的 Node 不用动"
+	if [ -f "$package.sha256" ]; then
+		[ "$(cut -d' ' -f1 "$package.sha256")" = "$(sha256sum "$package" | cut -d' ' -f1)" ] || die "发布包校验失败，可能没传完整"
+	else
+		die "缺少校验文件 $package.sha256"
+	fi
+	tmp=$(mktemp -d "$ROOT/releases/.new-XXXXXX")
+	trap 'rm -rf "$tmp"' EXIT
+	mkdir "$tmp/unpacked"
+	tar -xzf "$package" -C "$tmp/unpacked" --no-same-owner
+	id=$(sed -nE 's/.*"version":"([^"]+)".*/\1/p' "$tmp/unpacked/version.json")
+	valid_id "$id" && [ "$id" != legacy ] || die "发布包里的版本号不对"
+	[ ! -e "$ROOT/releases/$id" ] || die "版本 $id 已经装过"
+
+	# 素材用硬链接从现在的版本带过来，不额外占空间；代码全部来自发布包
+	media=$ROOT/www
+	[ "$(live)" = legacy ] || media=$ROOT/releases/$(live)/www
+	mkdir "$tmp/release"
+	cp -al "$media" "$tmp/release/www"
+	find "$tmp/release/www" -type f ! -iregex "$MEDIA" -delete
+	find "$tmp/release/www" -type d -empty -delete
+	mkdir -p "$tmp/release/www"
+	cp -a --remove-destination "$tmp/unpacked/www/." "$tmp/release/www/"
+	mv "$tmp/unpacked/app" "$tmp/unpacked/version.json" "$tmp/release/"
+	chmod -R u=rwX,go=rX "$tmp/release/app"
+	chmod 755 "$tmp/release"
+
+	# 先在临时端口上跑起来检查，通过了才算装好
+	local files gateway ok=1
+	PORT=18134 HOST=127.0.0.1 GAME_ROOT=$tmp/release/www "$NODE" "$tmp/release/app/deploy/files/server.mjs" >"$tmp/files.log" 2>&1 9>&- & files=$!
+	PORT=18135 HOST=127.0.0.1 "$NODE" "$tmp/release/app/online/cli.ts" >"$tmp/gateway.log" 2>&1 9>&- & gateway=$!
+	wait_for http://127.0.0.1:18134/healthz '"ok":true,"resume":true' 20 && wait_for http://127.0.0.1:18135/healthz '"sessions"' 20 || ok=0
+	kill $files $gateway 2>/dev/null || true
+	wait $files $gateway 2>/dev/null || true
+	[ $ok = 1 ] || { tail -5 "$tmp/files.log" "$tmp/gateway.log" >&2; die "新版没有通过启动检查，没有安装"; }
+
+	mv "$tmp/release" "$ROOT/releases/$id"
+	say "✔ 已安装 $id，正在运行的版本没有变化。切换：noname-ctl switch $id"
+}
+
+# 把某个发布设为当前，启动它的服务；不碰 Caddy
+start_release() {
+	local dir=$ROOT/releases/$1 old new changed=0 unit
+	old=$(gateway_hash "$ROOT/current/app/online")
+	new=$(gateway_hash "$dir/app/online")
+	ln -s "releases/$1" "$ROOT/.current-$$" && mv -Tf "$ROOT/.current-$$" "$ROOT/current" || return 1
+	# 大厅地址沿用现有的，写进只有 root 能读的文件，由 systemd 传给服务
+	(umask 077; printf 'LOBBY_PATH=%s\n' "$(sed -nE 's#.*@private not path ([^ ]+).*#\1#p' "$STATE/Caddyfile.legacy" | head -1)" >"$STATE/files.env")
+	for unit in noname-files.service noname-gateway.service; do
+		cmp -s "$dir/app/deploy/vps/$unit" "$UNIT_DIR/$unit" || { install -m 644 "$dir/app/deploy/vps/$unit" "$UNIT_DIR/$unit"; changed=1; }
+	done
+	[ $changed = 0 ] || systemctl daemon-reload
+	systemctl enable -q noname-files noname-gateway
+	# 上一次若因反复崩溃被 systemd 停用，不清除的话会拒绝启动
+	systemctl reset-failed noname-files noname-gateway 2>/dev/null || true
+	systemctl restart noname-files || return 1
+	# 网关重启会断开对局，内容没变就不重启
+	if [ "$old" != "$new" ] || ! systemctl is-active -q noname-gateway; then systemctl restart noname-gateway || return 1; fi
+	wait_for "http://127.0.0.1:$FILES_PORT/healthz" '"ok":true,"resume":true' 30 && wait_for "http://127.0.0.1:$GATEWAY_PORT/healthz" '"sessions"' 20
+}
+gateway_hash() { [ -d "$1" ] && (cd "$1" && cat cli.ts gateway.ts protocol.ts package-lock.json | sha256sum) || echo none; }
+
+# 换 Caddy 配置。内容没变就不重启
+use_caddyfile() {
+	cmp -s "$1" "$CADDYFILE" && return 0
+	caddy validate --adapter caddyfile --config "$1" >/dev/null 2>&1 || { echo "Caddy 配置检查不通过" >&2; return 1; }
+	cat "$1" >"$CADDYFILE" # 保留原文件的权限和属主
+	systemctl restart caddy
+}
+
+activate() { # 版本
+	if [ "$1" = legacy ]; then
+		systemctl start noname noname-lobby && use_caddyfile "$STATE/Caddyfile.legacy" && front_ok
+	else
+		local config=$STATE/Caddyfile.release
+		python3 "$ROOT/releases/$1/app/deploy/vps/caddy-next.py" "$STATE/Caddyfile.legacy" "$ROOT/releases/$1/app/patched-paths.txt" "$ROOT" $FILES_PORT $GATEWAY_PORT >"$config" &&
+			start_release "$1" && use_caddyfile "$config" && front_ok
+	fi
+}
+
+cmd_switch() {
+	local target=${1:-} force=${2:-} from port count begin=$SECONDS
+	from=$(live)
+	valid_id "$target" || die "用法：noname-ctl switch <版本|legacy> [--force]"
+	[ "$target" = legacy ] || [ -f "$ROOT/releases/$target/version.json" ] || die "没有安装 $target"
+	[ "$target" != "$from" ] || die "现在就是 $target"
+	port=$GATEWAY_PORT
+	[ "$from" != legacy ] || port=$OLD_LOBBY_PORT
+	count=$(players $port)
+	[ "$count" = 0 ] || [ "$force" = --force ] || die "现在有 $count 个联机连接，切换会断开他们。确定要切换请加 --force"
+
+	if [ "$from" = legacy ]; then
+		cp -p "$CADDYFILE" "$STATE/Caddyfile.legacy"
+	elif ! cmp -s "$CADDYFILE" "$STATE/Caddyfile.release"; then
+		die "$CADDYFILE 被手工改过，先确认改动（与 $STATE/Caddyfile.release 比较）再切换"
+	fi
+	say "$from → $target"
+	if activate "$target"; then
+		echo "$from" >"$STATE/previous"
+		echo "$target" >"$STATE/live"
+		if [ "$target" = legacy ]; then systemctl disable -q --now noname-files noname-gateway; fi
+		say "✔ 已切换到 $target，用时 $((SECONDS - begin)) 秒"
+		return 0
+	fi
+	say "✖ $target 没有通过检查，正在退回 $from"
+	if [ "$from" = legacy ]; then systemctl disable -q --now noname-files noname-gateway || true; fi
+	activate "$from" || die "自动退回也没有通过检查，请立即查看：systemctl status caddy noname noname-lobby noname-files noname-gateway"
+	say "已退回 $from，用时 $((SECONDS - begin)) 秒。原因见：journalctl -u noname-files -u noname-gateway -u caddy -n 50"
+	return 1
+}
+
+cmd_status() {
+	local id unit
+	say "当前版本：$(live)    上一个版本：$(previous)"
+	for unit in caddy noname noname-lobby noname-files noname-gateway; do printf '  %-16s %s\n' "$unit" "$(systemctl is-active "$unit" 2>/dev/null || true)"; done
+	say "联机连接数：旧大厅 $(players $OLD_LOBBY_PORT)，新网关 $(players $GATEWAY_PORT)"
+	if front_ok; then say "入口检查：正常"; else say "入口检查：不正常"; fi
+	say "已安装：$(cd "$ROOT/releases" && ls -1 | tr '\n' ' ')"
+	df -h "$ROOT" | awk 'NR==2{print "磁盘剩余：" $4}'
+}
+
+cmd_prune() {
+	local dir id
+	for dir in "$ROOT"/releases/*/; do
+		[ -d "$dir" ] || continue
+		id=$(basename "$dir")
+		[ "$id" = "$(live)" ] || [ "$id" = "$(previous)" ] || { rm -rf "$dir"; say "已删除 $id"; }
+	done
+}
+
+command=${1:-status}
+shift || true
+case $command in
+	install) cmd_install "$@" ;;
+	switch) cmd_switch "$@" ;;
+	rollback) [ -n "$(previous)" ] || die "没有上一个版本可以退回"; cmd_switch "$(previous)" "$@" ;;
+	status) cmd_status ;;
+	prune) cmd_prune ;;
+	*) die "不认识的命令：$command" ;;
+esac

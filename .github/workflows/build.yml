@@ -1,0 +1,95 @@
+# 每次推送：跑测试 → 演练部署和回滚 → 构建镜像并真的启动检查 → 全部通过才发布到 Docker Hub
+name: build
+on:
+  push:
+    branches: [main, refactor]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: 重构方案/online
+      - run: npm test
+        working-directory: 重构方案/online
+        env: { GAME_DIR: "${{ github.workspace }}/noname" }
+      - run: node 重构方案/tests/static/modules.mjs
+      - run: node --expose-internals 重构方案/tests/static/broadcast.mjs
+
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: 生成发布包
+        run: node 重构方案/deploy/release.mjs "$RUNNER_TEMP/release" drill
+      - name: 取得 Caddy
+        run: |
+          id=$(docker create caddy:2-alpine)
+          docker cp "$id:/usr/bin/caddy" "$RUNNER_TEMP/caddy"
+          docker rm "$id"
+      - name: 部署与回滚演练
+        run: sudo NONAME_DRILL=1 bash 重构方案/tests/deploy/drill.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/caddy" "$(readlink -f "$(command -v node)")"
+
+  image:
+    needs: [test, drill]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      DOCKERHUB_REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: 构建镜像
+        run: |
+          echo "VERSION=$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >>"$GITHUB_ENV"
+          docker build -f 重构方案/deploy/docker/Dockerfile --build-arg VERSION="$(date -u +%Y%m%d)-${GITHUB_SHA::7}" -t noname:local .
+          docker image ls noname:local
+      - name: 按说明一键启动
+        working-directory: 重构方案/deploy
+        run: |
+          mkdir -p media/image/character webp/image/character
+          printf original >media/image/character/drill.jpg
+          printf webp >webp/image/character/drill.jpg.webp
+          cp .env.example .env
+          sed -i 's#^MEDIA_DIR=.*#MEDIA_DIR=./media#; s#^HTTP_PORT=.*#HTTP_PORT=18080#; s#^HTTPS_PORT=.*#HTTPS_PORT=18443#' .env
+          docker compose up -d --no-build --wait --wait-timeout 90
+      - name: 用真实浏览器检查
+        run: SMOKE_JPG=/image/character/drill.jpg node 重构方案/tests/deploy/smoke.mjs http://127.0.0.1:18080
+      - name: 填域名时的 HTTPS
+        run: |
+          docker run -d --name https --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -e SITE_ADDRESS=localhost -p 28080:8080 -p 28443:8443 -v noname-test-data:/data noname:local
+          for i in $(seq 30); do curl -sk --resolve localhost:28443:127.0.0.1 https://localhost:28443/ | grep -q 正在启动无名杀 && ok=1 && break; sleep 1; done
+          [ "${ok:-}" = 1 ] || { docker logs https; exit 1; }
+          curl -s -o /dev/null -w '%{redirect_url}\n' -H 'Host: localhost' http://127.0.0.1:28080/ | tee /dev/stderr | grep -qx 'https://localhost/'
+      - name: 停止时能正常退出
+        run: |
+          docker stop -t 15 https
+          [ "$(docker inspect -f '{{.State.ExitCode}}' https)" = 0 ]
+      - name: 失败时看日志
+        if: failure()
+        run: docker ps -aq | xargs -r -n1 docker logs --tail 60
+      - name: 发布到 Docker Hub
+        if: env.DOCKERHUB_TOKEN != '' && env.DOCKERHUB_REPOSITORY != ''
+        run: |
+          printf %s "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          for tag in "$VERSION" latest; do
+            docker tag noname:local "$DOCKERHUB_REPOSITORY:$tag"
+            docker push -q "$DOCKERHUB_REPOSITORY:$tag"
+          done
+          docker logout

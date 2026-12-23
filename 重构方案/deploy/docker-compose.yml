@@ -1,77 +1,43 @@
-# 用法：cp .env.example .env，改好 GAME_DIR 和 SITE_ADDRESS，然后 docker compose up -d --build
-# 原地更新游戏文件不用重启容器。重启 edge 或 gateway 都会断开正在进行的对局，请在没人玩时操作。
+# 用法：cp .env.example .env，改好 IMAGE、MEDIA_DIR、SITE_ADDRESS，然后 docker compose up -d
+# 重启或更新容器会断开正在进行的对局，请在没人玩时操作。
 name: noname
 
-x-hardening: &hardening
-  restart: unless-stopped
-  read_only: true
-  cap_drop: [ALL]
-  security_opt: ["no-new-privileges:true"]
-  logging:
-    driver: json-file
-    options: { max-size: "5m", max-file: "2" }
-
 services:
-  # 入口：HTTPS/WSS 终止、静态文件、按路径转发
-  edge:
-    <<: *hardening
-    image: caddy:2-alpine
-    cap_add: [NET_BIND_SERVICE]
+  noname:
+    image: ${IMAGE:-noname:local}
+    build:
+      context: ../..
+      dockerfile: 重构方案/deploy/docker/Dockerfile
+    restart: unless-stopped
     ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
-      - "${HTTPS_PORT:-443}:443/udp"
+      - "${HTTP_PORT:-80}:8080"
+      - "${HTTPS_PORT:-443}:8443"
+      - "${HTTPS_PORT:-443}:8443/udp"
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
       LOBBY_PATH: ${LOBBY_PATH:-/lobby}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ${GAME_DIR:?请在 .env 里设置 GAME_DIR}:/srv/game:ro
-      - ${WEBP_DIR:-./webp}:/srv/webp:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      files: { condition: service_healthy }
-      gateway: { condition: service_healthy }
-
-  # 只读文件接口、起始页、断线恢复用的引擎补丁
-  files:
-    <<: *hardening
-    image: node:24-slim
-    user: node
-    working_dir: /app
-    command: ["node", "deploy/files/server.mjs"]
-    environment:
-      GAME_ROOT: /srv/game
       EXTENSIONS: ${EXTENSIONS:-十周年UI}
-      LOBBY_PATH: ${LOBBY_PATH:-/lobby}
-    volumes:
-      - ./files:/app/deploy/files:ro
-      - ../online:/app/online:ro
-      - ${GAME_DIR:?请在 .env 里设置 GAME_DIR}:/srv/game:ro
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8124/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
-
-  # 联机网关：房间、消息转发、断线恢复，不运行游戏规则
-  gateway:
-    <<: *hardening
-    build: ../online
-    environment:
       HEARTBEAT_MS: ${HEARTBEAT_MS:-5000}
       PEER_GRACE_MS: ${PEER_GRACE_MS:-60000}
       HOST_GRACE_MS: ${HOST_GRACE_MS:-120000}
       KEY_TIMEOUT_MS: ${KEY_TIMEOUT_MS:-20000}
       MAX_PAYLOAD_BYTES: ${MAX_PAYLOAD_BYTES:-8388608}
-    mem_limit: 256m
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8082/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
+    volumes:
+      # 镜像不含图片、音频、字体，从解压后的游戏目录里读取
+      - ${MEDIA_DIR:?请在 .env 里设置 MEDIA_DIR}:/srv/media:ro
+      - ${WEBP_DIR:-./webp}:/srv/webp:ro
+      # 证书
+      - data:/data
+      - config:/config
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
 
 volumes:
-  caddy_data:
-  caddy_config:
+  data:
+  config:

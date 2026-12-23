@@ -13,6 +13,8 @@ import type { PeerState, ServerFrame, Welcome } from "./protocol.ts";
 
 export const defaults = {
 	port: 8082,
+	/** 监听哪个地址，留空表示所有网卡 */
+	host: "",
 	/** v2 心跳间隔 */
 	heartbeatMs: 5_000,
 	/** 多久没收到数据就提示“网络波动”，座位开始倒计时 */
@@ -541,7 +543,7 @@ export function createGateway(options: GatewayOptions = {}) {
 		start: () =>
 			new Promise<number>((resolve, reject) => {
 				http.once("error", reject);
-				http.listen(cfg.port, () => {
+				http.listen(cfg.port, cfg.host || undefined, () => {
 					http.off("error", reject);
 					sweepTimer = setInterval(sweep, cfg.heartbeatMs);
 					resolve((http.address() as { port: number }).port);
