@@ -13,14 +13,16 @@ FROM caddy:2-alpine AS caddy
 RUN cp /usr/bin/caddy /caddy
 
 FROM node:24-slim
-ENV NODE_ENV=production XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config
+# 安装向导写进 .env 的镜像名
+ARG IMAGE_NAME=noname:local
+ENV NODE_ENV=production XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config NONAME_IMAGE=$IMAGE_NAME
 COPY --from=caddy /caddy /usr/bin/caddy
 COPY --from=release /release/www /srv/www
 COPY --from=release /release/app /srv/app
 COPY noname/LICENSE /srv/LICENSE
 COPY 重构方案/deploy/docker/Caddyfile /etc/caddy/Caddyfile
-COPY 重构方案/deploy/docker/start.mjs /srv/start.mjs
-RUN mkdir -p /data /config /srv/media /srv/webp && chown node:node /data /config
+COPY 重构方案/deploy/docker/start.mjs 重构方案/deploy/docker/setup.mjs /srv/
+RUN printf '#!/bin/sh\nexec node /srv/setup.mjs "$@"\n' >/usr/local/bin/setup && chmod 755 /usr/local/bin/setup && mkdir -p /data /config /srv/media /srv/webp && chown node:node /data /config
 USER node
 EXPOSE 8080 8443 8443/udp
 VOLUME ["/data", "/config"]

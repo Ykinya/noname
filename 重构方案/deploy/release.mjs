@@ -46,6 +46,12 @@ patch("noname/ui/create/index.js", [
 ]);
 // 提前告诉浏览器要下载哪些模块，不必等一层层解析。清单由 tools/capture-preload.mjs 生成，多了少了都不影响运行
 const preload = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "preload.json"), "utf8")).filter(url => fs.existsSync(path.join(www, url)) || url.startsWith("/online/"));
+// 即时编译 TypeScript 用的 Service Worker：公网玩家用不到，还会让首次打开多重载一遍；局域网用 http 打开时更会弹窗报错
+{
+	const file = path.join(www, "index.html"), text = fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n"), blocks = text.match(/<script type="module">\/\/ src\/entry\.ts\n[^]*?<\/script>/g);
+	if (blocks?.length !== 1 || !blocks[0].includes("serviceWorker.register")) throw new Error("index.html：找不到 Service Worker 的注册代码");
+	fs.writeFileSync(file, text.replace(blocks[0], () => '<script type="module">\nnavigator.serviceWorker?.getRegistrations().then(list => list.forEach(r => r.unregister()));\n</script>'));
+}
 patch("index.html", [[`\t<meta charset="UTF-8" />\n`, `\t<meta charset="UTF-8" />\n${preload.map(url => `<link rel="modulepreload" href="${url}">\n`).join("")}`, 1]]);
 
 // ── 服务端 ──
@@ -53,6 +59,9 @@ const copy = (from, to, filter) => fs.cpSync(path.join(plan, from), path.join(ap
 copy("online", "online", source => !/[\\/](node_modules|test)([\\/]|$)/.test(source));
 copy("deploy/files", "deploy/files");
 copy("deploy/vps", "deploy/vps");
+// 安装向导用的模板
+copy("deploy/docker-compose.yml", "deploy/docker-compose.yml");
+copy("deploy/.env.example", "deploy/.env.example");
 execFileSync("npm", ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: path.join(app, "online"), stdio: "inherit", shell: process.platform === "win32" });
 const { patchedPaths } = await import("../online/engine-patches.mjs");
 fs.writeFileSync(path.join(app, "patched-paths.txt"), patchedPaths.join("\n") + "\n");

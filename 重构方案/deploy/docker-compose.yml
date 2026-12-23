@@ -16,6 +16,8 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
       LOBBY_PATH: ${LOBBY_PATH:-/lobby}
+      SITE_USER: ${SITE_USER:-noname}
+      SITE_PASSWORD: ${SITE_PASSWORD:-}
       EXTENSIONS: ${EXTENSIONS:-十周年UI}
       HEARTBEAT_MS: ${HEARTBEAT_MS:-5000}
       PEER_GRACE_MS: ${PEER_GRACE_MS:-60000}

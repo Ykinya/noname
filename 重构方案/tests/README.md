@@ -25,6 +25,7 @@ npm ci --prefix "D:\claude-work\重构方案\online"
 | 起始页与安全模式 | `node tests/online/startpage.mjs` | 20 秒 |
 | 上线检查：入口规则，真实浏览器进游戏、连大厅 | `node tests/deploy/smoke.mjs 网址 联机路径` | 1 分钟 |
 | 部署与回滚演练（只能在一次性的 Linux 上，GitHub 自动运行） | `tests/deploy/drill.sh` | 几分钟 |
+| 安装向导 | `node --test tests/deploy/setup.test.mjs` | 3 秒 |
 | 推送脚本 | `npm test --prefix tools/publish` | 10 秒 |
 | WebP | `node tests/visual/webp.mjs D:\claude-work\webp` | 40 秒 |
 | 压测 | `node tests/load/run.mjs --minutes 60` | 自定 |

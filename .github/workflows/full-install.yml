@@ -1,0 +1,42 @@
+# 从官方网站真实下载全部素材，走一遍别人的安装过程。下载量大，只在安装向导改动时或手动运行
+name: full-install
+on:
+  push:
+    branches: [refactor]
+    paths: [重构方案/deploy/docker/setup.mjs, .github/workflows/full-install.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  BROWSER_PATH: /usr/bin/google-chrome
+  BROWSER_ARGS: --no-sandbox --disable-dev-shm-usage
+
+jobs:
+  full-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: 构建镜像
+        run: docker build -f 重构方案/deploy/docker/Dockerfile -t noname:local .
+      - name: 运行安装向导，从官方网站下载
+        run: |
+          mkdir "$RUNNER_TEMP/install" && cd "$RUNNER_TEMP/install"
+          docker run --rm --user 0 -v "${PWD}:/install" noname:local setup --yes --port 18080
+          [ "$(find game -type f | wc -l)" -gt 17000 ]
+          [ ! -e noname.full.zip ]
+      - name: 启动
+        run: cd "$RUNNER_TEMP/install" && docker compose up -d --wait --wait-timeout 90
+      - name: 图片、音频、字体都能取到
+        run: |
+          for file in image/character/caocao.jpg audio/background/music_default.mp3 font/xinwei.woff2; do
+            curl -fsS -o /tmp/file -w "$file %{content_type} %{size_download}\n" "http://127.0.0.1:18080/$file"
+            [ "$(stat -c %s /tmp/file)" -gt 1000 ]
+          done
+      - name: 用真实浏览器检查
+        run: SMOKE_LAN=1 node 重构方案/tests/deploy/smoke.mjs http://127.0.0.1:18080
+      - name: 失败时看日志
+        if: failure()
+        run: docker ps -aq | xargs -r -n1 docker logs --tail 60

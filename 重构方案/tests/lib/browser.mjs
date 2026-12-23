@@ -14,11 +14,11 @@ const CANDIDATES = [
 ];
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-export async function launch({ width = 1280, height = 720, mobile = false, images = true } = {}) {
+export async function launch({ width = 1280, height = 720, mobile = false, images = true, args = [] } = {}) {
 	const exe = CANDIDATES.find(p => p && fs.existsSync(p));
 	if (!exe) throw new Error("找不到 Edge 或 Chrome，可用环境变量 BROWSER_PATH 指定");
 	const profile = fs.mkdtempSync(path.join(os.tmpdir(), "noname-test-"));
-	const child = spawn(exe, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--mute-audio", "--disable-extensions", "--disable-sync", `--window-size=${width},${height}`, ...(images ? [] : ["--blink-settings=imagesEnabled=false", "--disable-gpu"]), ...(process.env.BROWSER_ARGS?.split(" ") ?? []), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+	const child = spawn(exe, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--mute-audio", "--disable-extensions", "--disable-sync", `--window-size=${width},${height}`, ...(images ? [] : ["--blink-settings=imagesEnabled=false", "--disable-gpu"]), ...(process.env.BROWSER_ARGS?.split(" ") ?? []), ...args, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 	// 留着浏览器自己的报错，启动失败时有据可查
 	let complaint = "";
 	child.stderr.on("data", d => (complaint = (complaint + d).slice(-1500)));

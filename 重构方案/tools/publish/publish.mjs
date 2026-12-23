@@ -168,17 +168,18 @@ async function main() {
 	const sha = heads.find(([b]) => b === "refactor")[1], wait = ms => new Promise(r => setTimeout(r, fake ? 10 : ms));
 	fs.mkdirSync(results, { recursive: true });
 	say(`正在等 GitHub 构建和检查，一般几分钟。也可以关掉窗口，之后在这里看：https://github.com/${login}/${name}/actions`);
-	let run;
+	let runs = [];
 	for (let i = 0; i < 240; i++) {
-		const list = await request(`${repository}/actions/runs?head_sha=${sha}&per_page=5`, { token: tokens.github });
+		const list = await request(`${repository}/actions/runs?head_sha=${sha}&per_page=20`, { token: tokens.github });
 		if (list.status === 403) stop(`代码已推送，但令牌不能读取构建结果（需要 Actions 读取权限）。请在网页上查看`);
-		run = list.data.workflow_runs?.[0];
-		if (run?.status === "completed") break;
+		runs = list.data.workflow_runs ?? [];
+		if (runs.length && runs.every(r => r.status === "completed")) break;
 		await wait(10_000);
 	}
-	if (run?.status !== "completed") stop("等了 40 分钟还没有结果，请在网页上查看");
-	const jobs = (await request(`${repository}/actions/runs/${run.id}/jobs?per_page=50`, { token: tokens.github })).data.jobs ?? [];
-	const report = [`${sha.slice(0, 7)} ${run.conclusion}`];
+	if (!runs.length || runs.some(r => r.status !== "completed")) stop("等了 40 分钟还没有结果，请在网页上查看");
+	const jobs = [], passed = runs.every(r => r.conclusion === "success");
+	for (const run of runs) jobs.push(...((await request(`${repository}/actions/runs/${run.id}/jobs?per_page=50`, { token: tokens.github })).data.jobs ?? []));
+	const report = [`${sha.slice(0, 7)} ${passed ? "success" : "failure"}`];
 	for (const job of jobs) {
 		report.push(`${job.conclusion === "success" ? "✔" : job.conclusion === "skipped" ? "－" : "✖"} ${job.name}`);
 		for (const step of job.steps ?? []) if (step.conclusion === "failure") report.push(`    停在：${step.name}`);
@@ -187,7 +188,7 @@ async function main() {
 	}
 	fs.writeFileSync(path.join(results, "result.txt"), report.join("\n") + "\n");
 	say(report.join("\n"));
-	if (run.conclusion !== "success") stop(`构建没有全部通过，日志在 ${results}。告诉 Claude 一声，它修好后你再运行一次即可`);
+	if (!passed) stop(`构建没有全部通过，日志在 ${results}。告诉 Claude 一声，它修好后你再运行一次即可`);
 	say(`✔ 全部完成。镜像：${user}/${name}:latest`);
 }
 

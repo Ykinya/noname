@@ -18,15 +18,26 @@
 
 完整清单见 [汇总.md](汇总.md)，设计见 [重构方案.md](重构方案/重构方案.md)，部署和回滚见 [运维说明.md](重构方案/运维说明.md)。
 
-## 使用
+## 安装
 
-仓库和镜像**不含图片、音频和字体**，需要自己准备一份解压好的无名杀游戏目录。
+需要先装好 [Docker](https://docs.docker.com/get-started/get-docker/)，并留出约 3 GB 空间。新建一个空文件夹，在里面打开终端，运行：
 
 ```bash
-cd 重构方案/deploy
-cp .env.example .env      # 填 IMAGE、MEDIA_DIR、SITE_ADDRESS
+docker run --rm -it --user 0 -v "${PWD}:/install" makotokids/noname setup
+```
+
+```bash
 docker compose up -d
 ```
+
+第一条是安装向导：问三个问题（域名、端口、登录密码，都可以直接回车），然后从官方发布页下载图片、音频和字体，约 1.3 GB。第二条启动游戏，之后用 Edge 或 Chrome 打开它提示的网址。Windows 请用 PowerShell，不要用 cmd。
+
+- **只在局域网玩**：全部回车就行。
+- **让外网的朋友来玩**：需要一个解析到这台服务器的域名，并放行 80 和 443 端口，HTTPS 证书会自动申请。公网上建议设置密码。
+- **下载太慢**：可以自己从[官方发布页](https://github.com/libnoname/noname/releases/tag/v1.11.6.2)下载 `noname.full.zip`，放进那个文件夹，再运行向导。
+- **停止**：`docker compose down`。**更新**：`docker compose pull`，再 `docker compose up -d`。
+
+仓库和镜像**不含图片、音频和字体**，由安装向导从无名杀官方发布页和十周年 UI 作者的仓库下载，并核对内容。
 
 ## 许可
 

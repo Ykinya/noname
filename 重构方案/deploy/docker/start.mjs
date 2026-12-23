@@ -1,9 +1,23 @@
 // 容器入口：同时运行 Caddy（入口）、文件服务、联机网关。任何一个退出，整个容器就退出，由 Docker 重启。
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 
 const { MEDIA_ROOT = "/srv/media" } = process.env;
-if (!fs.existsSync(`${MEDIA_ROOT}/image`)) console.warn(`提示：${MEDIA_ROOT} 里没有 image 目录。镜像不含图片、音频和字体，请把解压后的游戏目录挂载到 ${MEDIA_ROOT}，否则游戏能进但没有图片和声音`);
+if (!fs.existsSync(`${MEDIA_ROOT}/image`)) console.warn(`提示：${MEDIA_ROOT} 里没有 image 目录。镜像不含图片、音频和字体，用安装向导（setup）可以自动下载；没有它们，游戏能进但没有图片和声音`);
+
+// 可选的登录密码。Caddy 只接受摘要，所以启动时现算；明文不传给任何子进程
+const { SITE_USER = "noname", SITE_PASSWORD = "" } = process.env;
+delete process.env.SITE_PASSWORD;
+let auth = "# 没有设置密码\n";
+if (SITE_PASSWORD) {
+	if (!/^[\w.-]{1,32}$/.test(SITE_USER) || /[\r\n]/.test(SITE_PASSWORD)) throw new Error("SITE_USER 只能用字母、数字、点、横线；SITE_PASSWORD 不能换行");
+	const { stdout, stderr } = spawnSync("caddy", ["hash-password"], { input: SITE_PASSWORD, encoding: "utf8" });
+	const hash = stdout?.trim();
+	if (!/^\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}$/.test(hash)) throw new Error(`生成密码摘要失败：${stderr}`);
+	// 联机连接不带登录信息，所以联机路径除外
+	auth = `@private not path ${process.env.LOBBY_PATH || "/lobby"}\nbasic_auth @private {\n\t${SITE_USER} ${hash}\n}\n`;
+}
+fs.writeFileSync("/tmp/noname-auth.caddy", auth, { mode: 0o600 });
 
 const env = extra => ({ ...process.env, ...extra });
 const programs = {

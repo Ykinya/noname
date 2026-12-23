@@ -16,6 +16,9 @@ http://127.0.0.1:8079 {
 }
 
 {$SITE_ADDRESS::8080} {
+	# 由 start.mjs 在启动时写好：设置了 SITE_PASSWORD 才要求登录
+	import /tmp/noname-auth.caddy
+
 	encode zstd gzip
 
 	handle {$LOBBY_PATH:/lobby} {

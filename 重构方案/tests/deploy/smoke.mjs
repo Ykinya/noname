@@ -3,11 +3,12 @@
 //   SMOKE_AUTH=用户名:密码   需要登录的站点。只从环境变量读，不会输出
 //   SMOKE_JPG=/image/x.jpg   已知存在 WebP 版本的图，用来核对图片规则
 //   SMOKE_INSECURE=1         自签名证书（演练用）
+//   SMOKE_LAN=1              浏览器改用 http://noname.test 打开，和局域网玩家一样没有 HTTPS，也不算本机
 import { patchedPaths } from "../../online/engine-patches.mjs";
 import { launch, prepare } from "../lib/browser.mjs";
 
 const [base, lobby = "/lobby"] = process.argv.slice(2);
-const { SMOKE_AUTH, SMOKE_JPG, SMOKE_INSECURE } = process.env;
+const { SMOKE_AUTH, SMOKE_JPG, SMOKE_INSECURE, SMOKE_LAN } = process.env;
 if (!base) throw new Error("用法：node smoke.mjs <网址> [联机路径]");
 if (SMOKE_INSECURE) process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 const authorization = SMOKE_AUTH && { Authorization: "Basic " + Buffer.from(SMOKE_AUTH).toString("base64") };
@@ -50,7 +51,7 @@ if (SMOKE_JPG) {
 	await check("不支持的得到原图", async () => same((await get(SMOKE_JPG, { Accept: "image/jpeg" })).headers.get("content-type"), "image/jpeg"));
 }
 
-const page = await launch({ images: false });
+const page = await launch({ images: false, args: SMOKE_LAN ? ["--host-resolver-rules=MAP noname.test 127.0.0.1", "--no-proxy-server"] : [] }), visit = SMOKE_LAN ? base.replace(/\/\/[^:/]+/, "//noname.test") : base;
 try {
 	if (SMOKE_INSECURE) await page.send("Security.setIgnoreCertificateErrors", { ignore: true });
 	if (authorization) {
@@ -59,20 +60,21 @@ try {
 	}
 	page.onDialog = text => !/邀请链接/.test(text);
 	await check("浏览器能开局（选将画面）", async () => {
-		await prepare(page, base, { mode: "identity" });
-		await page.goto(`${base}/?play=1`);
+		await prepare(page, visit, { mode: "identity" });
+		await page.goto(`${visit}/?play=1`);
 		await page.until("_status.imchoosing && window.decadeUI", "开局", 60_000);
 		return true;
 	});
 	await check("浏览器能连上联机大厅", async () => {
-		const address = base.replace(/^http/, "ws") + lobby;
+		const address = visit.replace(/^http/, "ws") + lobby;
 		await page.run(`localStorage.setItem(lib.configprefix + "directstart", true); await game.promises.saveConfig("connect_nickname", "上线检查"); await game.promises.saveConfig("last_ip", ${JSON.stringify(address)}); await game.promises.saveConfig("mode", "connect");`);
-		await page.goto(`${base}/?play=1`);
+		await page.goto(`${visit}/?play=1`);
 		await page.until("lib.config.mode === 'connect' && ui.ipbutton", "联机页面", 60_000);
 		await page.run("setTimeout(() => ui.ipbutton.dispatchEvent(new MouseEvent('click')), 0)");
 		await page.until("game.onlinehall && ui.rooms", "大厅", 30_000);
 		return true;
 	});
+	await check("没有弹出报错窗口", async () => page.dialogs.find(d => /即时编译|错误|失败/.test(d)) ?? true);
 } finally {
 	await page.close();
 }
