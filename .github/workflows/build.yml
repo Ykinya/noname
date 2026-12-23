@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: 重构方案/online
@@ -30,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - name: 生成发布包
         run: node 重构方案/deploy/release.mjs "$RUNNER_TEMP/release" drill
@@ -44,20 +44,14 @@ jobs:
         run: sudo NONAME_DRILL=1 bash 重构方案/tests/deploy/drill.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/caddy" "$(readlink -f "$(command -v node)")"
 
   image:
-    needs: [test, drill]
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-      DOCKERHUB_REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - name: 构建镜像
         run: |
-          echo "VERSION=$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >>"$GITHUB_ENV"
           docker build -f 重构方案/deploy/docker/Dockerfile --build-arg VERSION="$(date -u +%Y%m%d)-${GITHUB_SHA::7}" -t noname:local .
           docker image ls noname:local
       - name: 按说明一键启动
@@ -84,9 +78,28 @@ jobs:
       - name: 失败时看日志
         if: failure()
         run: docker ps -aq | xargs -r -n1 docker logs --tail 60
+      - name: 保存检查过的镜像
+        run: docker save noname:local | gzip >"$RUNNER_TEMP/noname-image.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with: { name: image, path: "${{ runner.temp }}/noname-image.tar.gz", retention-days: 1, compression-level: 0 }
+
+  # 三项都通过才发布，发布的就是刚才检查过的那个镜像
+  publish:
+    needs: [test, drill, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      DOCKERHUB_REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: image }
       - name: 发布到 Docker Hub
-        if: env.DOCKERHUB_TOKEN != '' && env.DOCKERHUB_REPOSITORY != ''
         run: |
+          [ -n "$DOCKERHUB_TOKEN" ] && [ -n "$DOCKERHUB_REPOSITORY" ] || { echo "没有设置 Docker Hub，跳过"; exit 0; }
+          docker load -i noname-image.tar.gz
+          VERSION=$(date -u +%Y%m%d)-${GITHUB_SHA::7}
           printf %s "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
           for tag in "$VERSION" latest; do
             docker tag noname:local "$DOCKERHUB_REPOSITORY:$tag"

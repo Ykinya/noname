@@ -4,7 +4,18 @@
 # 用法：sudo NONAME_DRILL=1 bash drill.sh <release.mjs 的输出目录> <caddy 可执行文件> <node 可执行文件>
 set -Eeuo pipefail
 [ "${NONAME_DRILL:-}" = 1 ] && [ ! -e /opt/noname ] || { echo "只能在没有装过无名杀的一次性机器上演练"; exit 1; }
-trap 'echo "✖ 演练在第 $LINENO 行失败"; journalctl -q --no-pager -n 40 -u caddy -u noname -u noname-lobby -u noname-files -u noname-gateway || true' ERR
+# 出错的命令可能正把输出丢进 /dev/null，所以一律写到标准错误
+report() {
+	{
+		echo "✖ 演练在第 $1 行失败：$2"
+		for unit in caddy noname noname-lobby noname-files noname-gateway; do
+			echo "── $unit：$(systemctl is-active "$unit")"
+			journalctl -q --no-pager -o cat -n 25 -u "$unit"
+		done
+		ss -Hltn
+	} >&2 || true
+}
+trap 'report "$LINENO" "$BASH_COMMAND"' ERR
 
 here=$(cd "$(dirname "$0")" && pwd)
 plan=$(cd "$here/../.." && pwd)
@@ -78,6 +89,8 @@ Type=notify
 User=caddy
 Group=caddy
 ExecStart=/usr/bin/caddy run --environ --config /etc/caddy/Caddyfile
+# 和正式安装包一样：普通用户也能用 80 端口（自动跳转到 HTTPS、续期证书）
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 [Install]
 WantedBy=multi-user.target
 EOF
@@ -85,8 +98,11 @@ unit() { printf '[Service]\nExecStart=%s\nEnvironment=%s\nDynamicUser=yes\nResta
 unit noname "/usr/bin/node /opt/noname/server.mjs" "A=1"
 unit noname-lobby "/usr/bin/node /opt/noname/lobby/cli.ts" "PORT=8125"
 systemctl daemon-reload
+caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile 2>&1 | tail -3
 systemctl start noname noname-lobby caddy
-sleep 2
+sleep 3
+# Caddy 起不来时 systemctl start 也可能返回成功，所以再确认一次
+systemctl is-active caddy noname noname-lobby
 ctl status
 page /legacy-only.js >/dev/null
 
