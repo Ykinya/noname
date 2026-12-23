@@ -587,6 +587,11 @@ body > .background {
 	bottom: calc(23% + 60px);
 }
 
+/* 新手向导期间引擎只留下对话框和 #control；按钮区在这里改了名，要单独放行，否则看不到“跳过向导” */
+#arena.decadeUI.only_dialog > #dui-controls:not(.hidden) {
+	opacity: 1 !important;
+}
+
 #arena > #dui-controls > .control {
 	display: flex;
 	flex: 0 0 auto;

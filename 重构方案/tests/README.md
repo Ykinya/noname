@@ -17,6 +17,7 @@ npm ci --prefix "D:\claude-work\重构方案\online"
 | 皮肤截图对照（原版 / 现在） | `node tests/visual/run.mjs --a old --b new --out 截图目录` | 1 分钟 |
 | 样式等价：同一画面换样式表，逐元素比较 | `node tests/visual/css-swap.mjs` | 1.5 分钟 |
 | 模拟真人点击：选将、出牌、技能按钮、武将面板 | `node tests/visual/interact.mjs` | 1 分钟 |
+| 新手向导的按钮看得见、点得到 | `node tests/visual/tutorial.mjs` | 1 分钟 |
 | 覆写登记核对 | `node tests/overrides/check.mjs` | 40 秒 |
 | 模块引用；加 `--unused` 列出没用到的代码 | `node tests/static/modules.mjs` | 1 秒 |
 | 广播函数有没有引用接收方没有的变量 | `node --expose-internals tests/static/broadcast.mjs` | 1 秒 |
