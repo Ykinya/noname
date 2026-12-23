@@ -19,7 +19,7 @@ trap 'report "$LINENO" "$BASH_COMMAND"' ERR
 
 here=$(cd "$(dirname "$0")" && pwd)
 plan=$(cd "$here/../.." && pwd)
-release=$1 work=$(mktemp -d)
+release=$1 work=$(mktemp -d) smoke=通过
 site=https://127.0.0.1:8443 lobby=/lobby/drill-secret
 ctl() { bash "$plan/deploy/vps/noname-ctl" "$@"; }
 step() { echo; echo "── $*"; }
@@ -141,7 +141,7 @@ fails page /legacy-only.js
 ! ss -Hltn | awk '{print $4}' | grep -E '^(0\.0\.0\.0|\*|\[::\]):(8134|8135)$' || { echo "✖ 内部端口暴露在外网网卡上"; exit 1; }
 
 step "用真实浏览器检查 r1"
-sudo -u "${SUDO_USER:-nobody}" env HOME="$(eval echo "~${SUDO_USER:-nobody}")" SMOKE_AUTH=drill:drill SMOKE_INSECURE=1 SMOKE_JPG=/image/character/drill.jpg "$3" "$here/smoke.mjs" "$site" "$lobby"
+sudo -u "${SUDO_USER:-nobody}" env HOME="$(eval echo "~${SUDO_USER:-nobody}")" BROWSER_PATH="${BROWSER_PATH:-}" BROWSER_ARGS="${BROWSER_ARGS:-}" SMOKE_AUTH=drill:drill SMOKE_INSECURE=1 SMOKE_JPG=/image/character/drill.jpg "$3" "$here/smoke.mjs" "$site" "$lobby" || { smoke=失败; echo "（先记下，继续演练后面的步骤）"; }
 
 step "回滚到旧版，计时"
 begin=$SECONDS
@@ -182,4 +182,6 @@ page /legacy-only.js >/dev/null
 [ -f /opt/noname/www/image/character/drill.jpg ]
 ctl prune
 ctl status
-echo; echo "✔ 演练全部通过"
+echo
+[ "$smoke" = 通过 ] || { echo "✖ 部署和回滚都正常，但真实浏览器检查没有通过，见上文"; trap - ERR; exit 1; }
+echo "✔ 演练全部通过"

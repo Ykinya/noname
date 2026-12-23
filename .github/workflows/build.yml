@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # 构建机用完就扔，打开的也只有自己的页面，所以关掉浏览器沙箱；开着的话在这种机器上常常起不来
+  BROWSER_PATH: /usr/bin/google-chrome
+  BROWSER_ARGS: --no-sandbox --disable-dev-shm-usage
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
@@ -41,7 +45,7 @@ jobs:
           docker cp "$id:/usr/bin/caddy" "$RUNNER_TEMP/caddy"
           docker rm "$id"
       - name: 部署与回滚演练
-        run: sudo NONAME_DRILL=1 bash 重构方案/tests/deploy/drill.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/caddy" "$(readlink -f "$(command -v node)")"
+        run: sudo --preserve-env=BROWSER_PATH,BROWSER_ARGS NONAME_DRILL=1 bash 重构方案/tests/deploy/drill.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/caddy" "$(readlink -f "$(command -v node)")"
 
   image:
     runs-on: ubuntu-latest
@@ -66,12 +70,14 @@ jobs:
       - name: 用真实浏览器检查
         run: SMOKE_JPG=/image/character/drill.jpg node 重构方案/tests/deploy/smoke.mjs http://127.0.0.1:18080
       - name: 填域名时的 HTTPS
+        if: ${{ !cancelled() }}
         run: |
           docker run -d --name https --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -e SITE_ADDRESS=localhost -p 28080:8080 -p 28443:8443 -v noname-test-data:/data noname:local
           for i in $(seq 30); do curl -sk --resolve localhost:28443:127.0.0.1 https://localhost:28443/ | grep -q 正在启动无名杀 && ok=1 && break; sleep 1; done
           [ "${ok:-}" = 1 ] || { docker logs https; exit 1; }
           curl -s -o /dev/null -w '%{redirect_url}\n' -H 'Host: localhost' http://127.0.0.1:28080/ | tee /dev/stderr | grep -qx 'https://localhost/'
       - name: 停止时能正常退出
+        if: ${{ !cancelled() }}
         run: |
           docker stop -t 15 https
           [ "$(docker inspect -f '{{.State.ExitCode}}' https)" = 0 ]

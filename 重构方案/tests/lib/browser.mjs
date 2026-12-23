@@ -9,8 +9,8 @@ const CANDIDATES = [
 	"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
 	"C:/Program Files/Microsoft/Edge/Application/msedge.exe",
 	"C:/Program Files/Google/Chrome/Application/chrome.exe",
-	"/usr/bin/chromium",
 	"/usr/bin/google-chrome",
+	"/usr/bin/chromium",
 ];
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -18,16 +18,20 @@ export async function launch({ width = 1280, height = 720, mobile = false, image
 	const exe = CANDIDATES.find(p => p && fs.existsSync(p));
 	if (!exe) throw new Error("找不到 Edge 或 Chrome，可用环境变量 BROWSER_PATH 指定");
 	const profile = fs.mkdtempSync(path.join(os.tmpdir(), "noname-test-"));
-	const child = spawn(exe, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--mute-audio", "--disable-extensions", "--disable-sync", `--window-size=${width},${height}`, ...(images ? [] : ["--blink-settings=imagesEnabled=false", "--disable-gpu"]), "about:blank"], { stdio: "ignore" });
+	const child = spawn(exe, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--mute-audio", "--disable-extensions", "--disable-sync", `--window-size=${width},${height}`, ...(images ? [] : ["--blink-settings=imagesEnabled=false", "--disable-gpu"]), ...(process.env.BROWSER_ARGS?.split(" ") ?? []), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+	// 留着浏览器自己的报错，启动失败时有据可查
+	let complaint = "";
+	child.stderr.on("data", d => (complaint = (complaint + d).slice(-1500)));
+	child.stderr.unref?.();
 	process.on("exit", () => child.kill()); // 测试中途出错时也不留下浏览器
 	const portFile = path.join(profile, "DevToolsActivePort");
 	// 构建机上第一次启动可能要十几秒
 	const ready = () => fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").includes("\n");
 	for (let i = 0; i < 600 && !ready(); i++) {
-		if (child.exitCode !== null) throw new Error(`浏览器启动后就退出了（${child.exitCode}）：${exe}`);
+		if (child.exitCode !== null) throw new Error(`浏览器启动后就退出了（${child.exitCode}）：${exe}\n${complaint}`);
 		await sleep(100);
 	}
-	if (!ready()) throw new Error(`浏览器 60 秒内没有启动好：${exe}`);
+	if (!ready()) throw new Error(`浏览器 60 秒内没有启动好：${exe}\n${complaint}`);
 	const port = fs.readFileSync(portFile, "utf8").split("\n")[0];
 	const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
 	const ws = new WebSocket(targets.find(t => t.type === "page").webSocketDebuggerUrl);
