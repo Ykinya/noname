@@ -26,7 +26,8 @@ step() { echo; echo "── $*"; }
 fails() { local out; if out=$("$@" 2>&1); then echo "$out"; echo "✖ 这一步本该被拒绝：$*"; return 1; fi; echo "$out" | tail -2; }
 live() { cat /opt/noname/state/live 2>/dev/null || echo legacy; }
 is_live() { [ "$(live)" = "$1" ] || { echo "✖ 现在是 $(live)，预期 $1"; return 1; }; }
-page() { curl -fsk -u drill:drill "$site$1"; }
+login=drill:drill
+page() { curl -fsk -u "$login" "$site$1"; }
 pid() { systemctl show -p MainPID --value "$1"; }
 
 step "搭建旧版"
@@ -140,8 +141,25 @@ fails page /legacy-only.js
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8135/healthz)" = 200 ]
 ! ss -Hltn | awk '{print $4}' | grep -E '^(0\.0\.0\.0|\*|\[::\]):(8134|8135)$' || { echo "✖ 内部端口暴露在外网网卡上"; exit 1; }
 
+step "修改登录密码，切换版本后仍有效，再改回来"
+printf 'user: drill\npassword: drill\nlobby: x\n' >"$work/login.txt"
+password() { printf '%s\n' "$1" | LOGIN_FILE=$work/login.txt ctl password; }
+fails password 123
+fails password 'a"b c$(id)'
+password new-pass-1
+fails page /
+[ "$(curl -sk -o /dev/null -w '%{http_code}' -u drill:new-pass-1 "$site/")" = 200 ]
+grep -qx 'password: new-pass-1' "$work/login.txt" && grep -qx 'lobby: x' "$work/login.txt"
+ctl rollback
+[ "$(curl -sk -o /dev/null -w '%{http_code}' -u drill:new-pass-1 "$site/")" = 200 ]
+ctl rollback
+# 后面都用这个密码，对照用的旧配置也随之更新
+password drill-1
+login=drill:drill-1
+cp /opt/noname/state/Caddyfile.legacy "$work/Caddyfile.legacy"
+
 step "用真实浏览器检查 r1"
-sudo -u "${SUDO_USER:-nobody}" env HOME="$(eval echo "~${SUDO_USER:-nobody}")" BROWSER_PATH="${BROWSER_PATH:-}" BROWSER_ARGS="${BROWSER_ARGS:-}" SMOKE_AUTH=drill:drill SMOKE_INSECURE=1 SMOKE_JPG=/image/character/drill.jpg "$3" "$here/smoke.mjs" "$site" "$lobby" || { smoke=失败; echo "（先记下，继续演练后面的步骤）"; }
+sudo -u "${SUDO_USER:-nobody}" env HOME="$(eval echo "~${SUDO_USER:-nobody}")" BROWSER_PATH="${BROWSER_PATH:-}" BROWSER_ARGS="${BROWSER_ARGS:-}" SMOKE_AUTH="$login" SMOKE_INSECURE=1 SMOKE_JPG=/image/character/drill.jpg "$3" "$here/smoke.mjs" "$site" "$lobby" || { smoke=失败; echo "（先记下，继续演练后面的步骤）"; }
 
 step "回滚到旧版，计时"
 begin=$SECONDS

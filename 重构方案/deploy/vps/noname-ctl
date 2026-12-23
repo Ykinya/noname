@@ -5,6 +5,7 @@
 #   noname-ctl rollback [--force]        退回上一个版本
 #   noname-ctl status                    当前版本、健康状态、联机连接数
 #   noname-ctl prune                     删除既不是当前、也不是上一个的旧发布
+#   noname-ctl password [--force]        修改网页登录密码，从标准输入读新密码
 #   noname-ctl remove-legacy --yes       永久删除重构前的旧版。之后只能在新版之间回滚
 #
 # 旧版（legacy）指重构前的那套：/opt/noname/www + noname.service + noname-lobby.service。
@@ -209,6 +210,52 @@ cmd_remove_legacy() {
 	say "✔ 旧版已删除，新版运行正常"
 }
 
+# 登录是否有效。用户名和密码经标准输入交给 curl，不出现在进程列表里
+login_code() { # 用户名 密码
+	local site
+	site=$(sed -nE 's#^(https://[^ ]+) \{$#\1#p' "$CADDYFILE" | head -1)
+	printf 'user = "%s:%s"\n' "$1" "$2" | curl -sk --max-time 5 -K - -o /dev/null -w '%{http_code}' "$site/" || true
+}
+
+LOGIN_FILE=${LOGIN_FILE:-/root/noname-login.txt}
+cmd_password() {
+	local new hash user count file port=$GATEWAY_PORT
+	[ -t 0 ] && printf '新密码：' >&2
+	IFS= read -r new || [ -n "$new" ] || die "没有输入密码"
+	[[ $new =~ ^[A-Za-z0-9._~!@#%^*+=-]{6,72}$ ]] || die "密码要 6 到 72 位，只能用字母、数字和 . _ ~ ! @ # % ^ * + = -"
+	[ "$(live)" != legacy ] || port=$OLD_LOBBY_PORT
+	count=$(players $port)
+	[ "$count" = 0 ] || [ "${1:-}" = --force ] || die "现在有 $count 个联机连接，修改要重启入口，会让他们断线重连。确定请加 --force"
+	hash=$(printf '%s' "$new" | caddy hash-password)
+	[[ $hash =~ ^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$ ]] || die "生成密码摘要失败"
+
+	# 底稿和现行配置一起改，否则下次切换版本会变回旧密码
+	local files=("$CADDYFILE")
+	for file in "$STATE/Caddyfile.legacy" "$STATE/Caddyfile.release"; do [ ! -f "$file" ] || files+=("$file"); done
+	for file in "${files[@]}"; do
+		[ "$(grep -cE '^[[:space:]]+[^[:space:]]+ \$2[aby]\$' "$file")" = 1 ] || die "$file 里的登录设置和预期不同，没有修改"
+	done
+	user=$(sed -nE 's/^[[:space:]]+([^[:space:]]+) \$2[aby]\$.*/\1/p' "$CADDYFILE")
+	for file in "${files[@]}"; do
+		cp -p "$file" "$file.before-password"
+		sed -E "s#^([[:space:]]+[^[:space:]]+) \\\$2[aby]\\\$.*#\1 $hash#" "$file.before-password" >"$file.next"
+		cat "$file.next" >"$file"
+		rm -f "$file.next"
+	done
+	if caddy validate --adapter caddyfile --config "$CADDYFILE" >/dev/null 2>&1 && systemctl restart caddy && front_ok && [ "$(login_code "$user" "$new")" = 200 ]; then
+		for file in "${files[@]}"; do rm -f "$file.before-password"; done
+		if [ -f "$LOGIN_FILE" ]; then
+			awk -v p="$new" '/^password: /{print "password: " p; next} {print}' "$LOGIN_FILE" >"$LOGIN_FILE.next" && cat "$LOGIN_FILE.next" >"$LOGIN_FILE"
+			rm -f "$LOGIN_FILE.next"
+		fi
+		say "✔ 登录密码已修改，用户名不变"
+		return 0
+	fi
+	for file in "${files[@]}"; do cat "$file.before-password" >"$file"; rm -f "$file.before-password"; done
+	systemctl restart caddy || true
+	die "新密码没有生效，已还原"
+}
+
 cmd_prune() {
 	local dir id
 	for dir in "$ROOT"/releases/*/; do
@@ -226,6 +273,7 @@ case $command in
 	rollback) [ -n "$(previous)" ] || die "没有上一个版本可以退回"; cmd_switch "$(previous)" "$@" ;;
 	status) cmd_status ;;
 	prune) cmd_prune ;;
+	password) cmd_password "$@" ;;
 	remove-legacy) cmd_remove_legacy "$@" ;;
 	*) die "不认识的命令：$command" ;;
 esac
