@@ -1,9 +1,8 @@
-# 从官方网站真实下载全部素材，走一遍别人的安装过程。下载量大，只在安装向导改动时或手动运行
+# 从官方网站真实下载全部素材，走一遍别人的安装过程。下载量大，所以同样内容的安装向导通过一次后就跳过
 name: full-install
 on:
   push:
     branches: [refactor]
-    paths: [重构方案/deploy/docker/setup.mjs, .github/workflows/full-install.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,26 +16,39 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+      # 只有整个任务成功才会存下这个标记
+      - id: passed
+        uses: actions/cache@v4
+        with:
+          path: .full-install-passed
+          key: full-install-${{ hashFiles('重构方案/deploy/docker/*', '重构方案/deploy/docker-compose.yml', '重构方案/deploy/.env.example', '.github/workflows/full-install.yml') }}
       - uses: actions/setup-node@v5
+        if: steps.passed.outputs.cache-hit != 'true'
         with: { node-version: 24 }
       - name: 构建镜像
+        if: steps.passed.outputs.cache-hit != 'true'
         run: docker build -f 重构方案/deploy/docker/Dockerfile -t noname:local .
       - name: 运行安装向导，从官方网站下载
+        if: steps.passed.outputs.cache-hit != 'true'
         run: |
           mkdir "$RUNNER_TEMP/install" && cd "$RUNNER_TEMP/install"
           docker run --rm --user 0 -v "${PWD}:/install" noname:local setup --yes --port 18080
           [ "$(find game -type f | wc -l)" -gt 17000 ]
           [ ! -e noname.full.zip ]
       - name: 启动
+        if: steps.passed.outputs.cache-hit != 'true'
         run: cd "$RUNNER_TEMP/install" && docker compose up -d --wait --wait-timeout 90
       - name: 图片、音频、字体都能取到
+        if: steps.passed.outputs.cache-hit != 'true'
         run: |
           for file in image/character/caocao.jpg audio/background/music_default.mp3 font/xinwei.woff2; do
             curl -fsS -o /tmp/file -w "$file %{content_type} %{size_download}\n" "http://127.0.0.1:18080/$file"
             [ "$(stat -c %s /tmp/file)" -gt 1000 ]
           done
       - name: 用真实浏览器检查
+        if: steps.passed.outputs.cache-hit != 'true'
         run: SMOKE_LAN=1 node 重构方案/tests/deploy/smoke.mjs http://127.0.0.1:18080
+      - run: touch .full-install-passed
       - name: 失败时看日志
         if: failure()
         run: docker ps -aq | xargs -r -n1 docker logs --tail 60

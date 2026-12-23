@@ -66,7 +66,7 @@ async function ask(question, name, check, fallback) {
 // ── 下载：断了会接着下 ──
 async function download(source, file) {
 	const part = file + ".part";
-	for (let failures = 0; ; ) {
+	for (let failures = 0, best = 0; ; ) {
 		const have = fs.existsSync(part) ? fs.statSync(part).size : 0;
 		try {
 			const response = await fetch(source.url, { headers: { "User-Agent": "noname-setup", ...(have && { Range: `bytes=${have}-` }) }, signal: AbortSignal.timeout(6 * 3600_000) });
@@ -79,7 +79,8 @@ async function download(source, file) {
 				for await (const chunk of response.body) {
 					fs.writeSync(out, chunk);
 					size += chunk.length;
-					failures = 0;
+					// 比以前下得更多才算有进展。有的网站不支持接着下，每次都从头来，不能因此一直重试
+					if (size > best) (best = size), (failures = 0);
 					if (Date.now() - shown > (process.stdout.isTTY ? 500 : 15_000)) {
 						shown = Date.now();
 						const text = `  已下载 ${(size / 1048576).toFixed(0)} / ${(total / 1048576).toFixed(0)} MB`;

@@ -34,10 +34,10 @@ const GAME = { "noname.js": "代码不要", "image/character/曹操.jpg": NOISE,
 const UI = { "decadeUI-x/extension.js": "代码不要", "decadeUI-x/ui/a.png": "界面图" };
 const fingerprint = files => contentsOf(Object.entries(files).filter(([n]) => /\.(jpg|png|mp3|woff2)$/.test(n)).map(([n, c]) => ({ path: n.split("/").slice(1).join("/"), size: Buffer.byteLength(c), crc: zlib.crc32(Buffer.from(c)) })));
 
-async function setup({ game = GAME, ui = UI, change = {}, interrupt = 0, missing = false } = {}) {
+async function setup({ game = GAME, ui = UI, change = {}, interrupt = 0, missing = false, noResume = false } = {}) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "setup-test-")), packs = [zip(game), zip(ui)], ranges = [];
 	const server = http.createServer((req, res) => {
-		const data = packs[req.url === "/game" ? 0 : 1], from = Number(req.headers.range?.match(/\d+/)?.[0] ?? 0);
+		const data = packs[req.url === "/game" ? 0 : 1], from = noResume ? 0 : Number(req.headers.range?.match(/\d+/)?.[0] ?? 0);
 		ranges.push(req.url + ":" + from);
 		if (missing) return res.writeHead(404).end();
 		res.writeHead(from ? 206 : 200, { "Content-Length": data.length - from });
@@ -105,6 +105,19 @@ test("下载中断几次会接着下，内容完整", () =>
 		assert.equal(code, 0, output);
 		assert.ok(t.ranges.some(r => /:[1-9]/.test(r)), "应当从断开的地方接着下：" + t.ranges.join(" "));
 	}));
+
+test("网站不支持接着下：重新下也能完成；总在同一处断开时会停下，不会一直重试", async () => {
+	await using({ interrupt: 2, noResume: true }, async t => {
+		const { code, output } = await t.run("--yes");
+		assert.equal(code, 0, output);
+	});
+	await using({ interrupt: 1000, noResume: true }, async t => {
+		const { code, output } = await t.run("--yes");
+		assert.equal(code, 1);
+		assert.match(output, /下载失败/);
+		assert.ok(t.ranges.length < 15, "重试了 " + t.ranges.length + " 次");
+	});
+});
 
 test("自己放进来的压缩包直接使用，也不会被删掉", () =>
 	using({}, async t => {
