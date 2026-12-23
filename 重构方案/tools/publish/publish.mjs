@@ -1,5 +1,6 @@
 // 建仓库、保存自动构建要用的 Docker Hub 令牌、推送代码、等待构建结果。可以反复运行，已经做过的会跳过。
-// 用法：node publish.mjs [--name noname] [--yes]
+// 用法：node publish.mjs [--name noname] [--public] [--yes]
+//   --public  推送后把两边的仓库改成公开。不加时，新建的仓库都是私有的，已有仓库的可见性不变
 // 令牌从 D:\vps\git 读取（可用环境变量 CREDENTIALS_DIR 改）。只发给 GitHub 和 Docker Hub 官方接口，不显示、不写入任何文件或 git 配置。
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -10,6 +11,7 @@ import sodium from "libsodium-wrappers";
 const argv = process.argv.slice(2);
 const name = argv.includes("--name") ? argv[argv.indexOf("--name") + 1] : "noname";
 if (!/^[a-z0-9][a-z0-9._-]{1,60}$/.test(name)) throw new Error("仓库名只能用小写字母、数字、点、横线");
+const makePublic = argv.includes("--public");
 const branches = ["main", "refactor"], tags = ["original"];
 const credentials = process.env.CREDENTIALS_DIR ?? "D:/vps/git";
 const repo = process.env.PUBLISH_REPO ?? path.resolve(import.meta.dirname, "../../..");
@@ -87,20 +89,22 @@ async function main() {
 	const first = gitRun(["rev-list", "--max-parents=0", "main"]).stdout.trim().split("\n")[0];
 
 	const repository = `${GITHUB}/repos/${login}/${name}`, image = `${DOCKER}/v2/namespaces/${user}/repositories`;
+	let ours = false; // 仓库里已经是这个项目：公开与否是你之前自己决定的，沿用
 	const there = await request(repository, { token: tokens.github });
 	if (there.ok) {
-		if (!there.data.private) stop(`GitHub 上已有公开仓库 ${login}/${name}。为避免误公开，没有继续；请改成私有，或用 --name 换个名字`);
 		const known = await request(`${repository}/commits/${first}`, { token: tokens.github });
+		ours = known.ok;
+		if (!there.data.private && !ours) stop(`GitHub 上已有公开仓库 ${login}/${name}，里面不是这个项目。为避免误公开，没有继续；请用 --name 换个名字`);
 		if (!known.ok && known.status !== 409) stop(`GitHub 上已有 ${login}/${name}，但里面不是这个项目。请用 --name 换个名字`); // 409：空仓库
 	} else if (there.status !== 404) stop(`查询 GitHub 仓库失败（${there.status}）：${there.why}`);
 	const imageThere = await request(`${image}/${name}`, { token: jwt });
-	if (imageThere.ok && !imageThere.data.is_private) stop(`Docker Hub 上已有公开的 ${user}/${name}。为避免误公开，没有继续；请改成私有，或用 --name 换个名字`);
+	if (imageThere.ok && !imageThere.data.is_private && !ours) stop(`Docker Hub 上已有公开的 ${user}/${name}。为避免误公开，没有继续；请改成私有，或用 --name 换个名字`);
 
 	say(`将要做的事：
-  1. GitHub 私有仓库 ${login}/${name}：${there.ok ? "已存在，沿用" : "新建"}
-  2. Docker Hub 私有仓库 ${user}/${name}：${imageThere.ok ? "已存在，沿用" : "新建"}
+  1. GitHub 仓库 ${login}/${name}：${there.ok ? `已存在（${there.data.private ? "私有" : "公开"}），沿用` : "新建，私有"}
+  2. Docker Hub 仓库 ${user}/${name}：${imageThere.ok ? `已存在（${imageThere.data.is_private ? "私有" : "公开"}），沿用` : "新建，私有"}
   3. 把 Docker Hub 令牌加密后存进 GitHub 的 Secrets，供自动构建使用
-  4. 推送分支 ${heads.map(([b, sha]) => `${b}（${sha.slice(0, 7)}）`).join("、")} 和标签 ${tags.join("、")}，不合并、不强制覆盖`);
+  4. 推送分支 ${heads.map(([b, sha]) => `${b}（${sha.slice(0, 7)}）`).join("、")} 和标签 ${tags.join("、")}，不合并、不强制覆盖${makePublic ? "\n  5. 把两边都改成公开：任何人都能看到全部代码、历史提交、构建日志，并下载镜像" : ""}`);
 	if (!argv.includes("--yes") && !/^y(es)?$/i.test(await ask("确认继续？输入 y 回车："))) stop("已取消，什么都没做");
 
 	// ── 建仓库 ──
@@ -146,6 +150,18 @@ async function main() {
 	});
 	if (pushed.status !== 0) stop(`推送失败：\n${pushed.stderr.trim().split("\n").slice(-8).join("\n")}`);
 	say("✔ 代码已推送");
+
+	// ── 改成公开，再用不带登录的请求确认别人真的能看到 ──
+	if (makePublic) {
+		const opened = await request(repository, { method: "PATCH", token: tokens.github, body: { private: false } });
+		if (!opened.ok || !(await request(repository)).ok) stop(`GitHub 改公开失败（${opened.status}）：${opened.why}\n可以在网页上改：仓库 Settings → 最下面 Danger Zone → Change visibility`);
+		say(`✔ GitHub 已公开：https://github.com/${login}/${name}`);
+		const page = `${DOCKER}/v2/repositories/${user}/${name}/`, visible = async () => (await request(page)).data.is_private === false;
+		if (!(await visible())) await request(`${page}privacy/`, { method: "POST", token: jwt, body: { is_private: false } });
+		if (!(await visible())) await request(page, { method: "PATCH", token: jwt, body: { is_private: false } });
+		if (await visible()) say(`✔ Docker Hub 已公开：https://hub.docker.com/r/${user}/${name}`);
+		else say(`！Docker Hub 不让令牌改可见性，请自己点一下：打开 https://hub.docker.com/repository/docker/${user}/${name}/settings ，点 Make public`);
+	}
 
 	// ── 等构建结果 ──
 	const results = path.join(repo, ".publish");

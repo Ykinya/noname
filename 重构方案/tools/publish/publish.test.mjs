@@ -12,7 +12,7 @@ await sodium.ready;
 const git = ["D:/py+nodejs/git/PortableGit/cmd/git.exe"].find(f => fs.existsSync(f)) ?? "git";
 const GITHUB_TOKEN = "ghp_" + "a1B2".repeat(9), DOCKER_TOKEN = "dckr_pat_" + "Zz9_".repeat(6), JWT = "fake-jwt-value-123456";
 
-async function setup({ scopes = "repo, workflow", github = null, docker = null, dockerFile = `testuser\n${DOCKER_TOKEN}\n`, conclusion = "success", refuseImage = false } = {}) {
+async function setup({ scopes = "repo, workflow", github = null, docker = null, dockerFile = `testuser\n${DOCKER_TOKEN}\n`, conclusion = "success", refuseImage = false, refusePrivacy = false } = {}) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "publish-test-"));
 	const repo = path.join(dir, "repo"), remote = path.join(dir, "remote.git"), credentials = path.join(dir, "cred");
 	const g = (...args) => execFileSync(git, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -34,12 +34,17 @@ async function setup({ scopes = "repo, workflow", github = null, docker = null, 
 		const body = raw ? JSON.parse(raw) : null, key = `${req.method} ${req.url.split("?")[0]}`;
 		const send = (status, data, headers = {}) => res.writeHead(status, { "Content-Type": "application/json", ...headers }).end(typeof data === "string" ? data : JSON.stringify(data ?? {}));
 		state.calls.push(key);
+		// 没登录的人只看得到公开的
+		if (!req.headers.authorization && key === "GET /github/repos/tester/noname") return state.github?.private === false ? send(200, state.github) : send(404);
+		if (key === "GET /docker/v2/repositories/testuser/noname/") return state.docker?.is_private === false ? send(200, state.docker) : send(404);
+		if (req.url.startsWith("/docker/v2/repositories/")) return refusePrivacy || req.headers.authorization !== `Bearer ${JWT}` ? send(403) : ((state.docker.is_private = body.is_private), send(200));
 		if (req.url.startsWith("/github/") && req.headers.authorization !== `Bearer ${GITHUB_TOKEN}`) return send(401);
 		if (req.url.startsWith("/docker/v2/namespaces") && req.headers.authorization !== `Bearer ${JWT}`) return send(401);
 		if (key === "GET /github/user") return send(200, { login: "tester" }, { "x-oauth-scopes": scopes });
 		if (key === "GET /github/repos/tester/noname") return state.github ? send(200, state.github) : send(404);
 		if (key === "POST /github/user/repos") return (state.github = { private: body.private }), send(201, state.github);
-		if (/^GET .*\/commits\//.test(key)) return send(state.github?.foreign ? 422 : 409);
+		if (key === "PATCH /github/repos/tester/noname") return (state.github.private = body.private), send(200, state.github);
+		if (/^GET .*\/commits\//.test(key)) return send(state.github?.foreign ? 422 : state.github?.ours ? 200 : 409);
 		if (/public-key$/.test(key)) return send(200, { key_id: "1", key: sodium.to_base64(pair.publicKey, sodium.base64_variants.ORIGINAL) });
 		if (/^PUT .*\/secrets\//.test(key)) return (state.secrets[key.split("/").pop()] = sodium.to_string(sodium.crypto_box_seal_open(sodium.from_base64(body.encrypted_value, sodium.base64_variants.ORIGINAL), pair.publicKey, pair.privateKey))), send(201);
 		if (/^POST .*\/variables$/.test(key)) return state.variable ? send(409) : ((state.variable = body.value), send(201));
@@ -83,6 +88,37 @@ test("从零开始：建私有仓库、存加密令牌、推送；再运行一�
 		noLeak(fs.readFileSync(path.join(t.repo, ".publish/test.log"), "utf8"));
 		const again = await t.run();
 		assert.equal(again.code, 0, again.output);
+	} finally {
+		t.clean();
+	}
+});
+
+test("--public：推送后两边都公开；之后不带参数再运行也不会变回去或被拦下", async () => {
+	const t = await setup({ github: { private: true, ours: true }, docker: { is_private: true } });
+	try {
+		const { code, output } = await t.run(["--public", "--yes"]);
+		assert.equal(code, 0, output);
+		assert.match(output, /改成公开：任何人/);
+		assert.match(output, /GitHub 已公开[^]*Docker Hub 已公开/);
+		assert.equal(t.state.github.private, false);
+		assert.equal(t.state.docker.is_private, false);
+		const again = await t.run();
+		assert.equal(again.code, 0, again.output);
+		assert.equal(t.state.github.private, false);
+	} finally {
+		t.clean();
+	}
+});
+
+test("不带 --public 不会公开；Docker Hub 不让改时说明怎么手动改", async () => {
+	const t = await setup({ github: { private: true, ours: true }, docker: { is_private: true }, refusePrivacy: true });
+	try {
+		assert.equal((await t.run()).code, 0);
+		assert.equal(t.state.github.private, true);
+		const { code, output } = await t.run(["--public", "--yes"]);
+		assert.equal(code, 0, output);
+		assert.match(output, /点 Make public/);
+		assert.equal(t.state.docker.is_private, true);
 	} finally {
 		t.clean();
 	}
