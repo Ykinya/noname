@@ -124,6 +124,36 @@ test("不带 --public 不会公开；Docker Hub 不让改时说明怎么手动�
 	}
 });
 
+test("--replace-history：替换自己的旧历史；网上有别人的提交时停下", async () => {
+	const t = await setup({ github: { private: true, ours: true }, docker: { is_private: true } });
+	const commit = (dir, message, ...more) => t.g("-C", dir, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "--allow-empty", "-m", message, ...more);
+	try {
+		t.g("-C", t.repo, "checkout", "-q", "refactor");
+		commit(t.repo, "带署名");
+		assert.equal((await t.run()).code, 0);
+		commit(t.repo, "去掉署名", "--amend");
+		const mine = t.g("-C", t.repo, "rev-parse", "refactor"), online = () => t.g("-C", t.remote, "rev-parse", "refactor");
+		// 不带参数：git 拒绝，网上不变
+		assert.equal((await t.run()).code, 1);
+		assert.notEqual(online(), mine);
+		const { code, output } = await t.run(["--replace-history", "--yes"]);
+		assert.equal(code, 0, output);
+		assert.match(output, /用本地的提交历史替换网上的/);
+		assert.equal(online(), mine);
+		// 别人在网上推了新提交
+		const other = path.join(t.repo, "../other");
+		t.g("clone", "-q", "-b", "refactor", t.remote, other);
+		commit(other, "别人的提交");
+		t.g("-C", other, "push", "-q", "origin", "refactor");
+		const theirs = online(), blocked = await t.run(["--replace-history", "--yes"]);
+		assert.equal(blocked.code, 1);
+		assert.match(blocked.output, /这台电脑上没有的提交/);
+		assert.equal(online(), theirs);
+	} finally {
+		t.clean();
+	}
+});
+
 test("没确认就什么都不做", async () => {
 	const t = await setup();
 	try {

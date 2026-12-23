@@ -1,5 +1,5 @@
 // 建仓库、保存自动构建要用的 Docker Hub 令牌、推送代码、等待构建结果。可以反复运行，已经做过的会跳过。
-// 用法：node publish.mjs [--name noname] [--public] [--yes]
+// 用法：node publish.mjs [--name noname] [--public] [--replace-history] [--yes]
 //   --public  推送后把两边的仓库改成公开。不加时，新建的仓库都是私有的，已有仓库的可见性不变
 // 令牌从 D:\vps\git 读取（可用环境变量 CREDENTIALS_DIR 改）。只发给 GitHub 和 Docker Hub 官方接口，不显示、不写入任何文件或 git 配置。
 import { spawnSync } from "node:child_process";
@@ -12,6 +12,8 @@ const argv = process.argv.slice(2);
 const name = argv.includes("--name") ? argv[argv.indexOf("--name") + 1] : "noname";
 if (!/^[a-z0-9][a-z0-9._-]{1,60}$/.test(name)) throw new Error("仓库名只能用小写字母、数字、点、横线");
 const makePublic = argv.includes("--public");
+// 本地重写过提交历史时才用：以本地的替换网上的。只替换这台电脑上有过的提交，别人推上去的不会被盖掉
+const replaceHistory = argv.includes("--replace-history");
 const branches = ["main", "refactor"], tags = ["original"];
 const credentials = process.env.CREDENTIALS_DIR ?? "D:/vps/git";
 const repo = process.env.PUBLISH_REPO ?? path.resolve(import.meta.dirname, "../../..");
@@ -100,11 +102,36 @@ async function main() {
 	const imageThere = await request(`${image}/${name}`, { token: jwt });
 	if (imageThere.ok && !imageThere.data.is_private && !ours) stop(`Docker Hub 上已有公开的 ${user}/${name}。为避免误公开，没有继续；请改成私有，或用 --name 换个名字`);
 
+	// 令牌通过环境变量交给 git，不出现在命令行、网址和配置文件里
+	const target = fake ? process.env.PUBLISH_FAKE_REMOTE : `https://github.com/${login}/${name}.git`;
+	const basic = Buffer.from(`x-access-token:${tokens.github}`).toString("base64");
+	secrets.push(basic);
+	const online = {
+		GIT_TERMINAL_PROMPT: "0",
+		GIT_CONFIG_COUNT: "2",
+		GIT_CONFIG_KEY_0: "http.https://github.com/.extraHeader",
+		GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}`,
+		GIT_CONFIG_KEY_1: "credential.helper",
+		GIT_CONFIG_VALUE_1: "",
+	};
+	const leases = [];
+	if (replaceHistory && there.ok) {
+		const listed = gitRun(["ls-remote", "--heads", target], online);
+		if (listed.status !== 0) stop(`读取网上的分支失败：\n${listed.stderr.trim()}`);
+		for (const line of listed.stdout.trim().split("\n").filter(Boolean)) {
+			const [sha, ref] = line.split("\t"), branch = ref.replace("refs/heads/", "");
+			if (!branches.includes(branch)) continue;
+			if (gitRun(["cat-file", "-e", `${sha}^{commit}`]).status !== 0) stop(`网上的 ${branch} 分支有这台电脑上没有的提交（${sha.slice(0, 7)}），替换会丢掉它，已停下`);
+			// 推送那一刻网上若又变了，git 会拒绝
+			leases.push(`--force-with-lease=${ref}:${sha}`);
+		}
+	}
+
 	say(`将要做的事：
   1. GitHub 仓库 ${login}/${name}：${there.ok ? `已存在（${there.data.private ? "私有" : "公开"}），沿用` : "新建，私有"}
   2. Docker Hub 仓库 ${user}/${name}：${imageThere.ok ? `已存在（${imageThere.data.is_private ? "私有" : "公开"}），沿用` : "新建，私有"}
   3. 把 Docker Hub 令牌加密后存进 GitHub 的 Secrets，供自动构建使用
-  4. 推送分支 ${heads.map(([b, sha]) => `${b}（${sha.slice(0, 7)}）`).join("、")} 和标签 ${tags.join("、")}，不合并、不强制覆盖${makePublic ? "\n  5. 把两边都改成公开：任何人都能看到全部代码、历史提交、构建日志，并下载镜像" : ""}`);
+  4. 推送分支 ${heads.map(([b, sha]) => `${b}（${sha.slice(0, 7)}）`).join("、")} 和标签 ${tags.join("、")}，${leases.length ? "用本地的提交历史替换网上的" : "不合并、不强制覆盖"}${makePublic ? "\n  5. 把两边都改成公开：任何人都能看到全部代码、历史提交、构建日志，并下载镜像" : ""}`);
 	if (!argv.includes("--yes") && !/^y(es)?$/i.test(await ask("确认继续？输入 y 回车："))) stop("已取消，什么都没做");
 
 	// ── 建仓库 ──
@@ -136,18 +163,8 @@ async function main() {
 	if (!saved.ok) stop(`保存构建变量失败（${saved.status}）：${saved.why}`);
 	say("✔ 自动构建的设置已保存");
 
-	// ── 推送。令牌通过环境变量交给 git，不出现在命令行、网址和配置文件里 ──
-	const target = fake ? process.env.PUBLISH_FAKE_REMOTE : `https://github.com/${login}/${name}.git`;
-	const basic = Buffer.from(`x-access-token:${tokens.github}`).toString("base64");
-	secrets.push(basic);
-	const pushed = gitRun(["push", target, ...branches.map(b => `refs/heads/${b}:refs/heads/${b}`), ...tags.map(t => `refs/tags/${t}:refs/tags/${t}`)], {
-		GIT_TERMINAL_PROMPT: "0",
-		GIT_CONFIG_COUNT: "2",
-		GIT_CONFIG_KEY_0: "http.https://github.com/.extraHeader",
-		GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}`,
-		GIT_CONFIG_KEY_1: "credential.helper",
-		GIT_CONFIG_VALUE_1: "",
-	});
+	// ── 推送 ──
+	const pushed = gitRun(["push", ...leases, target, ...branches.map(b => `refs/heads/${b}:refs/heads/${b}`), ...tags.map(t => `refs/tags/${t}:refs/tags/${t}`)], online);
 	if (pushed.status !== 0) stop(`推送失败：\n${pushed.stderr.trim().split("\n").slice(-8).join("\n")}`);
 	say("✔ 代码已推送");
 
@@ -188,7 +205,7 @@ async function main() {
 	}
 	fs.writeFileSync(path.join(results, "result.txt"), report.join("\n") + "\n");
 	say(report.join("\n"));
-	if (!passed) stop(`构建没有全部通过，日志在 ${results}。告诉 Claude 一声，它修好后你再运行一次即可`);
+	if (!passed) stop(`构建没有全部通过，日志在 ${results}。修好后再运行一次即可`);
 	say(`✔ 全部完成。镜像：${user}/${name}:latest`);
 }
 
