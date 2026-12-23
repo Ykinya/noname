@@ -24,11 +24,11 @@ export function createXinshaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 
 		initArenaReady() {
 			const self = this;
-			lib.arenaReady.push(() => {
+			self.whenArenaReady(() => {
 				self.initRoundUpdate();
 
 				// 问号按钮
-				if (["identity", "doudizhu", "guozhan", "versus", "single", "martial"].includes(lib.config.mode)) {
+				if (["identity", "doudizhu", "guozhan", "versus", "single", "martial"].includes(get.mode())) {
 					self.createQuestionButton();
 				}
 
@@ -61,12 +61,12 @@ export function createXinshaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 			btn.src = `${lib.assetURL}${assetPath}CD/new_wenhao.png`;
 			btn.style.cssText = `display:block;width:40px;height:29px;position:absolute;bottom:${bottomOffset};left:calc(100% - 160px);background-color:transparent;z-index:3;`;
 
-			if (["identity", "doudizhu", "versus", "guozhan"].includes(lib.config.mode)) {
+			if (["identity", "doudizhu", "versus", "guozhan"].includes(get.mode())) {
 				btn.onclick = () => {
 					const container = ui.create.div(".popup-container", ui.window);
 					game.playAudio(`../${assetPath}shousha/label.mp3`);
 
-					const mode = lib.config.mode;
+					const mode = get.mode();
 					if (mode === "identity") {
 						const cls = self.identityTips[game.me?.identity];
 						if (cls) ui.create.div(cls, container);
@@ -115,7 +115,7 @@ export function createXinshaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				if (window.zyile_charactercard) {
 					window.zyile_charactercard(game.me, false);
 				} else {
-					ui.click.charactercard(game.me.name, game.zhu, lib.config.mode === "guozhan" ? "guozhan" : true);
+					ui.click.charactercard(game.me.name, game.zhu, get.mode() === "guozhan" ? "guozhan" : true);
 				}
 			};
 
@@ -196,7 +196,7 @@ export function createXinshaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 			tcBtn.setBackgroundImage(`${assetPath}uibutton/button_tc.png`);
 			tcBtn.addEventListener("click", () => {
 				game.playAudio(`../${assetPath}CD/button.mp3`);
-				window.location.reload();
+				self.leaveGame();
 			});
 		},
 

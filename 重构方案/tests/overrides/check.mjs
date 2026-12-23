@@ -23,6 +23,8 @@ async function inspect(extensions, style) {
 		await prepare(page, site.url, { mode: "identity", config: style ? { extension_十周年UI_newDecadeStyle: style } : {} });
 		await page.goto(`${site.url}/?play=1`);
 		await page.until("_status.imchoosing", "开局", 30_000);
+		// 引擎建菜单时会补上一批函数，时机和开局无关；两边都等它建好再比较
+		await page.until("ui.click.configMenu && ui.click.extensionTab && ui.create.videoNode && game.editExtension && ui.updateCardPackMenu", "菜单建好", 30_000);
 		return { members: JSON.parse(await page.run(scan)), registry: JSON.parse(await page.run("return JSON.stringify(window.decadeUI?.bridge?.list() ?? null)")), errors: page.errors.filter(e => /十周年UI\]/.test(e)), logged: JSON.parse(await page.run(noisy)) };
 	} finally {
 		await page.close();

@@ -4,12 +4,15 @@
  */
 import { lib, game, ui, get, ai, _status } from "noname";
 import { record } from "../../../src/bridge/index.js";
+import { createConnectParts } from "./connect.js";
 
 /**
  * 创建基础lbtn插件
  */
 export function createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app) {
+	const connect = createConnectParts(lib, game, ui, get, ai, _status);
 	return {
+		...connect,
 		name: "lbtn",
 
 		// 模式过滤
@@ -386,6 +389,17 @@ export function createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 			};
 		},
 
+		// 用本皮肤的牌堆、轮数、手牌数显示换掉引擎自带的
+		replaceArenaInfo() {
+			if (ui.time3) {
+				clearInterval(ui.time3.interval);
+				ui.time3.delete();
+			}
+			if (ui.cardPileNumber) ui.cardPileNumber.delete();
+			ui.cardRoundTime = this.create.cardRoundTime();
+			ui.handcardNumber = this.create.handcardNumber();
+		},
+
 		// 基础precontent重写
 		initBaseRewrites() {
 			// 内容
@@ -403,19 +417,8 @@ export function createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 
 			// 重写UI创建
 			app.reWriteFunction(ui.create, {
-				me: [() => this.create.control(), null],
-				arena: [
-					null,
-					() => {
-						if (ui.time3) {
-							clearInterval(ui.time3.interval);
-							ui.time3.delete();
-						}
-						if (ui.cardPileNumber) ui.cardPileNumber.delete();
-						ui.cardRoundTime = this.create.cardRoundTime();
-						ui.handcardNumber = this.create.handcardNumber();
-					},
-				],
+				me: [() => this.create.control(), () => this.buildConnectArena()],
+				arena: [null, () => this.replaceArenaInfo()],
 				cards: [null, () => ui.cardRoundTime?.updateRoundCard()],
 			});
 
@@ -621,7 +624,7 @@ export function createBaseLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				};
 
 				node.updateRoundCard = function () {
-					const cardNum = ui.cardPile.childNodes.length || 0;
+					const cardNum = connect.pileCount();
 					const round = Math.max(1, game.roundNumber || 1);
 					this.node.roundNumber.innerHTML = `<span>第${round}轮</span>`;
 					this.setNumberAnimation(cardNum);

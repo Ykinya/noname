@@ -23,7 +23,7 @@ export function createCodenameLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 
 		initArenaReady() {
 			const self = this;
-			lib.arenaReady.push(() => {
+			self.whenArenaReady(() => {
 				self.initRoundUpdate();
 				self.createSortButton();
 				self.createTopRightMenu();
@@ -96,7 +96,7 @@ export function createCodenameLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				const lkBtn = ui.create.div(".LK", menuPopup);
 				lkBtn.addEventListener("click", () => {
 					game.playAudio(`../${assetPath}CD/button.mp3`);
-					window.location.reload();
+					self.leaveGame();
 				});
 
 				// 背景
@@ -110,7 +110,7 @@ export function createCodenameLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				const txBtn = ui.create.div(".TX", menuPopup);
 				txBtn.addEventListener("click", () => {
 					game.playAudio(`../${assetPath}CD/button.mp3`);
-					game.over();
+					self.surrender();
 				});
 
 				// 托管
@@ -238,7 +238,7 @@ export function createCodenameLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				node.totalCards = 0;
 
 				node.updateRoundCard = function () {
-					const cardNum = ui.cardPile.childNodes.length || 0;
+					const cardNum = base.pileCount();
 					if (this.totalCards === 0) this.totalCards = cardNum;
 
 					const round = Math.max(1, game.roundNumber || 1);
@@ -250,15 +250,17 @@ export function createCodenameLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 
 				node.setNumberAnimation = function (currentNum, totalNum, step) {
 					const item = this.node.cardPileNumber;
+					// 成员不知道牌堆原来有多少张，只显示当前张数
+					const total = game.online ? "" : `/${totalNum}`;
 					clearTimeout(item.interval);
 
 					if (!item._num) {
-						item.innerHTML = `<span>${currentNum}/${totalNum}</span>`;
+						item.innerHTML = `<span>${currentNum}${total}</span>`;
 						item._num = currentNum;
 					} else if (item._num !== currentNum) {
 						if (!step) step = 500 / Math.abs(item._num - currentNum);
 						item._num += item._num > currentNum ? -1 : 1;
-						item.innerHTML = `<span>${item._num}/${totalNum}</span>`;
+						item.innerHTML = `<span>${item._num}${total}</span>`;
 						if (item._num !== currentNum) {
 							item.interval = setTimeout(() => this.setNumberAnimation(currentNum, totalNum, step), step);
 						}

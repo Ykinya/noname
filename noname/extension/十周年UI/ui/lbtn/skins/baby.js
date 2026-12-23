@@ -24,7 +24,7 @@ export function createBabyLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 
 		initArenaReady() {
 			const self = this;
-			lib.arenaReady.push(() => {
+			self.whenArenaReady(() => {
 				self.initRoundUpdate();
 				self.initPlayerNicknames();
 				self.createConfigButton();
@@ -36,6 +36,7 @@ export function createBabyLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 
 		// 初始化玩家昵称
 		initPlayerNicknames() {
+			if (_status.connectMode) return; // 联机时昵称由引擎管理
 			const nicknames = [
 				"缘之空",
 				"小小恐龙",
@@ -183,7 +184,7 @@ export function createBabyLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				const lkBtn = ui.create.div(".LK", menuPopup);
 				lkBtn.addEventListener("click", () => {
 					game.playAudio(`../${assetPath}CD/button.mp3`);
-					window.location.reload();
+					self.leaveGame();
 				});
 
 				// 背景
@@ -197,7 +198,7 @@ export function createBabyLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				const txBtn = ui.create.div(".TX", menuPopup);
 				txBtn.addEventListener("click", () => {
 					game.playAudio(`../${assetPath}CD/button.mp3`);
-					game.over();
+					self.surrender();
 				});
 
 				// 托管
@@ -277,7 +278,7 @@ export function createBabyLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				};
 
 				node.updateRoundCard = function () {
-					const cardNum = ui.cardPile.childNodes.length || 0;
+					const cardNum = base.pileCount();
 					const round = Math.max(1, game.roundNumber || 1);
 					this.node.roundNumber.innerHTML = `<span>${round}轮</span>`;
 					this.setNumberAnimation(cardNum);

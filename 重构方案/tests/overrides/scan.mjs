@@ -17,6 +17,7 @@ export const scan = `
 			try { v = object[n]; } catch { continue; }
 			const own = Object.getOwnPropertyDescriptor(object, n);
 			if (own?.get) result[name + "." + n] = "getter:" + own.get;
+			else if (name === "lib.card" && n === "list") result[name + "." + n] = v.map(text).sort().join("\\n--\\n"); // 牌表开局时会洗乱，只比较内容
 			else if (typeof v === "function" || (Array.isArray(v) && v.some(x => typeof x === "function")) || name === "lib.skill" || name === "lib.card") result[name + "." + n] = text(v);
 		}
 	}

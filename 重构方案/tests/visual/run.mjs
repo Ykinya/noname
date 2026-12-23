@@ -74,6 +74,8 @@ async function capture(name, style, i, seed) {
 		const computed = await styles();
 		// 第二个场景：打开一名角色的详情面板
 		await page.run(`
+			// 电脑玩家的昵称是界面随机起的，取名时机不固定，长短会影响面板里的宽度
+			for (const p of [...game.players, ...game.dead]) p.nickname = "玩家";
 			const target = game.players.find(p => p !== game.me);
 			// 已暂停时面板不会打开，所以换一种方式让牌局停住：普通暂停，并且不再恢复
 			game.pause();

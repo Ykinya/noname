@@ -11,7 +11,7 @@
 const GROUPS = [
 	["view", "game", "$swapElement $elementGoto swapSeat swapPlayer swapControl addGlobalSkill removeGlobalSkill logv over loop playAudio trySkillAudio tryDieAudio updateRoundNumber updateRoundNum updateCardNum saveConfig Jindutiaoplayer as_removeText as_showText as_removeImage as_showImage showJDTsImage showJDTsText addChatWord updateChatWord showChatWordBackgroundX showChatWord mouseChatDiv open_lifesay open_xuwu open_emoji ui_identityShow_update"],
 	["query", "get", "skillState objtype slimNameHorizontal prefixSpan"],
-	["view", "ui", "updatec updatehl updatej updatem updatez update updatejm updatexr clear updateSkillControl identityShow_update"],
+	["view", "ui", "updatec updatehl updatej updatem updatez update updatejm updatexr clear updateSkillControl identityShow_update updateRoundNumber"],
 	["view", "ui.create", "cardTempName prebutton rarity button control dialog selectlist identityCard spinningIdentityCard arena pause characterDialog me player card cards cardChooseAll confirm skills skills2 skills3 gskills skillControl gskillControl character"],
 	["view", "ui.click", "card intro identity volumn cancel skill target pause"],
 	["view", "lib.init", "cssstyles layout startBefore"],

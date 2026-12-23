@@ -194,7 +194,8 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 	 * @description 统计并显示牌堆中的卡牌信息，包括花色、点数、类型等
 	 */
 	const showPaidui = () => {
-		if (!_status.gameStarted) return;
+		// 房主本地有完整牌堆，联机时查看等于作弊；引擎的记牌器在联机时同样隐藏
+		if (!_status.gameStarted || _status.connectMode) return;
 		game.pause2();
 
 		const cardsInfo = game.players
@@ -387,7 +388,7 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 			if (lib.announce?.subscribe) {
 				lib.announce.subscribe("gameStart", () => setTimeout(showDistanceDisplay, 100));
 			} else {
-				lib.arenaReady.push(() => {
+				this.whenArenaReady(() => {
 					const checkAndShow = () => {
 						if (_status.gameStarted && game.players?.length > 0) {
 							setTimeout(showDistanceDisplay, 100);
@@ -418,17 +419,17 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		 */
 		initArenaReady() {
 			const self = this;
-			lib.arenaReady.push(() => {
+			self.whenArenaReady(() => {
 				self.initRoundUpdate();
 				self.createChatButton();
 
-				if (self.supportedModes.includes(lib.config.mode)) {
+				if (self.supportedModes.includes(get.mode())) {
 					self.initIdentityShow();
 				}
 
 				self.createMenuButton();
 
-				if (["identity", "doudizhu", "versus", "guozhan"].includes(lib.config.mode)) {
+				if (["identity", "doudizhu", "versus", "guozhan"].includes(get.mode())) {
 					self.createIdentityTip();
 				}
 			});
@@ -489,8 +490,8 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		 * @returns {Object|null} 胜利条件翻译映射表
 		 */
 		buildModeWinTranslations() {
-			const mode = lib.config.mode;
-			const versusMode = get.config("versus_mode");
+			const mode = get.mode();
+			const versusMode = base.modeConfig("versus_mode");
 
 			const baseMap = {
 				zhu: "推测场上身份<br>击败反贼内奸",
@@ -513,7 +514,7 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 			}
 			if (mode === "versus") {
 				if (versusMode === "two" || versusMode === "three") {
-					return { undefined: get.config("replace_character_two") ? "抢先击败敌人所有上场角色" : "协同队友击败所有敌人" };
+					return { undefined: base.modeConfig("replace_character_two") ? "抢先击败敌人所有上场角色" : "协同队友击败所有敌人" };
 				}
 				if (versusMode === "jiange") return { wei: "击败所有蜀势力角色", shu: "击败所有魏势力角色" };
 				if (versusMode === "siguo") {
@@ -534,14 +535,14 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 		 */
 		updateIdentityShow() {
 			let str = "";
-			const mode = lib.config.mode;
+			const mode = get.mode();
 
-			if (mode === "guozhan" || (mode === "versus" && ["siguo", "jiange"].includes(get.config("versus_mode")))) {
+			if (mode === "guozhan" || (mode === "versus" && ["siguo", "jiange"].includes(base.modeConfig("versus_mode")))) {
 				Object.entries(this.groupColors).forEach(([key, color]) => {
 					const count = game.countPlayer(p => p.identity === key);
 					if (count > 0) str += `<font color="${color}">${get.translation(key)}</font> x ${count}  `;
 				});
-			} else if (mode === "versus" && get.config("versus_mode") === "two") {
+			} else if (mode === "versus" && base.modeConfig("versus_mode") === "two") {
 				const enemy = game.countPlayer(p => p.isEnemyOf(game.me));
 				const friend = game.countPlayer(p => p.isFriendOf(game.me));
 				if (enemy > 0) str += `<font color="#ff0000">虎</font> x ${enemy}  `;
@@ -609,9 +610,9 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 						ui.system2.classList.remove("shown");
 					},
 				},
-				{ cls: ".tuichu", action: () => window.location.reload() },
-				{ cls: ".taopao", action: () => game.reload() },
-				{ cls: ".touxiang", action: () => game.over() },
+				{ cls: ".tuichu", action: () => self.leaveGame() },
+				{ cls: ".taopao", action: () => self.leaveGame(() => game.reload()) },
+				{ cls: ".touxiang", action: () => self.surrender() },
 				{ cls: ".tuoguan", action: () => ui.click.auto() },
 			];
 
@@ -638,7 +639,7 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				game.playAudio(`../${assetPath}shousha/label.mp3`);
 				const container = ui.create.div(".popup-container", ui.window);
 
-				const mode = lib.config.mode;
+				const mode = get.mode();
 				if (mode === "identity") {
 					const cls = self.identityTips[game.me?.identity];
 					if (cls) ui.create.div(cls.replace("Tip", "sfrw"), container);
@@ -787,7 +788,7 @@ export function createShoushaLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				};
 
 				node.updateRoundCard = function () {
-					const cardNumber = ui.cardPile.childNodes.length || 0;
+					const cardNumber = base.pileCount();
 					const roundNumber = Math.max(1, game.roundNumber || 1);
 					this.node.roundNumber.innerHTML = `<span>第${roundNumber}轮</span>`;
 					this.setNumberAnimation(cardNumber);

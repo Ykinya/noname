@@ -270,7 +270,7 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 
 		initArenaReady() {
 			const self = this;
-			lib.arenaReady.push(() => {
+			self.whenArenaReady(() => {
 				self.initIdentityShow();
 				self.createMenuButton();
 				self.createBottomButtons();
@@ -306,23 +306,23 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 
 		// 更新身份显示
 		updateIdentityShow() {
-			// 更新玩家昵称
+			// 更新玩家昵称（联机时由引擎管理）
 			game.countPlayer(player => {
-				if (!player.nickname) {
+				if (!player.nickname && !_status.connectMode) {
 					const nicknames = ["缘之空", "小小恐龙", "自然萌", "海边的ebao", "小云云", "点点", "猫猫虫", "小爱莉", "冰佬", "鹿鹿", "黎佬", "浮牢师", "U佬", "蓝宝", "影宝", "柳下跖", "无语", "小曦", "墨渊", "k9", "扶苏", "皇叔", "🦅🦅🦅"];
 					player.nickname = player === game.me ? lib.config.connect_nickname : nicknames.randomGet();
 				}
 			});
 
 			let str = "";
-			const mode = lib.config.mode;
-			if (mode === "guozhan" || (mode === "versus" && ["siguo", "jiange"].includes(get.config("versus_mode")))) {
+			const mode = get.mode();
+			if (mode === "guozhan" || (mode === "versus" && ["siguo", "jiange"].includes(base.modeConfig("versus_mode")))) {
 				Object.entries(IDENTITY_COLORS).forEach(([key, color]) => {
 					const count = game.countPlayer(p => p.identity === key);
 					if (count > 0) str += `<font color="${color}">${get.translation(key)}${count}</font> `;
 				});
 				str += "<br>";
-			} else if (mode !== "versus" || get.config("versus_mode") !== "two") {
+			} else if (mode !== "versus" || base.modeConfig("versus_mode") !== "two") {
 				["zhu", "zhong", "fan", "nei"].forEach(id => {
 					const info = IDENTITY_INFO[id];
 					const count = game.countPlayer(p => info.aliases.includes(p.identity));
@@ -425,7 +425,7 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 				tcBtn.style.backgroundSize = "contain";
 				tcBtn.style.margin = "6px 0";
 				tcBtn.style.backgroundColor = "transparent";
-				tcBtn.addEventListener("click", () => window.location.reload());
+				tcBtn.addEventListener("click", () => self.leaveGame());
 
 				// 动态添加系统菜单项
 				self.addSystemMenuItems(home);
@@ -520,7 +520,7 @@ export function createOnlineLbtnPlugin(lib, game, ui, get, ai, _status, app) {
 			record(game, "updateRoundNumber");
 			game.updateRoundNumber = function () {
 				originUpdate.apply(this, arguments);
-				const cardNumber = ui.cardPile.childNodes.length || 0;
+				const cardNumber = base.pileCount();
 				game.broadcastAll(num => {
 					game.updateCardNum?.(num);
 					game.updateRoundNum?.();

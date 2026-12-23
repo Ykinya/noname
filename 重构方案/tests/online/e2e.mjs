@@ -8,6 +8,8 @@
 //   timeout   网络正常但一直不作答：超时转托管，页面自动重载并回到原座位
 //   timeout-select  同上，但发生在选将阶段
 //   rules     扩展检查：内容不一致时列出差异、由玩家决定；版本不够的扩展被跳过，游戏照常进入
+//   menu      十周年 UI 的整理手牌、右上角菜单（投降、离开）
+//             [--style on|off|othersOff|onlineUI|babysha|codename] [--phone 1]
 //   play      不断线，打完若干回合，比较每位玩家看到的局面，并统计流量
 import fs from "node:fs";
 import os from "node:os";
@@ -30,7 +32,7 @@ const gatewayPort = await gateway.start();
 
 async function join(name, options = {}) {
 	const site = await createSite({ code, media, gatewayPort, ...options });
-	const page = await launch({ images: !!args.out });
+	const page = await launch({ images: !!args.out, ...(args.phone && { width: 900, height: 420, mobile: true }) });
 	const p = { name, site, page, run: page.run, until: page.until, acceptDifferent: false };
 	page.onDialog = text => (/内容不一致/.test(text) ? p.acceptDifferent : !/是否要信任|邀请链接/.test(text));
 	// 房主实际发出的消息，用来换算“不合并广播”要多少
@@ -49,7 +51,7 @@ async function join(name, options = {}) {
 	};
 	await prepare(page, site.url, {
 		mode: "identity",
-		config: { connect_nickname: name, last_ip: `ws://127.0.0.1:${site.port}/lobby`, connect_mode: "identity", ...(args.old && { extension_十周年UI_shiliyouhua: true }) },
+		config: { connect_nickname: name, last_ip: `ws://127.0.0.1:${site.port}/lobby`, connect_mode: "identity", ...(args.style && { extension_十周年UI_newDecadeStyle: args.style }), ...(args.phone && { phonelayout: true }), ...(args.old && { extension_十周年UI_shiliyouhua: true }) },
 		modeConfig: { identity: { connect_player_number: String(args.players ?? 4), connect_observe: false, connect_choose_timeout: "10" } },
 	});
 	await page.run(`localStorage.setItem(lib.configprefix + "directstart", true); await game.promises.saveConfig("mode", "connect");`);
@@ -57,7 +59,7 @@ async function join(name, options = {}) {
 	await page.until("lib.config.mode === 'connect' && ui.ipbutton", "联机页面", 30_000);
 	await page.run("setTimeout(() => ui.ipbutton.dispatchEvent(new MouseEvent('click')), 0)");
 	await page.until("game.onlinehall && ui.rooms", "大厅");
-	// 进大厅之前的报错单独列出：原版就有“lbtn 模块在联机页加载失败”这一条
+	// 进大厅之前的报错单独列出
 	p.early = [...new Set(page.errors.splice(0))];
 	return p;
 }
@@ -120,6 +122,7 @@ try {
 		await m.run(`setTimeout(() => ui.click.connectroom.call(ui.rooms.find(r => r.key === "${room}")), 0)`);
 		await m.until("game.connectPlayers && game.online && _status.waitingForPlayer", "进入房间");
 	}
+	const lobbyClean = !(await Promise.all(everyone.map(p => p.run("return !!document.querySelector('img[src*=zhengli], img[src*=caidan], img[src*=button3], .caidanbutton, .anniubutton')")))).some(Boolean);
 	const loads = everyone.map(p => p.page.loads);
 	// 记下是谁触发了重载，平时用不到，偶发问题靠它定位
 	for (const p of everyone) await p.run(`const { reload } = game; game.reload = function () { console.debug("RELOAD " + new Error().stack + " | ws " + game.ws?.readyState + " mode " + game.ws?.mode + " linked " + game.ws?.linked); return reload.apply(this, arguments); };`);
@@ -133,6 +136,10 @@ try {
 	log("第一回合");
 
 	const result = {};
+	/** 各套皮肤的菜单按钮 */
+	const MENU = "img[src*='CD/button3.png'], img[src*=codecaidan], img[src*=hs_caidan], img[src*='CD/new_button3.png'], img[src*='shousha/button.png'], .caidanbutton";
+	/** 重连后整理手牌、菜单、手牌数、牌堆都要重新出现 */
+	const hasButtons = p => p.until(`document.querySelector("${MENU}") && ui.handcardNumber?.isConnected && document.querySelector("img[src*=zhengli], .lbtn-paixu, .lbtn-paixu1, .anniubutton")`, "按钮出现", 5000).then(() => true, () => false);
 	const reloaded = () => everyone.map((p, i) => p.page.loads - loads[i]);
 	/** 两边不断采样直到一致；一直不一致才是真的不同步 */
 	const compare = async () => {
@@ -196,6 +203,7 @@ try {
 		await member.run("_status.auto = true");
 		await sleep(5000);
 		result.同步 = await compare();
+		result.按钮回来 = await hasButtons(member);
 		result.房主看到在线 = await host.run(`return !!lib.playerOL["${seat}"].isOnline2()`);
 	} else if (scenario.startsWith("timeout")) {
 		if (scenario === "timeout") {
@@ -209,6 +217,7 @@ try {
 		await member.until(`game.online && game.me && game.players.length > 0 && ${NO_NOTICE}`, "自动返回", 30_000);
 		result.原座位 = (await member.run("return game.me.playerid")) === seat;
 		result.只重载一次 = reloaded()[1] === 1;
+		result.按钮回来 = await hasButtons(member);
 		const before = member.sent.length;
 		await answer(member); // 询问可能已经打开，要按界面的方式进入托管
 		// 画面同步还不够，要确认回来后真的能作答
@@ -237,6 +246,104 @@ try {
 		await sleep(4000);
 		result.同步 = await compare();
 		result.未重载 = reloaded().every(n => n === 0);
+	} else if (scenario === "menu") {
+		const SORT = "img[src*=zhengli], .lbtn-paixu, .lbtn-paixu1, .anniubutton:nth-child(3)";
+		const LEAVE = ".LK, .tuichu, .controls[style*=button_tc], .controls[style*=likai]", GIVEUP = ".TX, .touxiang";
+		/** 用真实鼠标点击；元素被别的东西挡住时点不到，和玩家的情况一样 */
+		const click = async (p, selector) => {
+			let at = null;
+			for (let i = 0; i < 60 && !at; i++) {
+				await sleep(250);
+				at = JSON.parse(await p.run(`const r = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.getClientRects().length)?.getBoundingClientRect(); return JSON.stringify(r ? [r.x + r.width / 2, r.y + r.height / 2] : null)`));
+			}
+			if (!at) throw new Error(`${p.name}没有出现 ${selector}`);
+			for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await p.page.send("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 });
+			await sleep(250);
+		};
+		/** 手牌少于 4 张时按钮不显示，由房主补牌，免得靠运气等 */
+		const refill = async p => {
+			await host.run(`const t = ${p === host ? "game.me" : `lib.playerOL["${seat}"]`}; const n = 6 - t.countCards("h"); if (n > 0) t.directgain(get.cards(n))`);
+			await p.until("game.me.getCards('hs').length >= 4", p.name + "手牌够 4 张", 15_000);
+		};
+		const answerBox = async (p, label) => p.run(`[...document.querySelectorAll("#lbtn-ask button")].find(b => b.textContent === "${label}").click()`);
+		const boxText = p => p.run("return document.querySelector('#lbtn-ask')?.textContent ?? ''");
+		const hand = "[...game.me.node.handcards1.childNodes].map(c => [c.cardid, c.name])";
+		result.大厅里没有按钮 = lobbyClean;
+		for (const p of [host, member]) {
+			const key = p === host ? "房主" : "成员";
+			await refill(p);
+			await sleep(1100); // 按钮每秒检查一次张数
+			if (args.out) await p.page.screenshot(path.join(out, `菜单-${args.style ?? "on"}${args.phone ? "-手机" : ""}-${key}.png`));
+			// 牌局在跑，手牌随时会变，所以多试几次，只看张数没变的那次
+			let sorted = null;
+			for (let i = 0; i < 12 && sorted === null; i++) {
+				await refill(p);
+				const before = JSON.parse(await p.run(`const box = game.me.node.handcards1; [...box.childNodes].sort(() => Math.random() - 0.5).forEach(c => box.append(c)); return JSON.stringify(${hand})`));
+				await click(p, SORT);
+				const after = JSON.parse(await p.run(`return JSON.stringify(${hand})`));
+				const ids = list => list.map(c => c[0]).sort().join();
+				if (ids(before) !== ids(after) || after.length < 3) continue;
+				const names = after.map(c => c[1]);
+				sorted = names.every((n, k) => names.indexOf(n) === k || names[k - 1] === n);
+				if (!sorted) log(key, "整理后", names.join(" "));
+			}
+			result[key + "整理手牌"] = sorted === true;
+			await click(p, MENU);
+			if (args.out) await sleep(400), await p.page.screenshot(path.join(out, `菜单打开-${args.style ?? "on"}${args.phone ? "-手机" : ""}-${key}.png`));
+			if (await p.run(`return !!document.querySelector("${GIVEUP}")`)) {
+				await click(p, GIVEUP);
+				result[key + "不能随便投降"] = /现在还不能投降/.test(await boxText(p)) && !(await p.run("return !!_status.over"));
+				await answerBox(p, "知道了");
+				await sleep(600);
+				await click(p, MENU);
+			}
+			await click(p, LEAVE);
+			const text = await boxText(p);
+			result[key + "离开前先确认"] = (p === host ? /你是房主/ : /由电脑代打/).test(text);
+			if (args.out && p === member) await p.page.screenshot(path.join(out, `离开确认-${args.style ?? "on"}.png`));
+			await answerBox(p, "取消");
+			await sleep(600);
+		}
+		result.牌堆张数一致 = await (async () => {
+			for (let i = 0; i < 40; i++) {
+				const [a, b] = await Promise.all([host, member].map(p => p.run("const n = document.querySelector('.cardRoundNumber > .cardPileNumber'); return parseInt(n?.textContent) + '|' + n?.nextSibling?.textContent")));
+				if (a === b && /[1-9]/.test(a)) return log("牌堆", a), true;
+				await sleep(150);
+			}
+			return false;
+		})();
+		result.同步 = await compare();
+		result.未重载 = reloaded().every(n => n === 0);
+		if (await member.run("return !_status.over && !game.me.isDead()")) {
+			// 引擎开放投降之后，菜单里的投降要真的有效，而且不影响别人继续
+			await host.run(`lib.playerOL["${seat}"].showGiveup()`);
+			await member.until("ui.giveup?.isConnected", "开放投降");
+			await click(member, MENU);
+			if (await member.run(`return !!document.querySelector("${GIVEUP}")`)) {
+				await click(member, GIVEUP);
+				result.投降前先确认 = /确定投降/.test(await boxText(member));
+				await answerBox(member, "投降");
+				await host.until(`lib.playerOL["${seat}"].isDead() || _status.over`, "投降生效", 30_000);
+				result.投降由房主结算 = await host.run(`return lib.playerOL["${seat}"].isDead()`);
+				await sleep(600);
+				await click(member, MENU);
+			}
+			await click(member, LEAVE);
+			if (await boxText(member)) await answerBox(member, "离开");
+			await member.until("lib.config.mode === 'connect' && ui.ipbutton", "离开后回到联机页", 30_000);
+			result.房主知道成员离开 = await host.until(`lib.playerOL["${seat}"].ws.closed`, "房主收到离开", 10_000).then(() => true, () => false);
+			result.离开后不留按钮 = !(await member.run(`return !!document.querySelector("${MENU}")`));
+			// 房主投降走的是本机流程，和成员不同
+			if (await host.run(`return !_status.over && !game.me.isDead() && !!ui.auto`)) {
+				await host.run("game.me.showGiveup()");
+				await click(host, MENU);
+				if (await host.run(`return !!document.querySelector("${GIVEUP}")`)) {
+					await click(host, GIVEUP);
+					await answerBox(host, "投降");
+					result.房主投降 = await host.until("game.me.isDead()", "房主投降生效", 20_000).then(() => true, () => false);
+				}
+			}
+		} else log("成员已阵亡，跳过投降和离开");
 	} else {
 		// 技能武将标记由房主广播，每位玩家都要看得到
 		await host.run(`game.players[1].markSkillCharacter("__test", "caocao", "测试", "内容")`);
@@ -268,13 +375,16 @@ try {
 	// 武将技能代码本身也有引用私有变量的（引擎发过来执行时报错），与界面和网络无关，只列出不算失败
 	const skill = errors.filter(e => /<anonymous>/.test(e) && /\/noname\/ai\/|\/element\/content\.js/.test(e) && !/十周年|%E5%8D%81/.test(e));
 	for (const e of new Set(skill)) log("武将技能自身的报错：", e.slice(0, 200)), errors.splice(errors.indexOf(e), errors.filter(x => x === e).length);
-	// 重载后会再次出现联机页那条已知报错
-	for (let i = errors.length - 1; i >= 0; i--) if (everyone.some(p => p.early.includes(errors[i])) || /lbtn模块加载失败/.test(errors[i])) errors.splice(i, 1);
+	// 联机时引擎捕获技能报错后会重跑同一步，连带报一条“步骤不存在”。只有确实先有技能报错才放过
+	if (skill.length) for (let i = errors.length - 1; i >= 0; i--) if (/apply was called on undefined/.test(errors[i]) && /ArrayCompiler/.test(errors[i])) log("上述报错的连带错误"), errors.splice(i, 1);
+	// 重载后会再次出现联机页的报错；按钮模块加载失败不能放过
+	for (let i = errors.length - 1; i >= 0; i--) if (everyone.some(p => p.early.includes(errors[i])) && !/模块加载失败/.test(errors[i])) errors.splice(i, 1);
+	errors.push(...new Set(everyone.flatMap(p => p.early).filter(e => /模块加载失败/.test(e))));
 	result.页面报错 = errors.length;
 	reloaded().forEach((n, i) => n && !/^(grace|timeout)/.test(scenario) && log(`${everyone[i].name} 重载了 ${n} 次；弹窗：`, everyone[i].page.dialogs.slice(-3).map(d => d.slice(0, 120)).join(" / "), "｜经过：", everyone[i].ended.slice(-12).join("\n      ")));
 	const early = new Set(everyone.flatMap(p => p.early).map(e => e.split("\n")[0]));
 	if (early.size) log("进大厅前：", [...early].join(" / ").slice(0, 300));
-	for (const e of new Set(errors)) log("报错", e.slice(0, 400));
+	for (const e of new Set(errors)) log("报错", e.slice(0, 900));
 	const bad = errors.length > 0 || Object.values(result).includes(false);
 	log(bad ? "✖" : "✔", scenario, JSON.stringify(result));
 	await finish(bad);

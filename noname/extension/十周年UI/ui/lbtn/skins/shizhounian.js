@@ -23,11 +23,11 @@ export function createShizhounianLbtnPlugin(lib, game, ui, get, ai, _status, app
 
 		initArenaReady() {
 			const self = this;
-			lib.arenaReady.push(() => {
+			self.whenArenaReady(() => {
 				self.initRoundUpdate();
 
 				// 问号按钮
-				if (self.supportedModes.includes(lib.config.mode)) {
+				if (self.supportedModes.includes(get.mode())) {
 					self.createQuestionButton();
 				}
 
@@ -53,7 +53,7 @@ export function createShizhounianLbtnPlugin(lib, game, ui, get, ai, _status, app
 				const container = ui.create.div(".popup-container", ui.window);
 				game.playAudio(`../${assetPath}shousha/label.mp3`);
 
-				const mode = lib.config.mode;
+				const mode = get.mode();
 				if (mode === "identity") {
 					const cls = self.identityTips[game.me?.identity];
 					if (cls) ui.create.div(cls, container);
@@ -156,7 +156,7 @@ export function createShizhounianLbtnPlugin(lib, game, ui, get, ai, _status, app
 				const lkBtn = ui.create.div(".LK", menuPopup);
 				lkBtn.addEventListener("click", () => {
 					game.playAudio(`../${assetPath}CD/button.mp3`);
-					window.location.reload();
+					self.leaveGame();
 				});
 
 				// 背景按钮
@@ -170,7 +170,7 @@ export function createShizhounianLbtnPlugin(lib, game, ui, get, ai, _status, app
 				const txBtn = ui.create.div(".TX", menuPopup);
 				txBtn.addEventListener("click", () => {
 					game.playAudio(`../${assetPath}CD/button.mp3`);
-					game.over();
+					self.surrender();
 				});
 
 				// 托管按钮
