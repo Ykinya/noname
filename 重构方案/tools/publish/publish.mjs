@@ -88,13 +88,15 @@ async function main() {
 	const gitRun = (args, env = {}) => spawnSync(git, ["-C", repo, ...args], { encoding: "utf8", env: { ...process.env, ...env }, maxBuffer: 1e8 });
 	const heads = branches.map(b => [b, gitRun(["rev-parse", "--verify", "-q", `refs/heads/${b}`]).stdout.trim()]);
 	if (heads.some(([, sha]) => !sha)) stop("本地缺少 main 或 refactor 分支");
-	const first = gitRun(["rev-list", "--max-parents=0", "main"]).stdout.trim().split("\n")[0];
+	// 最早的提交，用来认出网上的仓库是不是这个项目。重写过历史时，本地备份分支里还有旧的那个
+	const roots = gitRun(["rev-list", "--max-parents=0", ...(replaceHistory ? ["--all"] : ["main"])]).stdout.trim().split("\n");
 
 	const repository = `${GITHUB}/repos/${login}/${name}`, image = `${DOCKER}/v2/namespaces/${user}/repositories`;
 	let ours = false; // 仓库里已经是这个项目：公开与否是你之前自己决定的，沿用
 	const there = await request(repository, { token: tokens.github });
 	if (there.ok) {
-		const known = await request(`${repository}/commits/${first}`, { token: tokens.github });
+		let known;
+		for (const root of roots) if ((known = await request(`${repository}/commits/${root}`, { token: tokens.github })).ok) break;
 		ours = known.ok;
 		if (!there.data.private && !ours) stop(`GitHub 上已有公开仓库 ${login}/${name}，里面不是这个项目。为避免误公开，没有继续；请用 --name 换个名字`);
 		if (!known.ok && known.status !== 409) stop(`GitHub 上已有 ${login}/${name}，但里面不是这个项目。请用 --name 换个名字`); // 409：空仓库
@@ -116,12 +118,12 @@ async function main() {
 	};
 	const leases = [];
 	if (replaceHistory && there.ok) {
-		const listed = gitRun(["ls-remote", "--heads", target], online);
+		const listed = gitRun(["ls-remote", "--heads", "--tags", "--refs", target], online);
 		if (listed.status !== 0) stop(`读取网上的分支失败：\n${listed.stderr.trim()}`);
 		for (const line of listed.stdout.trim().split("\n").filter(Boolean)) {
-			const [sha, ref] = line.split("\t"), branch = ref.replace("refs/heads/", "");
-			if (!branches.includes(branch)) continue;
-			if (gitRun(["cat-file", "-e", `${sha}^{commit}`]).status !== 0) stop(`网上的 ${branch} 分支有这台电脑上没有的提交（${sha.slice(0, 7)}），替换会丢掉它，已停下`);
+			const [sha, ref] = line.split("\t"), branch = ref.replace(/^refs\/(heads|tags)\//, "");
+			if (!(ref.startsWith("refs/tags/") ? tags : branches).includes(branch)) continue;
+			if (gitRun(["cat-file", "-e", `${sha}^{commit}`]).status !== 0) stop(`网上的 ${branch} 有这台电脑上没有的提交（${sha.slice(0, 7)}），替换会丢掉它，已停下`);
 			// 推送那一刻网上若又变了，git 会拒绝
 			leases.push(`--force-with-lease=${ref}:${sha}`);
 		}

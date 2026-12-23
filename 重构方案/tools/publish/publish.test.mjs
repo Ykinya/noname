@@ -44,7 +44,7 @@ async function setup({ scopes = "repo, workflow", github = null, docker = null, 
 		if (key === "GET /github/repos/tester/noname") return state.github ? send(200, state.github) : send(404);
 		if (key === "POST /github/user/repos") return (state.github = { private: body.private }), send(201, state.github);
 		if (key === "PATCH /github/repos/tester/noname") return (state.github.private = body.private), send(200, state.github);
-		if (/^GET .*\/commits\//.test(key)) return send(state.github?.foreign ? 422 : state.github?.ours ? 200 : 409);
+		if (/^GET .*\/commits\//.test(key)) return send(state.github?.foreign ? 422 : state.github?.knows ? (key.endsWith(state.github.knows) ? 200 : 422) : state.github?.ours ? 200 : 409);
 		if (/public-key$/.test(key)) return send(200, { key_id: "1", key: sodium.to_base64(pair.publicKey, sodium.base64_variants.ORIGINAL) });
 		if (/^PUT .*\/secrets\//.test(key)) return (state.secrets[key.split("/").pop()] = sodium.to_string(sodium.crypto_box_seal_open(sodium.from_base64(body.encrypted_value, sodium.base64_variants.ORIGINAL), pair.publicKey, pair.privateKey))), send(201);
 		if (/^POST .*\/variables$/.test(key)) return state.variable ? send(409) : ((state.variable = body.value), send(201));
@@ -140,6 +140,21 @@ test("--replace-history：替换自己的旧历史；网上有别人的提交时
 		assert.equal(code, 0, output);
 		assert.match(output, /用本地的提交历史替换网上的/);
 		assert.equal(online(), mine);
+		// 连最早的提交和标签也重写（例如改作者），旧的留在本地备份分支里
+		t.g("-C", t.repo, "branch", "backup", "original");
+		const oldest = t.g("-C", t.repo, "rev-parse", "original");
+		t.state.github.knows = oldest;
+		t.g("-C", t.repo, "checkout", "-q", "main");
+		commit(t.repo, "first", "--amend", "--date=2020-01-01T00:00:00Z");
+		t.g("-C", t.repo, "tag", "-f", "original");
+		t.g("-C", t.repo, "branch", "-f", "refactor", "main");
+		assert.equal((await t.run()).code, 1, "不带参数时认不出旧仓库，应当停下");
+		const all = await t.run(["--replace-history", "--yes"]);
+		assert.equal(all.code, 0, all.output);
+		const newest = t.g("-C", t.repo, "rev-parse", "original");
+		assert.notEqual(newest, oldest);
+		assert.deepEqual(["main", "refactor", "original"].map(r => t.g("-C", t.remote, "rev-parse", r)), [newest, newest, newest]);
+		assert.doesNotMatch(t.g("-C", t.remote, "for-each-ref", "--format=%(refname)"), /backup/);
 		// 别人在网上推了新提交
 		const other = path.join(t.repo, "../other");
 		t.g("clone", "-q", "-b", "refactor", t.remote, other);
