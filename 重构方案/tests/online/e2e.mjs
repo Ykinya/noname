@@ -10,6 +10,7 @@
 //   rules     扩展检查：内容不一致时列出差异、由玩家决定；版本不够的扩展被跳过，游戏照常进入
 //   menu      十周年 UI 的整理手牌、右上角菜单（投降、离开）
 //             [--style on|off|othersOff|onlineUI|babysha|codename] [--phone 1]
+//             [--lobby wss://地址/lobby] 网页用本机的，联机走已经部署好的网关（play、menu 可用）
 //   play      不断线，打完若干回合，比较每位玩家看到的局面，并统计流量
 import fs from "node:fs";
 import os from "node:os";
@@ -38,6 +39,7 @@ async function join(name, options = {}) {
 	// 房主实际发出的消息，用来换算“不合并广播”要多少
 	p.sent = [];
 	await page.send("Network.enable");
+	if (args.lobby) await page.send("Security.setIgnoreCertificateErrors", { ignore: true });
 	p.ended = [];
 	p.frames = [];
 	page.onEvent = m => {
@@ -51,7 +53,7 @@ async function join(name, options = {}) {
 	};
 	await prepare(page, site.url, {
 		mode: "identity",
-		config: { connect_nickname: name, last_ip: `ws://127.0.0.1:${site.port}/lobby`, connect_mode: "identity", ...(args.style && { extension_十周年UI_newDecadeStyle: args.style }), ...(args.phone && { phonelayout: true }), ...(args.old && { extension_十周年UI_shiliyouhua: true }) },
+		config: { connect_nickname: name, last_ip: args.lobby ?? `ws://127.0.0.1:${site.port}/lobby`, connect_mode: "identity", ...(args.style && { extension_十周年UI_newDecadeStyle: args.style }), ...(args.phone && { phonelayout: true }), ...(args.old && { extension_十周年UI_shiliyouhua: true }) },
 		modeConfig: { identity: { connect_player_number: String(args.players ?? 4), connect_observe: false, connect_choose_timeout: "10" } },
 	});
 	await page.run(`localStorage.setItem(lib.configprefix + "directstart", true); await game.promises.saveConfig("mode", "connect");`);

@@ -81,6 +81,7 @@ export async function launch({ width = 1280, height = 720, mobile = false, image
 		return result.result.value;
 	};
 	page.until = async (condition, what, timeout = 20_000) => {
+		timeout *= Number(process.env.BROWSER_PATIENCE) || 1; // 测远处的服务器时，加载本来就慢，按倍数放宽
 		const start = Date.now();
 		for (;;) {
 			const value = await page.run(`return !!(${condition})`).catch(() => false); // 页面正在跳转时会失败
