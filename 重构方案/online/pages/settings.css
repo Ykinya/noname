@@ -493,6 +493,43 @@
 	font-size: 16px;
 }
 
+/* 选将数量：减、数字、加 */
+#window .ng-full .ng-stepper {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-left: auto;
+}
+#window .ng-full .ng-stepper .ng-btn {
+	min-width: 34px;
+	min-height: 32px;
+	padding: 0;
+	font: 20px/28px var(--ng-text);
+}
+#window .ng-full .ng-stepper .ng-btn:disabled {
+	opacity: 0.4;
+}
+#window .ng-full .right.pane .ng-stepper input.ng-number {
+	box-sizing: border-box;
+	width: 52px;
+	min-height: 32px;
+	padding: 0;
+	text-align: center;
+	appearance: textfield;
+	-moz-appearance: textfield;
+	user-select: text;
+	-webkit-user-select: text;
+}
+#window .ng-full .ng-stepper input.ng-number::-webkit-inner-spin-button {
+	display: none;
+}
+@media (pointer: coarse) {
+	#window .ng-full .ng-stepper .ng-btn {
+		min-width: 42px;
+		min-height: 42px;
+	}
+}
+
 /* 开始 / 应用：引擎原来是写着“启”字的圆按钮 */
 #window .ng-full > .menu.main .menu-content div.menubutton.round {
 	left: auto;

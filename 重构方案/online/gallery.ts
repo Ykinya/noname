@@ -2,6 +2,7 @@
  * 图鉴：全部武将和卡牌，大图下面直接列出技能或效果，太长的收起，鼠标放上去看全文，点开看大图。
  * 也用来选头像。模式选择页还没载入武将包，这时从刚下载的原始数据里取。
  */
+import { STAND_INS } from "./portraits.ts";
 interface Engine {
 	lib: any;
 	game: any;
@@ -94,6 +95,7 @@ function characters(): Item[] {
 
 /** 与引擎的 setBackground 规则一致：先看有没有指定图片，再按名字取 */
 function portrait(id: string, info: any): string {
+	if (STAND_INS[id]) return `${engine.lib.assetURL}image/character/${STAND_INS[id]}.jpg`;
 	const { lib } = engine, marks: string[] = Array.isArray(info) ? (info[4] ?? []) : [...(info.img ? ["img:" + info.img] : []), ...(info.trashBin ?? [])];
 	for (const mark of marks) {
 		if (typeof mark !== "string") continue;

@@ -9,7 +9,6 @@ const [device = "desktop", out] = process.argv.slice(2), mobile = device === "ph
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1), ...a);
 const accounts = createAccounts(":memory:");
-accounts.saveSettings({ autoLobby: false });
 const users = [];
 for (const name of ["liubei", "guanyu"]) users.push(await accounts.createUser(name, "peach-pass"));
 accounts.saveProfile(users[0].id, { connect_nickname: "刘备", connect_avatar: "re_liubei", show_splash: "always" });

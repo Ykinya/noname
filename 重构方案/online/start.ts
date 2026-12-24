@@ -15,7 +15,6 @@ interface Account {
 	onlineKey: string;
 	profile: Record<string, unknown>;
 	lobbyUrl: string;
-	autoLobby: boolean;
 	trustLobby: boolean;
 }
 
@@ -193,7 +192,10 @@ async function start(): Promise<boolean> {
 	for (const [key, value] of Object.entries(defaults)) if ((await wait(store.get(key))) === undefined) store.put(value, key);
 
 	const lobby = account?.lobbyUrl || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${lobbyPath}`;
-	if (account || !lastIp) store.put(lobby, "last_ip");
+	// 联机地址沿用最近连过的那个。还没连过，或记着的是本站以前的默认地址，就换成现在的
+	const siteLobby = localStorage.getItem("noname_lobby_default");
+	if (!lastIp || lastIp === siteLobby || (account && siteLobby === null)) store.put(lobby, "last_ip");
+	localStorage.setItem("noname_lobby_default", lobby);
 	// 第一次来的玩家还没有背景设置：默认用“星梦”。自己选过的（包括选了“默认”）不改
 	if (background === undefined) store.put(DEFAULT_BACKGROUND, "image_background");
 	// 引擎先按这一项显示背景，再读设置
@@ -203,8 +205,10 @@ async function start(): Promise<boolean> {
 		store.put(true, "touchscreen");
 		if (/iphone|android/.test(agent)) store.put(true, "phonelayout");
 	}
-	// 接受好友邀请时，不管有没有打开“自动进大厅”都要先到大厅
-	if ((account?.autoLobby || (account && sessionStorage.getItem("noname_join_room"))) && !safe) {
+	// 打开网址总是先到主界面；只有接受了好友邀请才直接进大厅
+	sessionStorage.setItem("noname_return_to_mode_select", "true");
+	if (account && sessionStorage.getItem("noname_join_room") && !safe) {
+		sessionStorage.removeItem("noname_return_to_mode_select");
 		// 直接进联机模式并自动连接（mode/connect.js 的补丁 E4）
 		store.put("connect", "mode");
 		localStorage.setItem(PREFIX + "directstart", "true");

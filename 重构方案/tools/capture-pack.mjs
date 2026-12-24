@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createAccounts } from "../online/accounts.ts";
 import { createGateway } from "../online/gateway.ts";
-import { launch, prepare } from "../tests/lib/browser.mjs";
+import { enterHall, launch, prepare } from "../tests/lib/browser.mjs";
 import { createSite } from "../tests/lib/site.mjs";
 
 const code = path.resolve(import.meta.dirname, "../../noname"), media = process.env.GAME_DIR;
@@ -27,7 +27,7 @@ await Promise.all([
 		await page.send("Network.enable");
 		await page.send("Network.setCookie", { name: "noname_session", value: token, url: site.url });
 		await page.goto(site.url + "/");
-		await page.until("game.onlinehall && ui.rooms", "大厅", 40_000);
+		await enterHall(page);
 		await sleep(3000);
 	}),
 	// 打一会儿身份局

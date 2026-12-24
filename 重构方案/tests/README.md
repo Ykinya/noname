@@ -26,6 +26,10 @@ npm ci --prefix "D:\claude-work\重构方案\online"
 | 账号：注册、换设备载入、换账号不串、重置、后台 | `node tests/online/accounts.mjs 截图目录` | 30 秒 |
 | 大厅、好友、邀请进房、聊天、牌局按钮（`desktop` `wide` `phone`） | `node tests/online/social.mjs desktop 截图目录` | 35 秒 |
 | 技能栏分主动和被动，六套皮肤 | `node tests/visual/skillbar.mjs on phone 截图目录` | 20 秒 |
+| 主界面按钮、联机地址、问题反馈、单机手气卡（`desktop` `phone`） | `node tests/online/shell.mjs desktop 截图目录` | 35 秒 |
+| 联机 19 种玩法的候选武将数和手气卡，每次一种（名单见文件开头）；最后一项是选将数量 | `node tests/online/modes.mjs identity 截图目录 50` | 40 秒 |
+| 单机各模式的选将数量，每次一种 | `node tests/visual/choices.mjs identity 50 截图目录` | 20 秒 |
+| 牌桌操作：拖牌、装备按钮、技能详情、结算框，六套皮肤（`desktop` `wide` `phone`） | `node tests/visual/table.mjs on desktop 截图目录` | 35 秒 |
 | 代码缓存：不重复下载、更新后换新、装不上时照常 | `node tests/online/cache.mjs` | 25 秒 |
 | 设置界面（`desktop` `phone` `portrait`） | `node tests/visual/settings.mjs phone 截图目录` | 15 秒 |
 | 六套皮肤的按钮：点得到、不重叠、够大 | `node tests/visual/buttons.mjs on phone 截图目录` | 20 秒 |

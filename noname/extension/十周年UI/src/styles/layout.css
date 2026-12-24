@@ -813,3 +813,56 @@ body[data-style="babysha"] #arena[data-long-level="five"] > .player > .wei {
 #arena[data-player-mark-on-top="on"] > .player > .dui-marks {
 	z-index: 120 !important;
 }
+
+/* ── 拖动手牌（features/cardDrag.js） ── */
+.hand-cards > .handcards > .card,
+#handcards2 > .handcards > .card {
+	touch-action: none;
+}
+
+/* 牌多到要横向滚动时，左右滑留给滚动 */
+.hand-cards.scrollh > .handcards > .card {
+	touch-action: pan-x;
+}
+
+.hand-cards > .handcards > .card.dui-dragging,
+#handcards2 > .handcards > .card.dui-dragging {
+	z-index: 99;
+	transition: none !important;
+	pointer-events: none;
+	filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.6));
+}
+
+/* 拖着牌时，手牌区要盖在武将和对话框上面 */
+#arena > .hand-wrap:has(.dui-dragging) {
+	z-index: 20 !important;
+}
+
+.hand-cards.dui-drag-open {
+	overflow: visible !important;
+}
+
+#arena > .player.dui-drag-target {
+	outline: 3px solid #ffd76a;
+	outline-offset: 2px;
+	filter: brightness(1.15);
+}
+
+.dui-drag-tip {
+	position: fixed;
+	z-index: 99999;
+	padding: 4px 14px;
+	border: 1px solid #a98c5b;
+	border-radius: 4px;
+	background: rgba(30, 20, 12, 0.92);
+	color: #ffe9b0;
+	font: 18px/1.5 "yuanli", sans-serif;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translate(-50%, calc(-100% - 66px));
+}
+
+.dui-drag-tip.bad {
+	border-color: #a04a3a;
+	color: #ffab94;
+}

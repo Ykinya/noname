@@ -324,7 +324,8 @@ export class SkillButtonTooltip {
 		this.currentButton = button;
 
 		this.showTimeout = setTimeout(() => {
-			if (this.currentButton !== button) return;
+			// 技能栏会重建按钮：按钮没了就不再显示，否则会停在左上角收不掉
+			if (this.currentButton !== button || !button.isConnected) return;
 
 			const tooltip = this.createTooltip();
 
@@ -342,6 +343,8 @@ export class SkillButtonTooltip {
 			requestAnimationFrame(() => {
 				this.positionTooltip(tooltip, button);
 			});
+			clearInterval(this.watch);
+			this.watch = setInterval(() => button.isConnected || this.hide(), 200);
 		}, this.showDelay);
 	}
 
@@ -377,6 +380,7 @@ export class SkillButtonTooltip {
 	 * 隐藏提示框
 	 */
 	hide() {
+		clearInterval(this.watch);
 		clearTimeout(this.showTimeout);
 
 		if (!this.tooltip) {
@@ -414,9 +418,7 @@ export class SkillButtonTooltip {
 			self.show(button, skillName, player);
 		});
 
-		button.addEventListener("mouseleave", function () {
-			self.hide();
-		});
+		for (const type of ["mouseleave", "click", "touchend"]) button.addEventListener(type, () => self.hide());
 
 		button.dataset.tooltipAttached = "true";
 	}

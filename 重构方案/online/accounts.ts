@@ -33,14 +33,19 @@ export interface User {
 	lastLogin: number | null;
 }
 
+/** 反馈里的一张图：第几张、格式、大小 */
+export interface FeedbackImage {
+	n: number;
+	type: string;
+	size: number;
+}
+
 /** 后台可以改的设置和默认值 */
 export const DEFAULT_SETTINGS = {
 	/** invite：凭邀请码注册；open：谁都能注册；closed：只能由管理员创建 */
 	registration: "invite" as "invite" | "open" | "closed",
 	/** 联机大厅地址，留空就是本站自带的大厅 */
 	lobbyUrl: "",
-	/** 登录后直接进联机大厅 */
-	autoLobby: true,
 	/** 不再逐台设备询问是否信任大厅。房主发来的代码会直接运行，所以默认不开 */
 	trustLobby: false,
 	/** 新账号的初始设置 */
@@ -53,7 +58,6 @@ export type Settings = typeof DEFAULT_SETTINGS;
 const validate: { [K in keyof Settings]: (value: any) => boolean } = {
 	registration: v => ["invite", "open", "closed"].includes(v),
 	lobbyUrl: v => typeof v === "string" && (v === "" || (/^wss?:\/\/[^\s"'<>]+$/.test(v) && v.length <= 300)),
-	autoLobby: v => typeof v === "boolean",
 	trustLobby: v => typeof v === "boolean",
 	defaultBackground: v => typeof v === "string" && /^[\w-]{0,60}$/.test(v),
 	notice: v => typeof v === "string" && v.length <= 500,
@@ -75,6 +79,7 @@ export function createAccounts(file: string, { now = Date.now } = {}) {
 		CREATE TABLE IF NOT EXISTS invites (code TEXT PRIMARY KEY, uses_left INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
 		CREATE TABLE IF NOT EXISTS friends (a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, accepted INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, PRIMARY KEY (a, b));
 		CREATE INDEX IF NOT EXISTS friends_b ON friends(b);
+		CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, name TEXT NOT NULL, text TEXT NOT NULL, context TEXT NOT NULL, images TEXT NOT NULL DEFAULT '[]', done INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
 		CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 	`);
 	const sql = (text: string) => db.prepare(text);
@@ -295,6 +300,29 @@ export function createAccounts(file: string, { now = Date.now } = {}) {
 	/** 删除好友、拒绝申请、撤回申请都是它 */
 	const removeFriend = (userId: number, other: number) => void sql("DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)").run(userId, other, other, userId);
 
+	// ── 问题反馈：文字在库里，图片是单独的文件（accounts-http.ts） ──
+	const MAX_FEEDBACK_TEXT = 10_000, FEEDBACK_PER_DAY = 30, MAX_FEEDBACK_BYTES = 1024 ** 3;
+	const publicFeedback = (r: any) => ({ id: r.id as number, userId: r.user_id as number | null, name: r.name as string, text: r.text as string, context: JSON.parse(r.context) as Record<string, string>, images: JSON.parse(r.images) as FeedbackImage[], done: !!r.done, createdAt: r.created_at as number });
+	const feedback = () => (sql("SELECT * FROM feedback ORDER BY done, id DESC LIMIT 300").all() as any[]).map(publicFeedback);
+	const feedbackById = (id: number) => {
+		const row = sql("SELECT * FROM feedback WHERE id = ?").get(id);
+		return row ? publicFeedback(row) : null;
+	};
+	const feedbackBytes = () => (sql("SELECT images FROM feedback").all() as any[]).flatMap(r => JSON.parse(r.images) as FeedbackImage[]).reduce((sum, i) => sum + i.size, 0);
+	function addFeedback(user: User, text: unknown, context: unknown): number {
+		if (typeof text !== "string" || text.length > MAX_FEEDBACK_TEXT) throw new AccountError(`文字最多 ${MAX_FEEDBACK_TEXT} 个`, 413);
+		if ((sql("SELECT COUNT(*) AS n FROM feedback WHERE user_id = ? AND created_at > ?").get(user.id, now() - DAY) as any).n >= FEEDBACK_PER_DAY) throw new AccountError("今天提交得太多了，请明天再来", 429);
+		if (feedbackBytes() >= MAX_FEEDBACK_BYTES) throw new AccountError("反馈存满了，请告诉管理员清理", 507);
+		const kept = Object.fromEntries(Object.entries(context && typeof context === "object" ? context : {}).slice(0, 12).filter(([, v]) => v !== "" && v != null).map(([k, v]) => [k.slice(0, 20), String(v).slice(0, 2200)]));
+		return Number(sql("INSERT INTO feedback (user_id, name, text, context, created_at) VALUES (?, ?, ?, ?, ?)").run(user.id, user.name, text.trim(), JSON.stringify(kept), now()).lastInsertRowid);
+	}
+	function addFeedbackImage(id: number, image: FeedbackImage) {
+		const images = [...(feedbackById(id)?.images ?? []).filter(i => i.n !== image.n), image].sort((a, b) => a.n - b.n);
+		sql("UPDATE feedback SET images = ? WHERE id = ?").run(JSON.stringify(images), id);
+	}
+	const markFeedback = (id: number, done: boolean) => void sql("UPDATE feedback SET done = ? WHERE id = ?").run(done ? 1 : 0, id);
+	const deleteFeedback = (id: number) => void sql("DELETE FROM feedback WHERE id = ?").run(id);
+
 	// ── 后台 ──
 	function settings(): Settings {
 		const result: any = { ...DEFAULT_SETTINGS };
@@ -350,6 +378,7 @@ export function createAccounts(file: string, { now = Date.now } = {}) {
 		/** 联机身份：同一账号在任何设备上都一样，别人推不出来 */
 		onlineKey: (userId: number) => createHmac("sha256", secret!).update(`online:${userId}`).digest("base64url"),
 		profile, saveProfile, resetProfile, publicProfile, friends, areFriends, addFriend, acceptFriend, removeFriend, settings, saveSettings, users, updateUser, deleteUser, invites, createInvite, deleteInvite,
+		feedback, feedbackById, feedbackBytes, addFeedback, addFeedbackImage, markFeedback, deleteFeedback,
 		findUser: (name: string) => {
 			const row = q.byName.get(cleanName(name).toLowerCase());
 			return row ? publicUser(row) : null;

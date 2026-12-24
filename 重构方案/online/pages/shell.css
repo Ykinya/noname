@@ -1,0 +1,242 @@
+/* 左上角“主界面”、右上角“？”、问题反馈 */
+.ng-home-button {
+	position: absolute;
+	top: 8px;
+	left: max(8px, env(safe-area-inset-left));
+	z-index: 45;
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	box-sizing: border-box;
+	height: 40px;
+	padding: 0 12px 0 9px;
+	border: 1px solid var(--ng-gold);
+	border-radius: 4px;
+	background: linear-gradient(180deg, #6d4524, #2c190d);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 231, 178, 0.35);
+	color: var(--ng-gold-light);
+	font: 19px/1 var(--ng-font);
+	cursor: pointer;
+}
+.ng-home-button:hover,
+.ng-help-button:hover {
+	filter: brightness(1.2);
+}
+:is(.ng-home-button, .ng-help-button, .ng-address-button):focus-visible {
+	outline: 2px solid var(--ng-gold-light);
+	outline-offset: 2px;
+}
+/* 左边的工具条给它让位 */
+#window.ng-has-home #system1 {
+	margin-left: calc(112px + env(safe-area-inset-left));
+}
+/* 设置页占满屏幕时按钮仍在上面，标题往右让 */
+#window.ng-has-home .ng-settings-title {
+	padding-left: 106px;
+}
+.ng-settings-title small {
+	margin-left: 14px;
+	color: var(--ng-muted);
+	font: 14px var(--ng-text);
+	letter-spacing: 0;
+}
+.config.ng-gone {
+	display: none !important;
+}
+.ng-help-button {
+	position: absolute;
+	top: 58px;
+	right: max(12px, env(safe-area-inset-right));
+	z-index: 23;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+.ng-help-button[hidden] {
+	display: none;
+}
+.ng-help-button img {
+	width: 100%;
+	height: 100%;
+	filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
+}
+#noname-home > .ng-help-button {
+	top: max(24px, env(safe-area-inset-top));
+	right: max(4vw, env(safe-area-inset-right));
+}
+.ng-address-button {
+	z-index: 1;
+	grid-area: a;
+	align-self: start;
+	justify-self: end;
+	margin: 12px;
+	padding: 6px 12px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 4px;
+	background: rgba(23, 15, 10, 0.78);
+	color: var(--ng-gold-light);
+	font: 16px var(--ng-text);
+	cursor: pointer;
+}
+.ng-hint {
+	margin: 0;
+	color: var(--ng-muted);
+	font: 14px/1.6 var(--ng-text);
+	text-align: left;
+}
+:is(.ng-address, #noname-ask) div {
+	position: relative;
+}
+#noname-ask p {
+	margin: 0;
+	font: 18px/1.6 var(--ng-text);
+}
+#noname-feedback .ng-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+}
+.ng-history {
+	display: grid;
+	gap: 6px;
+	max-height: 200px;
+	overflow: auto;
+}
+.ng-history button {
+	min-height: 40px;
+	padding: 6px 12px;
+	overflow: hidden;
+	border: 1px solid rgba(125, 90, 43, 0.6);
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.3);
+	color: var(--ng-paper);
+	font: 15px var(--ng-text);
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+#noname-feedback {
+	box-sizing: border-box;
+	width: min(620px, calc(100vw - 24px));
+	max-height: calc(100dvh - 24px);
+	padding: 20px;
+	overflow: auto;
+	text-align: left;
+}
+#noname-feedback::backdrop {
+	background: rgba(0, 0, 0, 0.65);
+}
+#noname-feedback form {
+	display: grid;
+	gap: 10px;
+}
+#noname-feedback :is(h2, p) {
+	margin: 0;
+}
+#noname-feedback div {
+	position: relative;
+}
+#noname-feedback textarea {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 90px;
+	padding: 10px 12px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.45);
+	color: var(--ng-paper);
+	font: 16px/1.6 var(--ng-text);
+	resize: vertical;
+	user-select: text;
+	-webkit-user-select: text;
+}
+#noname-feedback small {
+	color: var(--ng-muted);
+	font: 13px var(--ng-text);
+	text-align: right;
+}
+.ng-shots {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.ng-shots figure {
+	position: relative;
+	margin: 0;
+}
+.ng-shots img,
+.ng-shot-add {
+	box-sizing: border-box;
+	width: 92px;
+	height: 92px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 4px;
+	object-fit: cover;
+}
+.ng-shot-add {
+	border-style: dashed;
+	background: rgba(0, 0, 0, 0.3);
+	color: var(--ng-gold-light);
+	font: 16px var(--ng-text);
+	cursor: pointer;
+}
+.ng-shots figure button {
+	position: absolute;
+	top: -8px;
+	right: -8px;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 1px solid var(--ng-gold);
+	border-radius: 50%;
+	background: var(--ng-red);
+	color: #fff;
+	font: 18px/1 var(--ng-text);
+	cursor: pointer;
+}
+@media (max-width: 600px), (max-height: 480px) {
+	#noname-home-button {
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		justify-content: center;
+	}
+	#noname-home-button span {
+		display: none;
+	}
+	#window.ng-has-home #system1 {
+		margin-left: calc(54px + env(safe-area-inset-left));
+	}
+	#window.ng-has-home .ng-settings-title {
+		padding-left: 46px;
+	}
+	.ng-settings-title small {
+		display: none;
+	}
+	#noname-home > .ng-help-button {
+		top: 14px;
+	}
+	/* 右下角的按钮这时在第一行右边，给问号让位 */
+	#noname-home > .ng-dock {
+		margin-right: 62px;
+	}
+}
+@media (orientation: portrait) and (pointer: coarse) {
+	:is(#noname-home-button, #window > .ng-help-button) {
+		zoom: 2;
+	}
+	#noname-home > .ng-dock {
+		margin-right: 0;
+	}
+}
+/* 手机上，手杀皮肤的左上角是身份提示：按钮放到它下面。设置页打开时回到角上 */
+@media (max-height: 480px) {
+	body:has(> img[src$='uibutton/shenfen.png']) #window:not(:has(> .ng-full:not(.hidden))) #noname-home-button {
+		top: 66px;
+	}
+}

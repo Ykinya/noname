@@ -42,7 +42,12 @@ const open = async (options = {}) => {
 		await page.fill({ name, password });
 		await page.js("document.getElementById('submit').click()");
 	};
-	page.hall = () => page.until("game.onlinehall && ui.rooms", "自动进大厅", 40_000);
+	page.home = () => page.wait("document.querySelectorAll('#noname-home .ng-mode').length >= 11", "主界面", 40_000);
+	page.hall = async () => {
+		await page.home();
+		await page.js("document.querySelector('#noname-home [data-mode=connect]').click()");
+		await page.until("game.onlinehall && ui.rooms", "进大厅", 40_000);
+	};
 	return page;
 };
 const phone = { width: 390, height: 844, mobile: true };
@@ -80,10 +85,10 @@ try {
 	result.邀请码不对注册不了 = accounts.users().length === 1;
 	await register(code);
 	await first.hall();
-	result.注册后自动进大厅 = true;
+	result.注册后先到主界面再进大厅 = true;
 	result.只问一次是否信任 = first.dialogs.filter(d => /是否要信任/.test(d)).length === 1 && !first.dialogs.some(d => /邀请链接/.test(d));
 	result.昵称是账号名 = (await first.run("return get.connectNickname()")) === "赵子龙";
-	await first.shot("自动进入大厅");
+	await first.shot("进入大厅");
 	log("注册并进大厅");
 
 	// ── 游戏里的账号页、开房界面 ──
@@ -145,12 +150,17 @@ try {
 	result.重置后不再载入旧设置 = (await second.run("return lib.config.connect_nickname")) === "路人甲";
 	log("重置");
 
-	// ── 后台改大厅、停用账号 ──
-	await admin.js("(document.querySelector('#lobby [name=autoLobby]').checked = false, document.querySelector('#lobby button').click())");
+	// ── 后台改大厅地址：用默认地址的玩家跟着换；停用账号 ──
+	await admin.js("(document.querySelector('#lobby [name=lobbyUrl]').value = 'wss://example.test/other', document.querySelector('#lobby button').click())");
 	await sleep(700);
 	await second.goto(site.url);
-	await second.until("document.querySelector('#splash')", "停在模式选择");
-	result.可关闭自动进大厅 = await second.run("return !game.onlinehall && lib.config.last_ip.endsWith('/lobby')");
+	await second.home();
+	result.后台改地址后跟着换 = await second.run("return !game.onlinehall && lib.config.last_ip === 'wss://example.test/other'");
+	await second.run("game.saveConfig('last_ip', 'wss://example.test/mine')");
+	await second.goto(site.url);
+	await second.home();
+	result.自己连过的地址不被改掉 = await second.run("return lib.config.last_ip === 'wss://example.test/mine'");
+	accounts.saveSettings({ lobbyUrl: "" });
 	accounts.updateUser(accounts.findUser("路人甲").id, { disabled: true });
 	await second.goto(site.url);
 	await second.wait("location.pathname === '/login'", "停用后要重新登录");

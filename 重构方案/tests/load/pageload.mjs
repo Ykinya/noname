@@ -7,7 +7,7 @@ import net from "node:net";
 import path from "node:path";
 import { createAccounts } from "../../online/accounts.ts";
 import { createGateway } from "../../online/gateway.ts";
-import { launch } from "../lib/browser.mjs";
+import { enterHall, launch } from "../lib/browser.mjs";
 import { createSite } from "../lib/site.mjs";
 
 const [release, ...rest] = process.argv.slice(2);
@@ -55,7 +55,7 @@ const visit = async (name, action) => {
 	bytes = 0;
 	const begin = Date.now();
 	await action();
-	await page.until("game.onlinehall && ui.rooms", "进大厅", 90_000);
+	await enterHall(page, 90_000);
 	const seconds = (Date.now() - begin) / 1000, MB = bytes / 1048576, kinds = {};
 	for (const p of site.log) kinds[kind(p)] = (kinds[kind(p)] ?? 0) + 1;
 	if (args.list) console.log([...new Set(site.log)].join("\n"));

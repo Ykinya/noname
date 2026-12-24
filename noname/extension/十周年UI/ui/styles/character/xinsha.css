@@ -146,8 +146,8 @@
 .xinsha-character-dialog {
 	position: absolute;
 	background-size: 100% 100%;
-	width: 60%;
-	height: 62%;
+	width: 80%;
+	height: 82%;
 	left: 50%;
 	top: 50%;
 	transform: translate(-50%, -50%);
@@ -344,7 +344,7 @@
 	line-height: 1em;
 	margin-top: -35px;
 	margin-left: 75px !important;
-	width: 300px;
+	width: calc(100% - 85px);
 }
 
 .xinsha-character-dialog > div.right .xskill > div[data-color] {

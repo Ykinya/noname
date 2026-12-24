@@ -18,7 +18,6 @@ try {
 	await wait(IN_GAME, "首次进入");
 	await wait(`!localStorage.getItem("noname_boot_pending")`, "进入后清除标记");
 	result.首次直接进入 = true;
-	result.扩展已启用 = await evaluate("!!window.decadeUI");
 	const background = () => evaluate("document.querySelector('.background')?.style.backgroundImage ?? ''");
 	result.首次进入背景是星梦 = /planetarian_bg/.test(await background());
 
@@ -34,13 +33,23 @@ try {
 		result["保留玩家选的 " + choice] = expected.test(await background());
 	}
 
+	// 扩展要进了模式才看得出有没有启用
+	const play = async () => {
+		await wait("document.querySelector('#noname-home [data-mode=identity]')", "主界面");
+		await evaluate("document.querySelector('#noname-home [data-mode=identity]').click()");
+		await wait("document.querySelector('#arena .player')", "开局");
+		await sleep(1500);
+	};
+	await play();
+	result.扩展已启用 = await evaluate("!!window.decadeUI");
+
 	await evaluate(`localStorage.setItem("noname_boot_pending", "1")`);
 	await page.goto(`${site.url}/start`);
 	await wait(`document.querySelectorAll("button").length === 2`, "出现选择");
 	result.选项 = await evaluate(`[...document.querySelectorAll("button")].map(b => b.textContent).join(" / ")`);
 	await evaluate(`[...document.querySelectorAll("button")].find(b => /安全模式/.test(b.textContent)).click()`);
 	await wait(IN_GAME, "安全模式进入");
-	await sleep(1500);
+	await play();
 	result.扩展已停用 = !(await evaluate("!!window.decadeUI"));
 	await wait(`!localStorage.getItem("noname_boot_pending")`, "再次清除标记");
 	bad = Object.values(result).includes(false) ? 1 : 0;

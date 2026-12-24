@@ -348,9 +348,18 @@
 	position: absolute;
 	left: 178px;
 	bottom: 124px;
-	z-index: 7;
+	z-index: 7 !important;
 	display: none;
 	gap: 8px;
+}
+/* 这三套皮肤的装备栏更靠右 */
+#arena:is([data-new-decade-style="onlineUI"], [data-new-decade-style="babysha"], [data-new-decade-style="codename"]) > #noname-hand-tools {
+	left: 256px;
+}
+/* 战棋的“结束回合”在左下角 */
+#arena.chess > #noname-hand-tools#noname-hand-tools {
+	left: auto;
+	right: 240px;
 }
 #noname-hand-tools.shown {
 	display: flex;
@@ -384,7 +393,7 @@ body:has(#noname-hand-tools.shown) img:is([src$="uibutton/zhengli.png"], [src$="
 	display: none !important;
 }
 @media (pointer: coarse), (max-height: 480px) {
-	#noname-hand-tools {
+	#arena > #noname-hand-tools#noname-hand-tools {
 		left: 270px;
 		bottom: 122px;
 	}
@@ -553,4 +562,97 @@ body:has(#noname-hand-tools.shown) img:is([src$="uibutton/zhengli.png"], [src$="
 		height: 52px;
 		line-height: 30px;
 	}
+}
+
+/* ── 候选武将多时（联机每人 30 个），选将框放大。高的屏幕上让出上排座位 ── */
+#window #arena > .dialog:not(.popped):has(.buttons > .button.character:nth-child(13)) {
+	top: 56px !important;
+	bottom: 84px !important;
+	left: 13% !important;
+	z-index: 6;
+	box-sizing: border-box;
+	width: 74% !important;
+	height: auto !important;
+	border: 1px solid rgba(211, 173, 104, 0.6);
+	border-radius: 6px;
+	background: rgba(23, 15, 10, 0.86) !important;
+}
+@media (min-height: 800px) {
+	#window #arena > .dialog:not(.popped):has(.buttons > .button.character:nth-child(13)) {
+		top: 24% !important;
+	}
+}
+/* 倒计时别被选将框挡住 */
+#window #arena:has(> .dialog:not(.popped) .buttons > .button.character:nth-child(13)) > :is(#timer, .timer) {
+	z-index: 7 !important;
+}
+
+/* ── 结算：战绩表放在屏幕正中，字随屏幕大小变化；“重新开始”等按钮在它下面 ── */
+#window #arena > .dialog.dialog:not(.popped):has(> .content-container > .content > table td:nth-child(7)) {
+	--ng-score: clamp(15px, min(2.5vh, 1.7vw), 26px);
+	/* 按整个屏幕居中，不是牌桌：牌桌上下留的边不一样 */
+	position: fixed;
+	top: 50% !important;
+	bottom: auto !important;
+	left: 50% !important;
+	right: auto !important;
+	z-index: 12;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	width: min(calc(var(--ng-score) * 48), 94%) !important;
+	height: auto !important;
+	max-height: calc(100% - 140px);
+	margin: 0 !important;
+	transform: translate(-50%, -50%) !important;
+	border: 1px solid rgba(211, 173, 104, 0.6);
+	border-radius: 8px;
+	background: rgba(23, 15, 10, 0.88) !important;
+	box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+#window #arena > .dialog:not(.popped):has(> .content-container > .content > table td:nth-child(7)) > .content-container {
+	position: relative;
+	top: 0;
+	height: auto !important;
+	flex: 0 1 auto;
+	min-height: 0;
+	overflow: hidden auto;
+}
+#window #arena > .dialog:not(.popped) > .content-container > .content:has(> table td:nth-child(7)) {
+	position: relative;
+	height: auto;
+	padding: calc(var(--ng-score) * 0.6) calc(var(--ng-score) * 1.2) calc(var(--ng-score) * 0.8);
+	box-sizing: border-box;
+	width: 100%;
+	color: var(--ng-paper);
+	font-size: var(--ng-score);
+}
+#window #arena > .dialog:not(.popped) > .content-container > .content:has(> table td:nth-child(7)) > .caption {
+	padding: 0 0 calc(var(--ng-score) * 0.3);
+	color: var(--ng-gold-light);
+	font: calc(var(--ng-score) * 1.7) / 1.4 var(--ng-font);
+}
+#window #arena > .dialog:not(.popped) > .content-container > .content > table:has(td:nth-child(7)) {
+	width: 100%;
+	margin: 0;
+	table-layout: fixed;
+	border-collapse: collapse;
+	font-size: var(--ng-score);
+	line-height: 1.75;
+}
+#window #arena > .dialog:not(.popped) > .content-container > .content > table:has(td:nth-child(7)) td {
+	padding: 0;
+	text-align: center;
+	white-space: nowrap;
+}
+#window #arena > .dialog:not(.popped) > .content-container > .content > table:has(td:nth-child(7)) td:first-child {
+	width: 24%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#window #arena > .dialog:not(.popped) > .content-container > .content:has(> table td:nth-child(7)) > .placeholder {
+	height: calc(var(--ng-score) * 0.5);
+}
+#window #arena > .dialog:not(.popped) > .content-container > .content > table:has(td:nth-child(7)) img {
+	width: 1.1em !important;
 }

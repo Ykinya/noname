@@ -2,11 +2,18 @@
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { once } from "node:events";
 import path from "node:path";
 import { AccountError, type Accounts, type User } from "./accounts.ts";
 
 const COOKIE = "noname_session";
 const MAX_BODY = 1024 * 1024;
+const MAX_IMAGE = 20 * 1024 * 1024, MAX_IMAGES = 9;
+/** 磁盘剩得不多时不再收图片，先保证游戏能运行 */
+const KEEP_FREE = 600 * 1024 * 1024;
+/** 只看内容开头认图片，不信浏览器报的类型 */
+const imageType = (head: Buffer): string | null =>
+	head.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) ? "image/png" : head.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex")) ? "image/jpeg" : /^GIF8[79]a/.test(head.toString("latin1")) ? "image/gif" : head.toString("latin1", 0, 4) === "RIFF" && head.toString("latin1", 8, 12) === "WEBP" ? "image/webp" : null;
 /** 后台凭据的有效期。只放在后台页面自己的内存里，不是 Cookie：牌局页面会运行房主发来的代码，不能让它借用管理员身份 */
 const ADMIN_MS = 30 * 60_000;
 /** 不登录也能打开的：登录页的样式，和只给本机看的健康检查 */
@@ -17,11 +24,13 @@ export interface AccountsHttpOptions {
 	lobbyPath: string;
 	/** 后台首页显示的运行情况 */
 	status?: () => Promise<unknown>;
+	/** 问题反馈的图片放在哪儿；不给就不收图片 */
+	feedbackDir?: string;
 }
 
 const readCookie = (req: IncomingMessage) => req.headers.cookie?.match(/(?:^|;\s*)noname_session=([\w-]+)/)?.[1];
 
-export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: AccountsHttpOptions) {
+export function createAccountsHttp(accounts: Accounts, { lobbyPath, status, feedbackDir }: AccountsHttpOptions) {
 	const adminTokens = new Map<string, { userId: number; until: number }>();
 	const page = (name: string) => fs.readFileSync(path.join(import.meta.dirname, "pages", name));
 
@@ -34,7 +43,7 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: Ac
 				"Cache-Control": "no-store",
 				// 登录页和后台不允许被别的网站嵌进框架里骗点击
 				"X-Frame-Options": "DENY",
-				"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'",
+				"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; form-action 'self'",
 			})
 			.end(page(name));
 
@@ -88,7 +97,7 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: Ac
 	}, 25_000);
 	beat.unref();
 
-	const overview = async () => ({ users: accounts.users(), invites: accounts.invites(), settings: accounts.settings(), defaultLobby: lobbyPath, status: (await status?.().catch(() => null)) ?? null });
+	const overview = async () => ({ users: accounts.users(), invites: accounts.invites(), settings: accounts.settings(), defaultLobby: lobbyPath, feedback: accounts.feedback(), status: (await status?.().catch(() => null)) ?? null });
 
 	/** 没登录：打开网页就去登录页，其他请求直接拒绝 */
 	const refuse = (req: IncomingMessage, res: ServerResponse) => {
@@ -134,8 +143,8 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: Ac
 		},
 		/** 进游戏前一次取齐：身份、资料、大厅 */
 		"GET /account/start": (req, res) => {
-			const user = requireUser(req), { lobbyUrl, autoLobby, trustLobby } = accounts.settings();
-			send(res, 200, { user, onlineKey: accounts.onlineKey(user.id), profile: accounts.profile(user.id), lobbyUrl, lobbyPath, autoLobby, trustLobby });
+			const user = requireUser(req), { lobbyUrl, trustLobby } = accounts.settings();
+			send(res, 200, { user, onlineKey: accounts.onlineKey(user.id), profile: accounts.profile(user.id), lobbyUrl, lobbyPath, trustLobby });
 		},
 		/** 联机网关用来核对身份 */
 		"GET /account/whoami": (req, res) => {
@@ -197,7 +206,66 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: Ac
 			send(res, 200, {});
 		},
 
+		// ── 问题反馈：先交文字拿到编号，再一张张传图 ──
+		"POST /account/feedback": async (req, res) => {
+			const user = requireUser(req), { text, context } = await readBody(req);
+			send(res, 200, { id: accounts.addFeedback(user, text, context) });
+		},
+		"PUT /account/feedback/image": async (req, res, url) => {
+			const user = requireUser(req), id = Number(url.searchParams.get("id")), n = Number(url.searchParams.get("n")), entry = accounts.feedbackById(id);
+			if (req.headers["x-noname"] !== "1") throw new AccountError("请求来源不对", 403);
+			if (!feedbackDir) throw new AccountError("这个网站没有打开图片反馈", 404);
+			if (!entry || entry.userId !== user.id || Date.now() - entry.createdAt > 30 * 60_000) throw new AccountError("这条反馈已经不能再加图片", 404);
+			if (!Number.isInteger(n) || n < 0 || n >= MAX_IMAGES) throw new AccountError(`最多 ${MAX_IMAGES} 张图片`);
+			if (Number(req.headers["content-length"] ?? 0) > MAX_IMAGE) throw new AccountError("图片太大", 413);
+			const folder = path.join(feedbackDir, String(id)), file = path.join(folder, String(n)), part = `${file}.${randomBytes(4).toString("hex")}.part`;
+			await fs.promises.mkdir(folder, { recursive: true, mode: 0o700 });
+			const { bavail, bsize } = await fs.promises.statfs(folder);
+			if (bavail * bsize < KEEP_FREE) throw new AccountError("服务器空间不足，暂时不能传图片，文字已经收到", 507);
+			const out = fs.createWriteStream(part, { mode: 0o600 });
+			try {
+				let size = 0, head = Buffer.alloc(0);
+				for await (const chunk of req) {
+					if ((size += chunk.length) > MAX_IMAGE) throw new AccountError("图片太大", 413);
+					if (head.length < 12) head = Buffer.concat([head, chunk]).subarray(0, 12);
+					if (!out.write(chunk)) await once(out, "drain");
+				}
+				const type = imageType(head);
+				if (!type) throw new AccountError("只收 PNG、JPG、WebP、GIF 图片", 415);
+				out.end();
+				await once(out, "close");
+				await fs.promises.rename(part, file);
+				accounts.addFeedbackImage(id, { n, type, size });
+			} catch (error) {
+				out.destroy();
+				await fs.promises.rm(part, { force: true });
+				throw error;
+			}
+			send(res, 200, {});
+		},
+
 		// ── 后台 ──
+		"GET /account/admin/feedback/image": async (req, res, url) => {
+			requireAdmin(req);
+			const id = Number(url.searchParams.get("id")), image = accounts.feedbackById(id)?.images.find(i => i.n === Number(url.searchParams.get("n")));
+			if (!image || !feedbackDir) throw new AccountError("没有这张图片", 404);
+			const stream = fs.createReadStream(path.join(feedbackDir, String(id), String(image.n)));
+			await once(stream, "open").catch(() => {
+				throw new AccountError("没有这张图片", 404);
+			});
+			res.writeHead(200, { "Content-Type": image.type, "Content-Length": image.size, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "attachment" });
+			stream.on("error", () => res.destroy()).pipe(res);
+		},
+		"POST /account/admin/feedback": async (req, res) => {
+			requireAdmin(req);
+			const { id, done, remove } = await readBody(req), entry = accounts.feedbackById(Number(id));
+			if (!entry) throw new AccountError("没有这条反馈", 404);
+			if (remove === true) {
+				accounts.deleteFeedback(entry.id);
+				if (feedbackDir) await fs.promises.rm(path.join(feedbackDir, String(entry.id)), { recursive: true, force: true });
+			} else accounts.markFeedback(entry.id, done === true);
+			send(res, 200, await overview());
+		},
 		"POST /account/admin/enter": async (req, res) => {
 			const user = requireUser(req), { password } = await readBody(req);
 			if (user.role !== "admin") throw new AccountError("需要管理员账号", 403);

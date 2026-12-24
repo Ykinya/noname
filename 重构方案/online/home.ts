@@ -5,6 +5,8 @@
 import { ACCOUNT_FLAG } from "./account-keys.ts";
 import { friendBadge, friendsEnabled, startFriends, toggleFriends } from "./friends.ts";
 import { avatarOf, chooseAvatar, openGallery, useEngine } from "./gallery.ts";
+import { feedbackEnabled, watchErrors } from "./feedback.ts";
+import { helpButton } from "./shell.ts";
 
 interface Engine {
 	lib: any;
@@ -86,11 +88,33 @@ const FEATURED: Record<string, { title: string; note: string; art: string }> = {
 	versus: { title: "对决", note: "二对二、四对四", art: "re_lvbu" },
 };
 
+/** 联机地址：默认填最近连过的，也能从历史里选 */
+function addressBox({ lib, game }: Engine, connect: () => void): void {
+	const own = localStorage.getItem("noname_lobby_default") ?? "", trim = (ip: string) => ip.replace(/^wss?:\/\//, "").replace(/\/$/, "");
+	const last: string = lib.config.last_ip ?? "", box = element("dialog", { className: "ng-rename ng-panel ng-address" });
+	const input = element("input", { value: last === own ? "" : last, placeholder: own ? "本站大厅" : "ws:// 或 wss:// 开头的地址", autocapitalize: "off", spellcheck: false, required: !own });
+	input.addEventListener("keydown", event => event.stopPropagation());
+	const history = [...new Set<string>([...(own ? [own] : []), ...(lib.config.recentIP ?? [])].map(ip => (trim(ip) === trim(own) ? own : ip)))];
+	const list = element("div", { className: "ng-history" }, ...history.map(ip => element("button", { type: "button", textContent: ip === own ? "本站大厅" : trim(ip), onclick: () => (input.value = ip === own ? "" : ip) })));
+	const form = element("form", { method: "dialog" }, element("label", { className: "ng-field" }, "联机地址（已填好最近连过的）", input), ...(history.length ? [element("p", { className: "ng-hint", textContent: "连过的地址" }), list] : []), element("div", { className: "ng-actions" }, element("button", { type: "button", className: "ng-btn small", textContent: "取消", onclick: () => box.close() }), element("button", { className: "ng-btn small primary", textContent: "连接" })));
+	form.onsubmit = () => {
+		game.saveConfig("last_ip", input.value.trim() || own);
+		connect();
+	};
+	box.onclose = () => box.remove();
+	box.append(form);
+	contain(box);
+	document.body.append(box);
+	box.showModal();
+}
+
 /** 模式选择页。引擎补丁 E16 调用；choose 是引擎原来的“选中某个模式” */
 export function mountHome(value: Engine, root: HTMLElement, choose: (mode: string, node: HTMLElement) => void): boolean {
-	const { lib, get } = value;
+	const { lib, get, game } = value;
 	useEngine(value);
 	startFriends(value);
+	// 第一次来的玩家不用看更新日志，它会挡住第一局
+	if (lib.config.version === undefined) game.saveConfig("version", lib.version);
 	const title = (mode: string) => FEATURED[mode]?.title ?? get.translation(mode);
 	let chosen = false;
 	const card = (mode: string, big: boolean) => {
@@ -104,8 +128,8 @@ export function mountHome(value: Engine, root: HTMLElement, choose: (mode: strin
 			if (chosen) return;
 			chosen = true;
 			node.classList.add("chosen");
-			// 大厅地址已经设好，直接连接（mode/connect.js 的补丁 E4）
-			if (mode === "connect" && localStorage.getItem(ACCOUNT_FLAG)) sessionStorage.setItem("noname_online_rejoin", "1");
+			// 地址已经填好最近一次的，直接连接（mode/connect.js 的补丁 E4）。连不上时引擎会留在填地址的页面，那里也有历史
+			if (mode === "connect" && lib.config.last_ip) sessionStorage.setItem("noname_online_rejoin", "1");
 			// 引擎接下来会等一个 div 的过渡动画
 			const stub = document.createElement("div");
 			stub.hidden = true;
@@ -114,17 +138,22 @@ export function mountHome(value: Engine, root: HTMLElement, choose: (mode: strin
 		};
 		return node;
 	};
+	const address = element("button", { type: "button", className: "ng-address-button", textContent: "联机地址", onclick: () => addressBox(value, () => (home.querySelector("[data-mode=connect]") as HTMLElement).click()) });
 	const modes: string[] = lib.config.all.mode.filter((mode: string) => lib.config.all.stockmode.includes(mode) || lib.mode[mode]?.splash), featured = Object.keys(FEATURED).filter(mode => modes.includes(mode)), others = modes.filter(mode => !featured.includes(mode));
 	const home = contain(
 		element(
 			"section",
 			{ id: "noname-home" },
 			profile(value),
-			element("main", { className: "ng-modes" }, ...featured.map(mode => card(mode, true))),
+			element("main", { className: "ng-modes" }, ...featured.map(mode => card(mode, true)), ...(featured.includes("connect") ? [address] : [])),
 			element("div", { className: "ng-more" }, ...others.map(mode => card(mode, false))),
 			dock([{ text: "武将", icon: "robe", act: () => openGallery({ kind: "character", title: "武将图鉴" }) }, ...friendItem()])
 		)
 	);
+	if (feedbackEnabled()) {
+		watchErrors();
+		home.append(helpButton(value));
+	}
 	root.classList.add("ng-splash");
 	root.append(home);
 	return true;
@@ -168,6 +197,6 @@ export function dressHall(value: Engine): void {
 	};
 	dress();
 	new MutationObserver(dress).observe(base, { childList: true, subtree: true, characterData: true });
-	// 这个按钮在大厅里的作用是回到模式选择
-	setTimeout(() => ui.exitroom && ui.rooms && (ui.exitroom.textContent = "选择模式"), 0);
+	// 大厅里不需要“退出房间”，左上角有“主界面”。进了房间引擎会另建一个
+	setTimeout(() => ui.exitroom && ui.rooms && (ui.exitroom.style.display = "none"), 0);
 }

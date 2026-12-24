@@ -11,7 +11,7 @@ import { stripTypeScriptTypes } from "node:module";
  */
 export const patches = {
 	"noname/game/index.js": [
-		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\nimport { currentRules } from "/online/extensions.js";\nimport { rememberSetting } from "/online/profile.js";\nimport { stayInRoom } from "/online/room.js";\n`],
+		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\nimport { currentRules } from "/online/extensions.js";\nimport { rememberSetting } from "/online/profile.js";\nimport { stayInRoom } from "/online/room.js";\nimport { applyHouseRules } from "/online/house.js";\n`],
 		// E12 设置跟着账号走
 		[`    save(storeKey, "config", value).then(callback);`, `    rememberSetting(storeKey, value);\n    save(storeKey, "config", value).then(callback);`],
 		// E11 打完以后全员回到原来的房间。网关不支持时按引擎原来的做法
@@ -31,7 +31,7 @@ export const patches = {
     }`,
 		],
 		// E8 房主把自己的规则清单随房间配置公布，成员进房间前据此比较
-		[`        lib.configOL.version = lib.versionOL;\n        for (let i in lib.cardPackList) {`, `        lib.configOL.version = lib.versionOL;\n        lib.configOL.rules = currentRules(lib);\n        for (let i in lib.cardPackList) {`],
+		[`        lib.configOL.version = lib.versionOL;\n        for (let i in lib.cardPackList) {`, `        lib.configOL.version = lib.versionOL;\n        applyHouseRules(lib);\n        lib.configOL.rules = currentRules(lib);\n        for (let i in lib.cardPackList) {`],
 		// E1 用能自动恢复的连接替身
 		[`game.ws = new WebSocket(url);`, `game.ws = createOnlineSocket(url, { isAuto: () => !!_status.auto, toggleAuto: () => ui.click.auto() });`],
 		// E5 广播只序列化一次、只上传一次，由网关分发。原来有几位玩家就重复几次，全压在房主的上传带宽上
@@ -194,8 +194,153 @@ export const patches = {
 	],
 };
 
+/**
+ * E18 选将数量：各模式写死的候选数都换成 house.ts 的 choices()，联机、单机同一套。
+ * 官渡之战用固定名单，塔防每回合招募，不改。每处可以写第三项：应有几处（默认 1）
+ */
+// 老写法的模式（"step 0" 那种）会被引擎重新编译，看不到文件里 import 的东西，所以挂在 game 上再用
+const count = "game.choiceCount()", lord = "game.choiceCount(true)";
+const share = pool => `game.choiceCount(false, ${pool})`;
+/** 地主比农民多看几名 */
+const extra = `Math.max(0, ${lord} - ${count})`;
+const importing = line => [line, `${line}import { offerChoices } from "/online/house.js";\nofferChoices({ lib, game, _status });\n`];
+const ENGINE = `import { lib, game, ui, get, ai, _status } from "noname";\n`;
+const choicePatches = {
+	"mode/identity.js": [
+		importing(`import { game, get, ui, lib, _status } from "noname";\n`),
+		// 联机：标准，主公技武将和其他武将合计
+		[`list = getZhuList(list2).concat(list3.randomGets(lib.configOL.choice_zhu));`, `list = game.lordChoices(getZhuList(list2), list3, ${lord}, lib.sort.character);`],
+		[`lib.configOL[\`choice_\${identity2}\`]`, count],
+		[`lib.configOL["choice_" + current.identity]`, count],
+		// 联机：明忠
+		[`list = event.list.randomGets(8);`, `list = event.list.randomGets(${lord});`],
+		[`num2 = 8;`, `num2 = game.choiceCount(identity2 === "zhu");`],
+		[`num2 = 6;`, `num2 = ${count};`],
+		// 联机：3v3v2，每方的武将来自同一个势力，不够时三人平分
+		[`var list2 = event.map[group].randomGets(4);`, `var list2 = game.lordChoices((event.map_zhu[group] ?? []).randomGets(6), event.map[group], ${lord}, lib.sort.character);`],
+		[`list2.addArray(event.map_zhu[group].randomGets(2));`, ""],
+		[`event.mapNum[group] = map[group].length > 15 ? 5 : 3;`, `event.mapNum[group] = Math.min(${count}, Math.floor((map[group].length - 1) / 3));`],
+		// 单机
+		[`num = get.config(\`choice_\${link}\`);`, `num = game.choiceCount(link === "zhu");`],
+		[`num = get.config(\`choice_\${game.me.identity}\`);`, `num = game.choiceCount(game.me.identity === "zhu");`],
+		[`if (event.zhongmode) {
+                  num = 6;
+                  if (link === "zhu" || link === "nei" || link === "mingzhong") {
+                    num = 8;
+                  }
+                }`, ""],
+		[`if (event.zhongmode) {
+            num = 6;
+            if (game.me.identity === "zhu" || game.me.identity === "nei" || game.me.identity === "mingzhong") {
+              num = 8;
+            }
+          }`, ""],
+		[`list = list3.slice(0, 6);`, `list = list3.slice(0, num);`, 3],
+		[`list = list3.slice(0, 8);`, `list = list3.slice(0, num);`],
+		[`list = getZhuList().concat(list3.slice(0, num));`, `list = game.lordChoices(getZhuList(), list3, num, lib.sort.character);`, 4],
+		[`const list = event.map[event[game.me.identity]].randomGets(4);`, `const list = game.lordChoices((event.map_zhu[event[game.me.identity]] ?? []).randomGets(6), event.map[event[game.me.identity]], ${lord}, lib.sort.character);`],
+		[`list.addArray(event.map_zhu[event[game.me.identity]].randomGets(2));`, ""],
+		[`event.map[group].randomRemove(5)`, `event.map[group].randomRemove(Math.max(1, Math.min(${count}, event.map[group].length - 3)))`],
+	],
+	"mode/doudizhu.js": [
+		importing(`import { get, game, lib, _status, ui } from "noname";\n`),
+		// 联机：开黑、普通
+		[`characterList.randomRemove(lib.configOL[\`choice_\${current.identity}\`])`, `characterList.randomRemove(game.choiceCount(current.identity === "zhu", characterList))`],
+		[`lib.configOL[\`choice_\${current.identity}\`]`, `game.choiceCount(current.identity === "zhu")`],
+		// 欢乐（联机、单机各一处）
+		[`randomRemove(4 - characterMap[id].length)`, `randomRemove(${share("characterList")} - characterMap[id].length)`, 2],
+		[`characterMap[game.zhu.playerid].addArray(characterList.randomRemove(3));`, `characterMap[game.zhu.playerid].addArray(characterList.randomRemove(${extra}));`, 3],
+		// 兵临
+		[`event.map[id] = event.list.randomRemove(4);`, `event.map[id] = event.list.randomRemove(${share("event.list")});`],
+		[`event.map[game.zhu.playerid].addArray(event.list.randomRemove(3));`, `event.map[game.zhu.playerid].addArray(event.list.randomRemove(${extra}));`],
+		[`characterMap[current2.playerid] = characterList.randomRemove(4);`, `characterMap[current2.playerid] = characterList.randomRemove(${share("characterList")});`],
+		// 智斗：每人一个势力，不够时有多少给多少
+		[`event.map[id] = chara[current._group].randomGets(3);`, `event.map[id] = chara[current._group].randomGets(${count});`],
+		[`characterMap[id] = charactersByGroup[current2._group].randomGets(4);`, `characterMap[id] = charactersByGroup[current2._group].randomGets(${count});`],
+		// 单机
+		[`list.randomRemove(get.config(\`choice_\${current.identity}\`))`, `list.randomRemove(game.choiceCount(current.identity === "zhu", list))`],
+		[`num = get.config(\`choice_\${link}\`);`, `num = game.choiceCount(link === "zhu");`],
+		[`num = get.config(\`choice_\${game.me.identity}\`);`, `num = game.choiceCount(game.me.identity === "zhu");`],
+	],
+	"mode/versus.js": [
+		importing(ENGINE),
+		[`list.randomRemove(6)`, `list.randomRemove(${share("list")})`],
+		[`[list.randomRemove(5), "character"]`, `[list.randomRemove(${share("list")}), "character"]`],
+		// 1v1、4v4 是从公共的名单里轮流选，至少要够所有人选完
+		[`list.randomGets(parseInt(lib.configOL.choice_num))`, `list.randomGets(Math.max(${count}, (parseInt(lib.configOL.replace_number) + 1) * 2 + 4))`],
+		[`候选人数：' + lib.configOL.choice_num + "人`, `选将数量：' + ${count} + "人`],
+		[`game.broadcastAll(func, filterChoice, event.videoId, event.selected, map, lib.choiceFour);`, `lib.choiceFour = lib.choiceFour.filter(name => !filterChoice(name)).randomGets(Math.max(${count}, 10));
+					game.broadcastAll(func, filterChoice, event.videoId, event.selected, map, lib.choiceFour);`],
+		// 所有人都能换手牌了，不再单独问后手的两位
+		[`					game.replaceHandcards(_status.firstAct.previous, _status.firstAct.previous.previous);\n`, ""],
+		// 单机：剑阁、四国、2v2 / 3v3、无尽
+		[`list[game.me.identity + "list"].randomGets(8)`, `list[game.me.identity + "list"].randomGets(${count})`, 2],
+		[`list[game.me.identity].randomGets(7)`, `list[game.me.identity].randomGets(${count})`, 2],
+		[`dialog.buttons[7].node.name`, `dialog.buttons.at(-1).node.name`, 2],
+		[`characterChoice = list.randomGets(7);`, `characterChoice = list.randomGets(${count});`],
+		[`ui.create.buttons(list.randomGets(7), "characterx", buttons)`, `ui.create.buttons(list.randomGets(${count}), "characterx", buttons)`],
+		[`var characterChoice = list.randomGets(6);`, `var characterChoice = list.randomGets(${count});`],
+		[`ui.create.buttons(list.randomGets(7), "character", buttons)`, `ui.create.buttons(list.randomGets(${count}), "character", buttons)`],
+	],
+	"mode/single.js": [
+		importing(ENGINE),
+		// 新 1v1、血战长坂坡：各自先有一批，再从公共的 6 个里轮流选 3 个，合计就是设置的数量。
+		// 新 1v1 的专用将池只有四十多名，不够时平分。多出来的只是可选范围变大，仍是阵亡三名落败
+		[`						zhu: _status.characterlist.randomRemove(3),
+						fan: _status.characterlist.randomRemove(3),
+						all: _status.characterlist.randomRemove(6),
+					};`, `						all: _status.characterlist.randomRemove(6),
+						fan: _status.characterlist.randomRemove(Math.max(3, Math.min(${count} - 3, Math.floor(_status.characterlist.length / 2)))),
+						zhu: _status.characterlist.randomRemove(Math.max(3, ${count} - 3)),
+					};
+					_status.extraChoice = { zhu: _status.characterChoice.zhu.length - 3, fan: _status.characterChoice.fan.length - 3 };`, 2],
+		[`_status.characterChoice[this.identity].length <= 3`, `_status.characterChoice[this.identity].length <= 3 + (_status.extraChoice?.[this.identity] ?? 0)`],
+		[`2 + _status.characterChoice[player.identity].length`, `2 + _status.characterChoice[player.identity].length - (_status.extraChoice?.[player.identity] ?? 0)`, 2],
+		// 无限火力
+		[`_status.characterlist.randomRemove(6),
+						fan: _status.characterlist.randomRemove(6),`, `_status.characterlist.randomRemove(${share("_status.characterlist")}),
+						fan: _status.characterlist.randomRemove(${share("_status.characterlist")}),`, 2],
+		[`if (!ui.cheat2 && get.config("free_choose")) {`, `if (!_status.connectMode && !ui.cheat2 && get.config("free_choose")) {`, 2],
+	],
+	"mode/guozhan/src/patch/content.js": [
+		importing(ENGINE),
+		// 没人操作的座位要从剩下的里面补，所以留出 40 个
+		[`	characterList.randomSort();
+	for (const player of game.players) {
+		list2.push(`, `	num = Math.max(Math.min(num, ${count}), Math.min(${count}, Math.floor((characterList.length - 40) / game.players.length)));
+	characterList.randomSort();
+	for (const player of game.players) {
+		list2.push(`],
+		// 单机：给电脑留够
+		[`chooseList = game.getCharacterChoice(characterList, parseInt(get.config("choice_num")));`, `chooseList = game.getCharacterChoice(characterList, Math.min(${count}, Math.max(5, characterList.length - 10 * game.players.length)));`, 2],
+	],
+	"mode/boss.js": [importing(ENGINE), [`list.slice(0, 20)`, `list.slice(0, ${count})`, 2]],
+	"mode/chess.js": [
+		importing(ENGINE),
+		// 至少要够上场和替补的人数
+		[`parseInt(get.config("battle_number")) * 4 + parseInt(get.config("replace_number")) + 5`, `Math.max(${count}, parseInt(get.config("battle_number")) + parseInt(get.config("replace_number")) + 1)`, 3],
+	],
+	"mode/brawl.js": [importing(ENGINE), [`event.list.slice(0, 5)`, `event.list.slice(0, ${count})`, 2]],
+};
+
 /** 可有可无的功能，每个文件各自独立：对不上就用原文件，不影响断线恢复 */
 export const optionalPatches = {
+	...choicePatches,
+	"noname/init/polyfill.js": [
+		// E20 本体没有配图的武将，用同一个人的另一张图
+		["import \"../../noname.js\";\n", "import \"../../noname.js\";\nimport { standIn } from \"/online/portraits.js\";\n"],
+		[`HTMLDivElement.prototype.setBackgroundImage = function(img) {\n`, `HTMLDivElement.prototype.setBackgroundImage = function(img) {\n  img = standIn(img);\n`],
+	],
+	"noname/library/element/content.js": [
+		// E19 手气卡：联机发完起始手牌，每位玩家都可以换
+		[`import { ai } from "../../ai/index.js";\n`, `import { ai } from "../../ai/index.js";\nimport { luckyDraw } from "/online/house.js";\n`],
+		[`    event.changeCard = get.config("change_card");\n`, `    if (_status.connectMode) {
+      await Promise.all(waitings);
+      await luckyDraw(event, { game, get });
+      return;
+    }
+    event.changeCard = get.config("change_card");\n`],
+	],
 	"noname/init/onload/default-splash.js": [
 		// E16 模式选择页换成新的大厅
 		[`import { game } from "../../game/index.js";\n`, `import { game } from "../../game/index.js";\nimport { get } from "../../get/index.js";\nimport { _status } from "../../status/index.js";\nimport { mountHome } from "/online/home.js";\n`],
@@ -203,7 +348,9 @@ export const optionalPatches = {
 	],
 	"noname/ui/create/menu/index.js": [
 		// E13 全屏设置界面，从右上角打开
-		[`import { game } from "../../../game/index.js";\n`, `import { game } from "../../../game/index.js";\nimport { dressMenu, settingsTabs } from "/online/settings.js";\n`],
+		[`import { game } from "../../../game/index.js";\n`, `import { game } from "../../../game/index.js";\nimport { dressMenu, settingsTabs } from "/online/settings.js";\nimport { addChoiceSettings } from "/online/house.js";\n`],
+		// 房间设置和单机设置各建一次，哪个先建不一定
+		[`  let menuTimeout = null;\n`, `  let menuTimeout = null;\n  addChoiceSettings(lib);\n`],
 		[`    menux = createMenu(connectMenu, ["开始", "选项", "武将", "卡牌", "扩展", "其它"], {
       position: cacheMenuContainer,`, `    menux = createMenu(connectMenu, settingsTabs(["开始", "选项", "武将", "卡牌", "扩展", "其它"]), {
       position: cacheMenuContainer,
@@ -226,7 +373,7 @@ export const optionalPatches = {
 		[`联机地址:\${game.ip}
 请先通过游戏内菜单-开始-联机中启用“读取邀请链接”选项\`;`, `联机地址:\${game.ip}
 请先通过游戏内菜单-开始-联机中启用“读取邀请链接”选项\`;
-      if (localStorage.getItem("noname_account")) text = text.split("\\n").slice(0, 2).join("\\n") + "\\n网址：" + location.origin + "（登录后自动进大厅）";`],
+      if (localStorage.getItem("noname_account")) text = text.split("\\n").slice(0, 2).join("\\n") + "\\n网址：" + location.origin + "（登录后点“联机大厅”）";`],
 	],
 	"noname/init/import.js": [
 		// E7 加载扩展前检查 info.json 写明的最低版本，不满足就跳过
@@ -260,16 +407,16 @@ export const extensionPatches = {
 
 export function applyPatch(file, source) {
 	let text = source.replaceAll("\r\n", "\n");
-	for (const [from, to] of patches[file] ?? optionalPatches[file] ?? extensionPatches[file]) {
+	for (const [from, to, count = 1] of patches[file] ?? optionalPatches[file] ?? extensionPatches[file]) {
 		const found = text.split(from).length - 1;
-		if (found !== 1) throw new Error(`${file}：补丁位置应有 1 处，实际 ${found} 处`);
-		text = text.replace(from, () => to);
+		if (found !== count) throw new Error(`${file}：补丁位置应有 ${count} 处，实际 ${found} 处`);
+		text = text.replaceAll(from, () => to);
 	}
 	return text;
 }
 
 /** 由 .ts 转换来的模块：网址 → 源文件 */
-export const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts", "/online/settings.js": "settings.ts", "/online/mobile.js": "mobile.ts", "/online/warm.js": "warm.ts", "/online/chat.js": "chat.ts", "/online/table.js": "table.ts", "/online/gallery.js": "gallery.ts", "/online/sections.js": "sections.ts", "/online/friends.js": "friends.ts", "/online/home.js": "home.ts" };
+export const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts", "/online/settings.js": "settings.ts", "/online/mobile.js": "mobile.ts", "/online/warm.js": "warm.ts", "/online/chat.js": "chat.ts", "/online/table.js": "table.ts", "/online/gallery.js": "gallery.ts", "/online/sections.js": "sections.ts", "/online/friends.js": "friends.ts", "/online/home.js": "home.ts", "/online/house.js": "house.ts", "/online/shell.js": "shell.ts", "/online/feedback.js": "feedback.ts", "/online/portraits.js": "portraits.ts" };
 
 /** 所有由文件服务现场生成的网址。入口（Caddy、Nginx）必须把它们转给文件服务，不能直接发原文件 */
 export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)];
@@ -308,7 +455,7 @@ export function createEngineOverlay(root, warn = console.error) {
 			try {
 				files.set("/" + name, applyPatch(name, source));
 			} catch (e) {
-				warn(`${extensionPatches[name] ? "十周年 UI 的联机修复" : "扩展检查"}未生效：${e.message}`);
+				warn(`${extensionPatches[name] ? "十周年 UI 的联机修复" : "可选功能"}未生效：${e.message}`);
 			}
 		}
 		for (const [url, file] of Object.entries(modules)) files.set(url, browserModule(file));

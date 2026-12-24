@@ -176,3 +176,8 @@
 	position: absolute;
 	z-index: 5;
 }
+
+/* 看武将详情时压暗后面的牌桌，免得两边的字叠在一起 */
+.popup-container:has(> [class*="-character-dialog"]) {
+	background: rgba(0, 0, 0, 0.55);
+}

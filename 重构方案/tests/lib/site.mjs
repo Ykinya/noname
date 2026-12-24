@@ -12,9 +12,9 @@ const TYPES = {
 };
 const isFile = file => fs.statSync(file, { throwIfNoEntry: false })?.isFile();
 
-export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions, webp, accounts, gatewayStatus, release = false, version, refuse, pack }) {
+export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions, webp, accounts, gatewayStatus, feedbackDir, release = false, version, refuse, pack }) {
 	const roots = [path.resolve(code), path.resolve(media)];
-	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions, accounts, gatewayStatus, version, pack });
+	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions, accounts, gatewayStatus, feedbackDir, version, pack });
 	await new Promise(resolve => files.listen(0, "127.0.0.1", resolve));
 	const filesPort = files.address().port;
 	const link = { down: false, sockets: new Set() }, traffic = { up: 0, down: 0 };

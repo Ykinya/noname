@@ -116,6 +116,15 @@ export async function launch({ width = 1280, height = 720, mobile = false, image
 	return page;
 }
 
+/** 打开网址后先到主界面：点“联机大厅”进去。已经在大厅（例如打完一局重载）就直接返回 */
+export async function enterHall(page, ms = 40_000) {
+	for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 200))) {
+		const { result } = await page.send("Runtime.evaluate", { returnByValue: true, expression: "(() => { const n = document.querySelector('#noname-home [data-mode=connect]:not(.chosen)'); n?.click(); return !!n; })()" }).catch(() => ({ result: {} }));
+		if (result.value || (await page.run("return !!(game.onlinehall && ui.rooms)").catch(() => false))) break;
+	}
+	await page.until("game.onlinehall && ui.rooms", "进大厅", ms);
+}
+
 /**
  * 首次打开并写好设置，之后每次打开 url + "/?play=1" 就直接进入对应模式。
  * config 的键是设置名；modeConfig 是 { 模式名: { 设置名: 值 } }。
@@ -139,6 +148,7 @@ async function prepareOnce(page, url, { mode = "identity", config = {}, modeConf
 		const base = ${JSON.stringify(settings)}, modes = ${JSON.stringify(modeConfig)};
 		await Promise.all(Object.entries(base).map(([k, v]) => game.promises.saveConfig(k, v)));
 		await game.promises.saveConfig("version", lib.version); // 否则会弹出更新日志
+		for (const m of ["identity", "guozhan", "doudizhu", "single", "versus", "boss", "brawl", "chess", "tafang"]) modes[m] = { change_card: "none", ...modes[m] }; // 不让手气卡的询问挡住自动测试
 		await Promise.all(Object.entries(modes).flatMap(([m, o]) => Object.entries(o).map(([k, v]) => game.promises.saveConfig(k, v, m))));
 	`);
 	// 模式设置的默认值要等菜单建好才写入。加速后的对局会跑在它前面，所以先等它写完并存下来。

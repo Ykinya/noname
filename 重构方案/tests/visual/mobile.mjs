@@ -57,14 +57,16 @@ try {
 	await js("(document.querySelector('[name=name]').value = '手机玩家', document.querySelector('[name=password]').value = 'phone-pass')");
 	await tap("document.getElementById('submit')");
 	await wait("document.getElementById('noname-rotate')", "提示横屏");
-	await page.until("game.onlinehall && ui.rooms", "自动进大厅", 40_000);
+	await wait("document.querySelectorAll('#noname-home .ng-mode').length >= 11", "主界面");
+	await js("document.querySelector('#noname-home [data-mode=connect]').click()");
+	await page.until("game.onlinehall && ui.rooms", "进大厅", 40_000);
 	result.竖屏时提示横过来 = true;
 	await check("横屏提示", "#noname-rotate button:not([hidden])");
 	await shot("竖屏提示");
 	await turn(true);
 	result.横过来后提示消失 = !(await js("!!document.getElementById('noname-rotate')"));
 	await sleep(800);
-	result.大厅 = (await check("大厅", "#window > .menubutton.large, #noname-settings-button")).join(" ");
+	result.大厅 = (await check("大厅", "#window > .menubutton.large, #noname-settings-button, #noname-home-button, #noname-help-button")).join(" ");
 	await shot("大厅");
 
 	// 联机信息、约战两个弹窗

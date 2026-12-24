@@ -21,7 +21,7 @@ export function arrangeTable({ lib, game, ui, _status }: any): void {
 		const history = _status.connectMode && ui.pause?.textContent === "记录" ? ui.pause : null;
 		for (const node of [history, ui.sortCard]) if (node && node.parentNode !== tools) tools.append(node);
 		// 有手牌区时才显示
-		tools.classList.toggle("shown", !!game.me && !_status.over && (!!_status.gameStarted || game.phaseNumber > 0));
+		tools.classList.toggle("shown", !!game.me && !_status.over && !ui.arena.classList.contains("choose-character") && (!!_status.gameStarted || game.phaseNumber > 0));
 	};
 	arrange();
 	setInterval(arrange, 700);

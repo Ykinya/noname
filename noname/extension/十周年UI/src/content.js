@@ -16,7 +16,7 @@ import { setupEffects } from "./effects/index.js";
 
 // 功能模块
 import { setupAutoSelect } from "./features/autoSelect.js";
-import { setupCardDragSort } from "./features/cardDragSort.js";
+import { setupCardDrag } from "./features/cardDrag.js";
 import { setupEquipHand } from "./features/equipHand.js";
 import { setupLuckyCard } from "./features/luckyCard.js";
 import { setupExtensionToggle } from "./features/extensionToggle.js";
@@ -75,7 +75,7 @@ export const finalizeDecadeUICore = (decadeUI, config) => {
 	initSkills();
 	initCardPrompt({ lib, game, ui, get });
 	setupAutoSelect();
-	setupCardDragSort();
+	setupCardDrag();
 	setupEquipHand();
 	setupLuckyCard();
 	setupExtensionToggle();

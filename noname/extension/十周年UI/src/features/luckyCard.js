@@ -1,6 +1,6 @@
 /**
  * @fileoverview 手气卡换牌模块 - 现代异步版本
- * @description 游戏开局时允许玩家更换手牌，前3次免费，之后消耗手气卡
+ * @description 单机开局时允许玩家更换手牌，所有模式都是 7 次。联机的在 重构方案/online/house.ts
  */
 
 import { lib, game, ui, get, _status } from "noname";
@@ -10,8 +10,8 @@ import { record, replace } from "../bridge/index.js";
  * UI工具类 - 管理换牌界面的显示和交互
  */
 class LuckyCardUI {
-	/** @type {number} 免费换牌次数 */
-	static FREE_CHANGES = 3;
+	/** @type {number} 每局可以换几次 */
+	static FREE_CHANGES = 7;
 
 	/** 清除所有计时器 */
 	static clearTimers() {
@@ -74,25 +74,11 @@ class LuckyCardUI {
 
 	/**
 	 * 生成提示文案
-	 * @param {number} freeChanges - 剩余免费次数
-	 * @param {number} luckyCards - 剩余手气卡数量
+	 * @param {number} left - 剩余次数
 	 * @returns {string} HTML格式的提示文本
 	 */
-	static getPromptText(freeChanges, luckyCards) {
-		if (freeChanges > 0) {
-			return `本场还可免费更换<span style='color:#00c853'>${freeChanges}次</span>手牌(剩余${luckyCards}张手气卡)`;
-		}
-		return `每次更换消耗一张手气卡(剩余<span style='color:#00c853'>${luckyCards}</span>张手气卡)`;
-	}
-
-	/**
-	 * 判断是否还能换牌
-	 * @param {number} freeChanges - 剩余免费次数
-	 * @param {number} luckyCards - 剩余手气卡数量
-	 * @returns {boolean}
-	 */
-	static canChange(freeChanges, luckyCards) {
-		return freeChanges > 0 || luckyCards > 0;
+	static getPromptText(left) {
+		return `是否更换全部手牌？还可以换<span style='color:#00c853'>${left}次</span>`;
 	}
 
 	/**
@@ -141,7 +127,7 @@ class GameDrawLogic {
 			context.changeCard !== "disabled" &&
 			!_status.auto &&
 			game.me.countCards("h") > 0 &&
-			LuckyCardUI.canChange(context.freeChanges, context.luckyCards)
+			context.freeChanges > 0
 		);
 	}
 
@@ -150,8 +136,6 @@ class GameDrawLogic {
 	 * @param {Object} context - 上下文对象
 	 */
 	static performCardChange(context) {
-		game.changeCoin?.(-3);
-
 		const hs = game.me.getCards("h");
 		const cards = [];
 		const otherGetCards = context.otherPile?.[game.me.playerid]?.getCards;
@@ -185,12 +169,7 @@ class GameDrawLogic {
 
 		game.me._start_cards = game.me.getCards("h");
 
-		// 消耗资源
-		if (context.freeChanges > 0) {
-			context.freeChanges--;
-		} else {
-			context.luckyCards--;
-		}
+		context.freeChanges--;
 	}
 }
 
@@ -228,7 +207,7 @@ function waitForPlayerConfirm() {
 async function cardChangeLoop(context) {
 	while (GameDrawLogic.canShowChangeDialog(context)) {
 		// 显示换牌对话框
-		const promptText = LuckyCardUI.getPromptText(context.freeChanges, context.luckyCards);
+		const promptText = LuckyCardUI.getPromptText(context.freeChanges);
 		const dialog = LuckyCardUI.showDialog(promptText);
 
 		ui.create.confirm("oc");
@@ -237,22 +216,10 @@ async function cardChangeLoop(context) {
 		// 等待玩家选择
 		const wantsChange = await waitForPlayerConfirm();
 
-		// 更新换牌次数限制
-		if (context.changeCard === "once") {
-			context.changeCard = "disabled";
-		} else if (context.changeCard === "twice") {
-			context.changeCard = "once";
-		}
-
 		if (wantsChange) {
 			// 执行换牌
 			GameDrawLogic.performCardChange(context);
 			LuckyCardUI.cleanup(dialog);
-
-			// 检查是否还能继续换牌
-			if (context.changeCard === "disabled" || !LuckyCardUI.canChange(context.freeChanges, context.luckyCards)) {
-				break;
-			}
 		} else {
 			// 玩家取消换牌
 			LuckyCardUI.cleanup(dialog);
@@ -292,18 +259,11 @@ export function setupLuckyCard() {
 		const context = {
 			otherPile: event.otherPile,
 			gaintag: event.gaintag,
-			changeCard,
+			changeCard: "7",
 			freeChanges: LuckyCardUI.FREE_CHANGES,
-			luckyCards: 10000 + Math.floor(Math.random() * 90000), // 虚拟手气卡数量
 		};
-		// 与引擎相同的限制：这些情况不提供手气卡
-		if (
-			_status.connectMode ||
-			!event.targets.includes(game.me) ||
-			(lib.config.mode === "single" && _status.mode !== "wuxianhuoli") ||
-			(lib.config.mode === "doudizhu" && _status.mode === "online") ||
-			!["identity", "guozhan", "doudizhu", "single"].includes(lib.config.mode)
-		) {
+		// 联机由房主统一询问；炉石模式有自己的换牌。"none" 只给自动测试用
+		if (_status.connectMode || changeCard === "none" || !event.targets.includes(game.me) || lib.config.mode === "stone") {
 			context.changeCard = "disabled";
 		}
 		if (GameDrawLogic.canShowChangeDialog(context)) await cardChangeLoop(context);

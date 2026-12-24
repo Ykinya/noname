@@ -33,6 +33,16 @@
 	dialog { width: min(420px, calc(100vw - 32px)); padding: 22px; }
 	dialog::backdrop { background: rgba(0, 0, 0, .65); }
 	dialog form { display: grid; gap: 14px; }
+	#feedback li { align-items: flex-start; }
+	#feedback li.done { opacity: .6; }
+	#feedback pre { flex: 1 1 100%; margin: 0; max-height: 320px; overflow: auto; color: var(--ng-paper); font: 16px/1.6 var(--ng-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+	#feedback details { flex: 1 1 100%; color: var(--ng-muted); font-size: 14px; }
+	#feedback summary { min-height: 32px; cursor: pointer; }
+	#feedback dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 0; }
+	#feedback dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+	.shots { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 10px; }
+	.shots img { max-width: 100%; max-height: 260px; border: 1px solid var(--ng-gold-dark); border-radius: 4px; cursor: zoom-in; }
+	.shots img.full { max-height: none; cursor: zoom-out; }
 	.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 </style>
 </head>
@@ -51,10 +61,14 @@
 	<section class="ng-panel"><h2>运行情况</h2><div class="stats" id="stats"></div></section>
 
 	<section class="ng-panel">
+		<h2>问题反馈</h2>
+		<ul class="rows" id="feedback"></ul>
+	</section>
+
+	<section class="ng-panel">
 		<h2>联机大厅</h2>
 		<form id="lobby" method="post" action="/admin" class="grid">
 			<label class="ng-field" style="grid-column: 1 / -1">大厅地址（留空就用本站自带的大厅）<input name="lobbyUrl" placeholder="wss://…" autocapitalize="off" spellcheck="false" maxlength="300"></label>
-			<label class="check"><input type="checkbox" name="autoLobby">登录后直接进联机大厅</label>
 			<label class="check"><input type="checkbox" name="trustLobby">自动信任这个大厅</label>
 			<p class="hint" style="grid-column: 1 / -1; margin: 0">不勾选“自动信任”时，每台设备第一次进大厅会问一次是否信任。信任后，房主发来的代码会直接在玩家的浏览器里运行，所以只在玩家都是熟人时勾选。</p>
 			<div class="actions" style="grid-column: 1 / -1"><button class="ng-btn primary">保存</button></div>
@@ -148,8 +162,49 @@ const ask = (title, text, yes, needsValue) =>
 		dialog.showModal();
 	});
 
+/** 图片要带后台凭据才能取，所以先下载再显示。取过的留着 */
+const pictures = new Map();
+const loadPicture = async (id, n) => {
+	const key = id + "/" + n;
+	if (!pictures.has(key)) {
+		const response = await fetch(`/account/admin/feedback/image?id=${id}&n=${n}`, { headers: { "X-Noname": "1", "X-Admin-Token": token } });
+		if (!response.ok) throw new Error("图片没有取到");
+		pictures.set(key, URL.createObjectURL(await response.blob()));
+	}
+	return pictures.get(key);
+};
+const opened = new Set();
+function feedbackRow(f) {
+	const shots = el("div", { className: "shots" });
+	const show = async () => {
+		opened.add(f.id);
+		try {
+			const urls = await Promise.all(f.images.map(i => loadPicture(f.id, i.n)));
+			shots.replaceChildren(...urls.map(src => el("img", { src, alt: "反馈图片", onclick: event => event.target.classList.toggle("full") })));
+		} catch (error) {
+			toast(error.message, true);
+		}
+	};
+	if (opened.has(f.id)) show();
+	return el("li", { className: f.done ? "done" : "" },
+		el("div", { className: "who" }, f.name + " ", ...(f.done ? [el("span", { className: "tag off", textContent: "已处理" })] : []), el("small", { textContent: date(f.createdAt) })),
+		...(f.images.length ? [button(`看图 ${f.images.length} 张`, show)] : []),
+		button(f.done ? "改为未处理" : "标为已处理", () => act("feedback", { id: f.id, done: !f.done }, "已更改")),
+		button("删除", async () => (await ask("删除这条反馈", "文字和图片会一起删除，不能恢复。", "删除")) && act("feedback", { id: f.id, remove: true }, "已删除"), "primary"),
+		...(f.text ? [el("pre", { textContent: f.text })] : []),
+		shots,
+		el("details", {}, el("summary", { textContent: "当时的情况" }), el("dl", {}, ...Object.entries(f.context).flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]))));
+}
+let shown = "";
+
 function render(data) {
 	state = data;
+	// 每 30 秒会刷新一次；内容没变就不重画，免得正在看的图片和文字跳动
+	const text = JSON.stringify(data.feedback);
+	if (text !== shown) {
+		shown = text;
+		$("feedback").replaceChildren(...(data.feedback.length ? data.feedback.map(feedbackRow) : [el("li", { textContent: "还没有反馈" })]));
+	}
 	const { status, settings } = data;
 	$("stats").replaceChildren(...[["在线", status?.sessions], ["房间", status?.rooms], ["正在对局", status?.playing], ["账号", data.users.length]].map(([name, value]) => el("div", {}, el("b", { textContent: value ?? "—" }), " " + name)));
 	for (const id of ["lobby", "site"]) for (const input of $(id).elements) if (input.name && !(document.activeElement === input)) input.type === "checkbox" ? (input.checked = settings[input.name]) : (input.value = settings[input.name]);

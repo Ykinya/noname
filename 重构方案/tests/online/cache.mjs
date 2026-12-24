@@ -2,7 +2,7 @@
 import path from "node:path";
 import { createAccounts } from "../../online/accounts.ts";
 import { createGateway } from "../../online/gateway.ts";
-import { launch } from "../lib/browser.mjs";
+import { enterHall, launch } from "../lib/browser.mjs";
 import { createSite } from "../lib/site.mjs";
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -19,7 +19,7 @@ const js = async expression => (await page.send("Runtime.evaluate", { expression
 const wait = async (expression, what, ms = 30_000) => {
 	for (const end = Date.now() + ms; !(await js(`!!(${expression})`).catch(() => false)); await sleep(100)) if (Date.now() > end) throw new Error("等待超时：" + what + " " + (await js("location.href")));
 };
-const hall = async () => (await page.until("game.onlinehall && ui.rooms", "进大厅", 40_000), sleep(1500));
+const hall = async () => (await enterHall(page), sleep(1500));
 /** 从服务器取过的代码文件 */
 const code = () => site.log.splice(0).filter(p => /\.(js|css|json|skel|atlas)$/.test(p) && !/^\/(online\/sw|preload)\.js/.test(p)); // preload.js 本来就不存在，只在手机应用里有
 const caches = () => js("caches.keys().then(k => k.sort().join())");

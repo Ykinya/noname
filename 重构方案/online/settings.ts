@@ -8,6 +8,8 @@ import { friendBadge, friendsEnabled, startFriends, toggleFriends } from "./frie
 import { chooseAvatar, useEngine } from "./gallery.ts";
 import { enlargePictures, joinSections, scrollTo } from "./sections.ts";
 import { arrangeTable } from "./table.ts";
+import { choiceSetting, clampChoices, HAND_CHANGES, MOST } from "./house.ts";
+import { startShell } from "./shell.ts";
 import { warmUp } from "./warm.ts";
 
 interface Engine {
@@ -30,7 +32,7 @@ const GEAR = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke
 
 // 暗色扩展（Dark Reader 等）会把本来就是深色的界面再改一遍：背景变黑、按钮变白。这是它约定的“不要改这个网页”的标记
 if (!document.querySelector('meta[name="darkreader-lock"]')) document.head.append(Object.assign(document.createElement("meta"), { name: "darkreader-lock" }));
-for (const name of ["theme", "buttons", "settings", "mobile", "table", "gallery", "home"]) {
+for (const name of ["theme", "buttons", "settings", "mobile", "table", "gallery", "home", "shell"]) {
 	const link = document.createElement("link");
 	link.rel = "stylesheet";
 	link.href = `/online/${name}.css`;
@@ -51,6 +53,40 @@ const plain = (html: unknown) => {
 /** 启用了账号的网站多一个“账号”标签 */
 export const settingsTabs = (tabs: string[]): string[] => (localStorage.getItem(ACCOUNT_FLAG) ? [...tabs, ACCOUNT_TAB] : tabs);
 
+/** 选将数量：减、输入、加。引擎只有开关和下拉框，所以把它建好的开关换掉 */
+function choiceStepper(node: any, lord: boolean): void {
+	const { config } = node._link;
+	const input = element("input", { type: "number", className: "ng-number", min: "5", max: String(MOST), step: "1", inputMode: "numeric", value: String(clampChoices(config.init, lord)) });
+	input.setAttribute("aria-label", config.name);
+	const save = (value: unknown) => {
+		const count = clampChoices(value, lord);
+		input.value = String(count);
+		less.disabled = count === 5;
+		more.disabled = count === MOST;
+		if (count === config.init) return;
+		config.init = count;
+		config.onclick.call(node, count);
+	};
+	// 每按一次到下一个整五，想要别的数直接输入
+	const step = (sign: number) => () => save((sign > 0 ? Math.floor(Number(input.value) / 5) + 1 : Math.ceil(Number(input.value) / 5) - 1) * 5);
+	const less = element("button", { type: "button", className: "ng-btn small", textContent: "−", title: "减少", onclick: step(-1) });
+	const more = element("button", { type: "button", className: "ng-btn small", textContent: "+", title: "增加", onclick: step(1) });
+	input.addEventListener("change", () => save(input.value));
+	input.addEventListener("keydown", event => {
+		event.stopPropagation(); // 不让游戏的快捷键抢走输入
+		if (event.key === "Enter") input.blur();
+	});
+	const box = element("span", { className: "ng-stepper" }, less, input, more);
+	// 引擎给整行绑了“点一下就切换”，不让它收到
+	for (const type of ["click", "touchend"]) {
+		node.addEventListener(type, (event: Event) => event.target === node && event.stopImmediatePropagation(), true);
+		box.addEventListener(type, event => event.stopPropagation());
+	}
+	node.classList.remove("toggle", "on");
+	node.lastElementChild.replaceWith(box);
+	save(input.value);
+}
+
 /** 引擎建好菜单后调用。connect：这是联机开房时的“房间设置” */
 export function dressMenu({ lib, game, ui, get, _status }: Engine, container: HTMLElement, menu: HTMLElement, pages: HTMLElement[], startButton: HTMLElement, connect: boolean): void {
 	// 引擎的按钮在触屏模式下只认触摸。不冒泡：引擎在整个页面上的触摸处理需要真实的触点
@@ -61,6 +97,18 @@ export function dressMenu({ lib, game, ui, get, _status }: Engine, container: HT
 	};
 	container.classList.add("ng-full");
 	useEngine({ lib, game, ui, get, _status });
+	// 换成了“选将数量”和手气卡（house.ts），引擎原来的几项不再显示，免得改了没有作用
+	const fixed = connect ? /^connect_(choice_(zhu|zhong|fan|nei|commoner|num)|change_card)$/ : /^(choice_(zhu|zhong|fan|nei|commoner|num)|change_card)$/;
+	const tidy = () => {
+		for (const node of pages[0].querySelectorAll<any>(".config:not(.ng-seen)")) {
+			node.classList.add("ng-seen");
+			const name = node._link?.config?._name, choice = choiceSetting(name);
+			if (choice) choiceStepper(node, choice.lord);
+			else if (fixed.test(name)) node.classList.add("ng-gone");
+		}
+	};
+	tidy();
+	new MutationObserver(tidy).observe(pages[0], { childList: true, subtree: true });
 	// 各页的内容这时还没建完，等这一轮建完再重新排
 	const jumps: ((nav: HTMLElement) => void)[] = [];
 	setTimeout(() => {
@@ -92,6 +140,7 @@ export function dressMenu({ lib, game, ui, get, _status }: Engine, container: HT
 	});
 
 	const title = element("h1", { className: "ng-title ng-settings-title", textContent: connect ? "房间设置" : "设置" });
+	if (connect) title.append(element("small", { textContent: `开局可换 ${HAND_CHANGES} 次手牌` }));
 	const closeButton = element("button", { type: "button", className: "ng-btn small ng-settings-close", textContent: "关闭", onclick: close });
 	const search = element("input", { type: "search", className: "ng-settings-search", placeholder: "搜索设置", autocomplete: "off", spellcheck: false });
 	const found = element("div", { className: "ng-settings-found", hidden: true });
@@ -162,14 +211,16 @@ export function dressMenu({ lib, game, ui, get, _status }: Engine, container: HT
 	arrangeTable({ lib, game, ui, _status });
 	startFriends({ lib, game, ui, get, _status });
 	if (friendsEnabled()) {
-		const node: HTMLElement = ui.create.system("好友", null, true);
+		const node: HTMLElement = ui.create.system("邀请好友", null, true);
 		node.id = "friendsbutton";
 		node.addEventListener("click", () => toggleFriends());
-		// 在房间里等人时，这个按钮就是用来邀请的
-		const word = node.firstChild!;
-		setInterval(() => (word.textContent = _status.waitingForPlayer && !_status.gameStarted ? "邀请好友" : "好友"), 700);
+		// 大厅和主界面右下角有“好友”，这里只在房间里等人时出现，用来邀请
+		const show = () => (node.style.display = _status.waitingForPlayer && !_status.gameStarted ? "" : "none");
+		show();
+		setInterval(show, 500);
 		friendBadge(node);
 	}
+	startShell({ lib, game, ui, get, _status });
 	warmUp(() => !!_status.gameStarted && !_status.over);
 
 	// ── 右上角的按钮 ──

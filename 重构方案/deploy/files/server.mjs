@@ -31,9 +31,9 @@ const list = value => (value ?? "").split(",").map(s => s.trim()).filter(Boolean
 
 /**
  * mediaRoot：图片、音频与代码分开存放时，代码目录里找不到的文件再到这里找。
- * accounts：账号库（online/accounts.ts）。不给就没有账号功能，和以前一样；gatewayStatus 取网关的运行情况，显示在后台
+ * accounts：账号库（online/accounts.ts）。不给就没有账号功能，和以前一样；feedbackDir：问题反馈的图片放在哪儿；gatewayStatus 取网关的运行情况，显示在后台
  */
-export function createFilesServer({ root, mediaRoot = root, extensions = [], lobbyPath = "/lobby", warm = false, accounts, gatewayStatus, version: testVersion, pack: packPath = path.join(import.meta.dirname, "../../pack") }) {
+export function createFilesServer({ root, mediaRoot = root, extensions = [], lobbyPath = "/lobby", warm = false, accounts, gatewayStatus, feedbackDir, version: testVersion, pack: packPath = path.join(import.meta.dirname, "../../pack") }) {
 	root = path.resolve(root);
 	mediaRoot = path.resolve(mediaRoot);
 	const overlay = createEngineOverlay(root), contentHash = createContentHash(root);
@@ -90,7 +90,7 @@ export function createFilesServer({ root, mediaRoot = root, extensions = [], lob
 	const options = JSON.stringify({ extensions, lobbyPath, accounts: !!accounts, defaults }).replaceAll("<", "\\u003c");
 	const pages = path.join(import.meta.dirname, "../../online/pages");
 	const startPage = fs.readFileSync(path.join(pages, "start.html"), "utf8").replace("{{options}}", () => options);
-	const account = accounts && createAccountsHttp(accounts, { lobbyPath, status: gatewayStatus });
+	const account = accounts && createAccountsHttp(accounts, { lobbyPath, status: gatewayStatus, feedbackDir });
 
 	const server = http.createServer(async (req, res) => {
 		const send = (status, body, headers = {}) => res.writeHead(status, { "Cache-Control": "no-store", ...headers }).end(body);
@@ -118,7 +118,7 @@ export function createFilesServer({ root, mediaRoot = root, extensions = [], lob
 				return send(200, script, { ...headers, "Content-Type": "text/javascript; charset=utf-8" });
 			}
 			// 样式和图案：登录页也要用，所以不登录也能取
-			const asset = /^\/online\/((?:theme|settings|buttons|mobile|table|home|gallery)\.css|common-media\.json|art\/[\w-]+\.svg)$/.exec(url.pathname);
+			const asset = /^\/online\/((?:theme|settings|buttons|mobile|table|home|gallery|shell)\.css|common-media\.json|art\/[\w-]+\.svg)$/.exec(url.pathname);
 			if (asset) {
 				const file = path.join(pages, asset[1]);
 				if (!fs.existsSync(file)) return send(404);
@@ -160,7 +160,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
 	const accounts = ACCOUNTS_DB ? createAccounts(ACCOUNTS_DB) : undefined;
 	if (accounts && !accounts.hasAdmin()) console.log("还没有管理员账号，请先创建一个（见运维说明）");
 	const gatewayStatus = GATEWAY_STATUS && (async () => (await fetch(GATEWAY_STATUS, { signal: AbortSignal.timeout(2000) })).json());
-	const server = createFilesServer({ accounts, gatewayStatus: gatewayStatus || undefined, warm: true, root: GAME_ROOT, mediaRoot: MEDIA_ROOT || GAME_ROOT, extensions: list(EXTENSIONS), lobbyPath: LOBBY_PATH || "/lobby" });
+	const server = createFilesServer({ accounts, gatewayStatus: gatewayStatus || undefined, feedbackDir: ACCOUNTS_DB && path.join(path.dirname(ACCOUNTS_DB), "feedback"), warm: true, root: GAME_ROOT, mediaRoot: MEDIA_ROOT || GAME_ROOT, extensions: list(EXTENSIONS), lobbyPath: LOBBY_PATH || "/lobby" });
 	server.listen(Number(PORT), HOST, () => console.log(`files 已启动，端口 ${PORT}`));
 	for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.close(() => process.exit(0)));
 }
