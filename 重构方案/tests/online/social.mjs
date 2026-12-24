@@ -114,6 +114,7 @@ try {
 	await sleep(500);
 	result.牌桌没被推走 = await a.js("(() => { let n = document.querySelector('#noname-chat'); while ((n = n.parentElement)) if (n.scrollLeft || n.scrollTop) return false; return Math.abs(ui_window.getBoundingClientRect().x) < 1; })()".replace("ui_window", "document.querySelector('#window')"));
 	result.聊天内容没叠在一起 = await a.js("(() => { const r = [...document.querySelector('#noname-chat').children].map(n => n.getBoundingClientRect()); return r.every((x, i) => !i || x.top >= r[i - 1].bottom - 1); })()");
+	result.房间里左上角也没有托管 = await a.js("getComputedStyle(document.querySelector('#autobutton')).display === 'none'");
 	result.聊天在右侧且半透明 = await a.js("(() => { const p = document.querySelector('#noname-chat'), r = p.getBoundingClientRect(); return p.classList.contains('open') && Math.abs(r.right - innerWidth) < 2 && r.width < innerWidth * 0.5 && /0\\.\\d/.test(getComputedStyle(p).backgroundImage); })()");
 	await a.js("[...document.querySelectorAll('.ng-chat-tabs button')].at(-1).click()");
 	await sleep(900);

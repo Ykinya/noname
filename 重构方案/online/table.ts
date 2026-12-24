@@ -16,7 +16,7 @@ export function arrangeTable({ lib, game, ui, _status }: any): void {
 		started = !!_status.gameStarted;
 		// 开局、换模式时引擎会清空牌桌
 		if (!tools.isConnected) ui.arena.append(tools);
-		ui.window.classList.toggle("ng-has-menu", !!document.querySelector(MENU));
+		ui.window.classList.toggle("ng-has-menu", !_status.gameStarted || !!document.querySelector(MENU)); // 开局前“托管”没有用处
 		// 单机时这个按钮是“暂停”，留在工具条上
 		const history = _status.connectMode && ui.pause?.textContent === "记录" ? ui.pause : null;
 		for (const node of [history, ui.sortCard]) if (node && node.parentNode !== tools) tools.append(node);
