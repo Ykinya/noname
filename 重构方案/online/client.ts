@@ -88,6 +88,11 @@ class OnlineSocket {
 		return this.mode === "v2" && this.features.includes("cast");
 	}
 
+	/** 网关能否在一局结束后保留房间 */
+	get keepsRooms(): boolean {
+		return this.mode === "v2" && this.features.includes("rooms");
+	}
+
 	/** 把同一内容发给多位玩家，只上传一次 */
 	cast(connIds: string[], message: string): void {
 		this.send(JSON.stringify(["server", "cast", connIds, message]));

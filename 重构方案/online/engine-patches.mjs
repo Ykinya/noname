@@ -11,7 +11,23 @@ import { stripTypeScriptTypes } from "node:module";
  */
 export const patches = {
 	"noname/game/index.js": [
-		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\nimport { currentRules } from "/online/extensions.js";\n`],
+		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\nimport { currentRules } from "/online/extensions.js";\nimport { stayInRoom } from "/online/room.js";\n`],
+		// E11 打完以后全员回到原来的房间。网关不支持时按引擎原来的做法
+		[
+			`      if (game.servermode) {
+        ui.exit.firstChild.innerHTML = "返回房间";`,
+			`      stayInRoom({ game, lib, ui, _status }, false);
+      if (game.servermode) {
+        ui.exit.firstChild.innerHTML = "返回房间";`,
+		],
+		[
+			`    if (_status.connectMode && !game.online) {
+      setTimeout(game.reload, 15e3);
+    }`,
+			`    if (_status.connectMode && !game.online && !stayInRoom({ game, lib, ui, _status }, true)) {
+      setTimeout(game.reload, 15e3);
+    }`,
+		],
 		// E8 房主把自己的规则清单随房间配置公布，成员进房间前据此比较
 		[`        lib.configOL.version = lib.versionOL;\n        for (let i in lib.cardPackList) {`, `        lib.configOL.version = lib.versionOL;\n        lib.configOL.rules = currentRules(lib);\n        for (let i in lib.cardPackList) {`],
 		// E1 用能自动恢复的连接替身
@@ -56,6 +72,38 @@ export const patches = {
 		],
 	],
 	"noname/library/index.js": [
+		// E11 回到房间：房主没回来时先等着；轮到自己当房主时沿用原来的房间设置
+		[
+			`      createroom: function(index, config, mode) {
+        game.online = false;`,
+			`      waitroom: function(name) {
+        import("/online/room.js").then((room) => room.waitForRoom({ game, lib, ui, _status }, name));
+      },
+      createroom: async function(index, config, mode) {
+        const room = await import("/online/room.js");
+        room.enteredRoom();
+        if (config && typeof config == "object") {
+          room.takeOverConfig(lib, config);
+        }
+        game.online = false;`,
+		],
+		[
+			`            if (typeof game.roomId != "string" && !findRoom(lib.config.tmp_owner_roomId)) {`,
+			`            if (typeof game.roomId != "string" && (game.ws?.keepsRooms || !findRoom(lib.config.tmp_owner_roomId))) {`,
+		],
+		[
+			`              if (findRoom(lib.config.tmp_user_roomId)) {`,
+			`              if (game.ws?.keepsRooms || findRoom(lib.config.tmp_user_roomId)) {`,
+		],
+		[
+			`        game.onlineID = id;
+        game.ip = ip;
+        game.servermode = servermode;`,
+			`        import("/online/room.js").then((room) => room.enteredRoom());
+        game.onlineID = id;
+        game.ip = ip;
+        game.servermode = servermode;`,
+		],
 		// E3 回到座位时核对身份凭据，只知道座位编号不够
 		[
 			`} else if (config.id && lib.playerOL && lib.playerOL[config.id]) {`,
@@ -182,7 +230,7 @@ export function applyPatch(file, source) {
 	return text;
 }
 
-const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts" };
+const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts" };
 
 /** 所有由文件服务现场生成的网址。入口（Caddy、Nginx）必须把它们转给文件服务，不能直接发原文件 */
 export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)];

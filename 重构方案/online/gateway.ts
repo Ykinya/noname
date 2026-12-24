@@ -23,6 +23,10 @@ export const defaults = {
 	deadMs: 30_000,
 	peerGraceMs: 60_000,
 	hostGraceMs: 120_000,
+	/** 一局结束后，房主多久没回来就换下一位成员当房主 */
+	takeOverMs: 40_000,
+	/** 没有任何人回来时，房间保留多久 */
+	restMs: 180_000,
 	/** v1 客户端的心跳间隔；连续一次未回应即断开 */
 	legacyHeartbeatMs: 25_000,
 	/** 连接后多久必须完成握手 */
@@ -73,6 +77,23 @@ interface Room {
 	config?: any;
 	/** 进过房间的人的凭据，开局后凭它回到原座位 */
 	members: Set<string>;
+	/** 一局结束，房主即将重载页面：return 会回来，handover 不回来了 */
+	rest?: "return" | "handover";
+	/** 重开的房间：上一局的人不用再过一遍进房间的检查；房主准备好之前先排队 */
+	expected?: Set<string>;
+	queue?: Set<Session>;
+}
+
+/** 一局结束后房主暂时不在的房间 */
+interface Resting {
+	id: string;
+	hostKey?: string;
+	hostName: string;
+	config: any;
+	members: Set<string>;
+	waiting: Set<Session>;
+	takeOver?: NodeJS.Timeout;
+	expire?: NodeJS.Timeout;
 }
 
 interface Appointment {
@@ -94,11 +115,15 @@ export function createGateway(options: GatewayOptions = {}) {
 	const secret = randomBytes(32);
 	const sessions = new Map<string, Session>();
 	const rooms = new Map<string, Room>();
+	const resting = new Map<string, Resting>();
+	/** 房间换过房主后，原房主的编号被占用，再开房要用新的编号 */
+	const homeIds = new Map<string, string>();
 	const appointments: Appointment[] = [];
 	const stats = { resumed: 0, resumeFailed: 0, expired: 0 };
 
 	/** 引擎的邀请链接用 /\d+/ 识别房间号，所以必须是纯数字 */
 	const publicId = (key: string) => (createHmac("sha256", secret).update(key).digest().readUIntBE(0, 6) + 1e14).toString();
+	const homeId = (key: string) => homeIds.get(key) ?? publicId(key);
 	const newId = () => {
 		let id;
 		do id = randomInt(1e9, 1e10).toString();
@@ -196,6 +221,7 @@ export function createGateway(options: GatewayOptions = {}) {
 		const { room, owner, socket } = s;
 		s.socket = null;
 		s.room = s.owner = undefined;
+		leaveQueues(s);
 		if (socket) {
 			if (s.v2) sendFrame(socket, { t: "end", reason });
 			socket.close(1000, reason);
@@ -203,6 +229,7 @@ export function createGateway(options: GatewayOptions = {}) {
 		if (owner) send(owner, "onclose", s.id);
 		if (room?.owner === s) {
 			rooms.delete(room.id);
+			if (room.rest) restRoom(room, s);
 			for (const member of sessions.values()) {
 				if (member.room !== room) continue;
 				// 房间没了但会话还在；引擎收到 selfclose 后会自行断开并重载
@@ -212,6 +239,56 @@ export function createGateway(options: GatewayOptions = {}) {
 		}
 		if (room) updateRooms();
 		else updateClients();
+	}
+
+	// ── 一局结束后保留房间 ──
+	function leaveQueues(s: Session) {
+		for (const rest of resting.values()) if (rest.waiting.delete(s)) scheduleExpiry(rest);
+		for (const room of rooms.values()) room.queue?.delete(s);
+	}
+	const forget = (rest: Resting) => {
+		clearTimeout(rest.takeOver);
+		clearTimeout(rest.expire);
+		resting.delete(rest.id);
+	};
+	const scheduleExpiry = (rest: Resting) => {
+		clearTimeout(rest.expire);
+		if (!rest.waiting.size) rest.expire = setTimeout(() => forget(rest), cfg.restMs);
+	};
+	function restRoom(room: Room, host: Session) {
+		const rest: Resting = { id: room.id, hostKey: room.rest === "return" ? host.key : undefined, hostName: host.nickname, config: room.config, members: new Set([...room.members, ...(host.key ? [host.key] : [])]), waiting: new Set(room.queue) };
+		resting.set(room.id, rest);
+		scheduleExpiry(rest);
+		if (!rest.hostKey) return handOver(rest);
+		rest.takeOver = setTimeout(() => {
+			rest.hostKey = undefined;
+			handOver(rest);
+		}, cfg.takeOverMs);
+	}
+	/** 房主不回来了：让第一位等着的成员当房主 */
+	function handOver(rest: Resting) {
+		const next = [...rest.waiting].find(s => s.state === "online");
+		if (next) reopen(rest, next);
+	}
+	function reopen(rest: Resting, s: Session) {
+		rest.waiting.delete(s);
+		const mine = rest.hostKey === s.key, queue = new Set(rest.waiting);
+		forget(rest);
+		if (!mine) homeIds.set(s.key!, rest.id);
+		delete s.status;
+		s.room = { id: rest.id, owner: s, members: new Set(), expected: rest.members, queue };
+		rooms.set(rest.id, s.room);
+		// 原房主用自己的设置；接手的人没有，要一并给他
+		mine ? send(s, "createroom", rest.id) : send(s, "createroom", rest.id, rest.config);
+		for (const waiting of queue) send(waiting, "waitroom", s.nickname);
+		updateRooms();
+	}
+	function join(s: Session, room: Room) {
+		s.room = room;
+		s.owner = room.owner;
+		delete s.status;
+		room.members.add(s.key!);
+		send(room.owner, "onconnection", s.id);
 	}
 
 	// ── 大厅指令（["server", 指令, ...参数]） ──
@@ -237,9 +314,26 @@ export function createGateway(options: GatewayOptions = {}) {
 			if (!s.key || s.room) return;
 			const room = isString(id) ? rooms.get(id) : undefined;
 			if (!room) {
+				const rest = isString(id) ? resting.get(id) : undefined;
+				if (rest?.members.has(s.key)) {
+					s.nickname = cleanName(nickname);
+					s.avatar = cleanAvatar(avatar);
+					clearTimeout(rest.expire);
+					// 房主回来了，或者没有房主了、第一个到的人接手
+					if (!rest.hostKey || rest.hostKey === s.key) return reopen(rest, s);
+					rest.waiting.add(s);
+					return send(s, "waitroom", rest.hostName);
+				}
 				// 房主重开一局：页面重载后会要求“进入”自己原来的房间
-				if (id === publicId(s.key)) return createRoom(s, nickname, avatar);
+				if (id === homeId(s.key)) return createRoom(s, nickname, avatar);
 				return send(s, "enterroomfailed");
+			}
+			// 房主正在重开；或者这局已经打完、房主还没重载页面。后一种若照常放行，会把人接回打完的那局里
+			if (room.rest ? room.members.has(s.key) : !room.config && room.expected?.has(s.key)) {
+				s.nickname = cleanName(nickname);
+				s.avatar = cleanAvatar(avatar);
+				(room.queue ??= new Set()).add(s);
+				return send(s, "waitroom", room.owner.nickname);
 			}
 			const { config } = room;
 			const returning = !!config?.gameStarted && room.members.has(s.key);
@@ -250,12 +344,15 @@ export function createGateway(options: GatewayOptions = {}) {
 
 			s.nickname = cleanName(nickname);
 			s.avatar = cleanAvatar(avatar);
-			s.room = room;
-			s.owner = room.owner;
-			delete s.status;
-			room.members.add(s.key);
-			send(room.owner, "onconnection", s.id);
+			join(s, room);
 			updateRooms();
+		},
+		/** 一局结束，房主要重载页面了。leaving：不回来了，换人当房主 */
+		rest(s, leaving) {
+			if (s.room?.owner === s && s.room.config?.gameStarted) s.room.rest = leaving === true ? "handover" : "return";
+		},
+		stopwaiting(s) {
+			leaveQueues(s);
 		},
 		changeAvatar(s, nickname, avatar) {
 			s.nickname = cleanName(nickname);
@@ -265,6 +362,9 @@ export function createGateway(options: GatewayOptions = {}) {
 		config(s, config) {
 			if (!s.room || s.room.owner !== s || !config || typeof config !== "object") return;
 			s.room.config = config;
+			// 房主准备好了，把等着的人接进来
+			for (const waiting of s.room.queue ?? []) if (!waiting.room && sessions.get(waiting.id) === waiting) join(waiting, s.room);
+			s.room.queue?.clear();
 			updateRooms();
 		},
 		status(s, text) {
@@ -323,9 +423,11 @@ export function createGateway(options: GatewayOptions = {}) {
 	};
 
 	function createRoom(s: Session, nickname: unknown, avatar: unknown) {
-		const id = publicId(s.key!);
+		let id = homeId(s.key!);
 		const existing = rooms.get(id);
-		if (existing) end(existing.owner, "replaced");
+		if (existing?.owner.key === s.key) end(existing!.owner, "replaced");
+		// 自己的编号正被接手的人用着：换一个新的
+		else if (existing || resting.has(id)) homeIds.set(s.key!, (id = publicId(randomBytes(16).toString("hex"))));
 		s.nickname = cleanName(nickname);
 		s.avatar = cleanAvatar(avatar);
 		delete s.status;
@@ -449,7 +551,7 @@ export function createGateway(options: GatewayOptions = {}) {
 				resumed: !!missing,
 				ack: s.seqIn,
 				heartbeatMs: cfg.heartbeatMs,
-				features: ["cast"],
+				features: ["cast", "rooms"],
 				peers: s.room ? [...sessions.values()].filter(o => o !== s && o.room === s!.room && o.state === "suspended").map(peerState) : [],
 			};
 			sendFrame(socket, welcome);
@@ -560,6 +662,7 @@ export function createGateway(options: GatewayOptions = {}) {
 				}
 				sessions.clear();
 				rooms.clear();
+				for (const rest of [...resting.values()]) forget(rest);
 				for (const socket of wss.clients) socket.terminate();
 				wss.close();
 				http.close(() => resolve());

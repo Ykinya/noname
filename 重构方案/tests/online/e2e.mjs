@@ -8,6 +8,7 @@
 //   timeout   网络正常但一直不作答：超时转托管，页面自动重载并回到原座位
 //   timeout-select  同上，但发生在选将阶段
 //   rules     扩展检查：内容不一致时列出差异、由玩家决定；版本不够的扩展被跳过，游戏照常进入
+//   again     打完自动回到同一个房间再开一局；房主离开后由成员接手，再开一局（用 --members 2）
 //   menu      十周年 UI 的整理手牌、右上角菜单（投降、离开）
 //             [--style on|off|othersOff|onlineUI|babysha|codename] [--phone 1]
 //             [--lobby wss://地址/lobby] 网页用本机的，联机走已经部署好的网关（play、menu 可用）
@@ -75,7 +76,7 @@ const finish = async bad => {
 	await gateway.stop();
 	process.exit(bad ? 1 : 0);
 };
-setTimeout(() => (log("总时限已到"), finish(true)), 170_000).unref();
+setTimeout(() => (log("总时限已到"), finish(true)), scenario === "again" ? 330_000 : 170_000).unref();
 
 try {
 	if (scenario === "rules") {
@@ -249,6 +250,49 @@ try {
 		await sleep(4000);
 		result.同步 = await compare();
 		result.未重载 = reloaded().every(n => n === 0);
+	} else if (scenario === "again") {
+		const inRoom = "game.connectPlayers?.length && _status.waitingForPlayer";
+		const seated = p => p.run("return game.connectPlayers.filter(x => x.playerid).length");
+		const bar = (p, label) => p.run(`const b = [...document.querySelectorAll("#noname-room-bar button")].find(b => b.textContent === "${label}"); b?.click(); return !!b`);
+		const roomOf = p => p.run("return String(game.roomId)");
+		const start = async (owner, others) => {
+			await owner.until(`game.connectPlayers.filter(x => x.playerid).length === ${others.length + 1}`, "人到齐", 60_000);
+			await sleep(500);
+			await owner.run("setTimeout(() => ui.connectStartButton.dispatchEvent(new MouseEvent('click', { bubbles: true })), 0)");
+			for (const p of [owner, ...others]) await p.until("_status.gameStarted || !game.online && !_status.waitingForPlayer && !game.connectPlayers", "开局", 30_000);
+			for (const p of [owner, ...others]) await p.run("_status.auto = true");
+			await owner.until("game.players.length === 4 && game.players.every(p => p.name1) && game.phaseNumber > 0", "打起来", 60_000);
+			return owner.run("return game.players.map(p => p.nickname || '').filter(Boolean).length");
+		};
+		const over = owner => owner.run("setTimeout(() => game.over(true), 0)");
+
+		await over(host);
+		await sleep(1500);
+		result.每人都看到倒计时 = (await Promise.all(everyone.map(p => p.run("return document.querySelector('#noname-room-bar')?.textContent ?? ''")))).every(x => /秒后回到房间/.test(x));
+		result.没有重复的退出按钮 = (await Promise.all(everyone.map(p => p.run("return ![...document.querySelectorAll('.control')].some(c => /退出房间|重新开始|restart/.test(c.textContent) && c.getClientRects().length && getComputedStyle(c).opacity > 0.1)")))).every(Boolean);
+		if (args.out) await member.page.screenshot(path.join(out, "终局倒计时-成员.png"));
+		// 一人马上点返回，其余的等倒计时
+		await bar(member, "立即返回");
+		await member.until("document.querySelector('#noname-room-bar')?.textContent.includes('正在等')", "成员先回来，等房主", 60_000);
+		if (args.out) await member.page.screenshot(path.join(out, "等房主-成员.png"));
+		for (const p of everyone) await p.until(inRoom, p.name + "回到房间", 90_000);
+		result.还是原来的房间 = (await Promise.all(everyone.map(roomOf))).every(id => id === room);
+		result.全员都在 = (await seated(host)) === everyone.length;
+		log("都回到房间，开第二局");
+		result.第二局开起来了 = (await start(host, members)) >= everyone.length;
+
+		await over(host);
+		await sleep(1500);
+		await bar(host, "离开房间");
+		const [heir, ...rest] = members;
+		await bar(heir, "立即返回");
+		await heir.until(inRoom + " && !game.online", "成员接手当房主", 90_000);
+		for (const p of rest) await p.until(inRoom + " && game.online", p.name + "跟过来", 90_000);
+		result.接手后房间号不变 = (await roomOf(heir)) === room;
+		result.沿用人数设置 = (await heir.run("return game.connectPlayers.length")) === 4;
+		result.原房主回到大厅 = await host.until("game.onlinehall && ui.rooms && !game.connectPlayers", "原房主在大厅", 60_000).then(() => true, () => false);
+		log("成员接手，开第三局");
+		result.第三局开起来了 = (await start(heir, rest)) >= members.length;
 	} else if (scenario === "menu") {
 		const SORT = "img[src*=zhengli], .lbtn-paixu, .lbtn-paixu1, .anniubutton:nth-child(3)";
 		const LEAVE = ".LK, .tuichu, .controls[style*=button_tc], .controls[style*=likai]", GIVEUP = ".TX, .touxiang";
@@ -396,7 +440,7 @@ try {
 	for (let i = errors.length - 1; i >= 0; i--) if (everyone.some(p => p.early.includes(errors[i])) && !/模块加载失败/.test(errors[i])) errors.splice(i, 1);
 	errors.push(...new Set(everyone.flatMap(p => p.early).filter(e => /模块加载失败/.test(e))));
 	result.页面报错 = errors.length;
-	reloaded().forEach((n, i) => n && !/^(grace|timeout)/.test(scenario) && log(`${everyone[i].name} 重载了 ${n} 次；弹窗：`, everyone[i].page.dialogs.slice(-3).map(d => d.slice(0, 120)).join(" / "), "｜经过：", everyone[i].ended.slice(-12).join("\n      ")));
+	reloaded().forEach((n, i) => n && !/^(grace|timeout|again)/.test(scenario) && log(`${everyone[i].name} 重载了 ${n} 次；弹窗：`, everyone[i].page.dialogs.slice(-3).map(d => d.slice(0, 120)).join(" / "), "｜经过：", everyone[i].ended.slice(-12).join("\n      ")));
 	const early = new Set(everyone.flatMap(p => p.early).map(e => e.split("\n")[0]));
 	if (early.size) log("进大厅前：", [...early].join(" / ").slice(0, 300));
 	for (const e of new Set(errors)) log("报错", e.slice(0, 900));

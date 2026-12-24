@@ -436,3 +436,125 @@ test("网关重启：客户端自动重连后得到明确结果", async () => {
 	await until(() => p.closed, "会话失效", 8000);
 	assert.equal(p.closed.reason, "resume-failed");
 });
+
+// ── 一局结束后保留房间 ──
+const enter = (p, id) => p.say("server", "enter", id, p.key, "liubei");
+/** 开一局并打完，返回房间号。之后各人“重载页面”：旧连接离开，再用同一凭据新开一个 */
+async function finished(port, keys, { leaving = false, options } = {}) {
+	const players = [];
+	for (const key of keys) players.push(await player(port, key));
+	const [host, ...members] = players;
+	const id = await room(host, members, { mode: "identity", player_number: "5", ...options });
+	host.say("server", "config", { mode: "identity", player_number: "5", gameStarted: true, ...options });
+	await until(() => members.every(m => !m.closed), "都在");
+	host.say("server", "rest", leaving);
+	await sleep(30);
+	return { id, players };
+}
+const back = async (port, old) => {
+	old.ws.close();
+	return player(port, old.key);
+};
+
+test("打完保留房间：成员先回来就等着，房主回来开好房间后自动接进去，房间号不变", async () => {
+	const port = await gateway();
+	const { id, players } = await finished(port, ["H", "A", "B"]);
+	players[0].ws.close();
+	const a = await back(port, players[1]);
+	await sleep(50);
+	enter(a, id);
+	await until(() => a.last("waitroom"), "A 等房主");
+	assert.equal(a.last("waitroom")[1], "房主");
+	const host = await player(port, "H");
+	enter(host, id);
+	await until(() => host.last("createroom"), "房主拿回房间");
+	assert.deepEqual(host.last("createroom"), ["createroom", id], "房主用自己的设置，不用下发");
+	const b = await back(port, players[2]);
+	enter(b, id); // 房主还没准备好时到达，也要排队而不是失败
+	await until(() => b.last("waitroom"), "B 排队");
+	host.say("server", "config", { mode: "identity" });
+	await until(() => host.got("onconnection").length === 2, "两人都接进来了");
+	assert.equal(a.last("enterroomfailed"), undefined);
+	assert.equal(b.last("enterroomfailed"), undefined);
+});
+
+test("成员比房主先回来：不会被接回打完的那局，房主离开后马上接手", async () => {
+	const port = await gateway();
+	const { id, players } = await finished(port, ["H", "A"]);
+	const joined = players[0].got("onconnection").length;
+	const a = await back(port, players[1]);
+	enter(a, id); // 房主的页面还停在结算画面
+	await until(() => a.last("waitroom"), "A 先等着");
+	assert.equal(players[0].got("onconnection").length, joined, "没有接回上一局");
+	players[0].say("server", "rest", true);
+	players[0].ws.close();
+	await until(() => a.last("createroom"), "A 接手");
+	assert.equal(a.last("createroom")[1], id);
+});
+
+test("房主没有回来：换等着的成员当房主，沿用房间设置；原房主晚到就作为成员进去", async () => {
+	const port = await gateway({ takeOverMs: 250 });
+	const { id, players } = await finished(port, ["H", "A", "B"]);
+	players[0].ws.close();
+	const a = await back(port, players[1]), b = await back(port, players[2]);
+	await sleep(30);
+	enter(a, id);
+	enter(b, id);
+	await until(() => a.last("waitroom") && b.last("waitroom"), "都在等");
+	assert.equal(a.last("createroom"), undefined, "时间没到不换人");
+	await until(() => a.last("createroom"), "A 接手");
+	assert.equal(a.last("createroom")[1], id);
+	assert.equal(a.last("createroom")[2].player_number, "5");
+	assert.equal(b.last("createroom"), undefined);
+	a.say("server", "config", { mode: "identity" });
+	await until(() => a.got("onconnection").length === 1, "B 跟过来");
+	const host = await player(port, "H");
+	enter(host, id);
+	await until(() => a.got("onconnection").length === 2, "原房主作为成员进来");
+	assert.equal(host.last("createroom"), undefined);
+	// 原房主自己另开一间：不能把别人正用着的房间顶掉
+	const h2 = await back(port, host);
+	h2.say("server", "create", "H", "房主", "caocao");
+	await until(() => h2.last("createroom"), "另开一间");
+	assert.notEqual(h2.last("createroom")[1], id);
+	await sleep(50);
+	assert.equal(a.closed, null, "A 的房间不受影响");
+});
+
+test("房主点了离开：第一个回来的成员马上当房主", async () => {
+	const port = await gateway();
+	const { id, players } = await finished(port, ["H", "A"], { leaving: true });
+	players[0].ws.close();
+	const a = await back(port, players[1]);
+	await sleep(30);
+	enter(a, id);
+	await until(() => a.last("createroom"), "A 当房主");
+	assert.equal(a.last("createroom")[1], id);
+});
+
+test("保留的房间：外人进不来，不等了就让出位置，没人回来会过期；没打完就散的房间不保留", async () => {
+	const port = await gateway({ takeOverMs: 150, restMs: 200 });
+	const { id, players } = await finished(port, ["H", "A", "B"]);
+	players[0].ws.close();
+	const stranger = await player(port, "X");
+	await sleep(30);
+	enter(stranger, id);
+	await until(() => stranger.last("enterroomfailed"), "外人被拒绝");
+	const a = await back(port, players[1]), b = await back(port, players[2]);
+	enter(a, id);
+	await until(() => a.last("waitroom"), "A 在等");
+	a.say("server", "stopwaiting");
+	await sleep(250);
+	assert.equal(a.last("createroom"), undefined, "不等了就不会被安排当房主");
+	await sleep(150);
+	enter(b, id);
+	await until(() => b.last("enterroomfailed"), "已经过期");
+
+	const host = await player(port, "H2"), m = await player(port, "M2"), open = await room(host, [m]);
+	host.say("server", "rest", false); // 还没开局，不算
+	host.ws.close();
+	await until(() => m.last("selfclose"), "房间解散");
+	const again = await back(port, m);
+	enter(again, open);
+	await until(() => again.last("enterroomfailed"), "没有保留");
+});
