@@ -20334,7 +20334,10 @@ const skills = {
 					prompt: get.prompt(event.skill),
 					prompt2: "与一名其他角色拼点",
 					filterTarget: (card, player, target) => target !== player && player.canCompare(target),
+					canInitiate,
 					ai: target => {
+						// 联机时这段代码会发给成员执行，只能从事件上取值，不能引用外面的变量
+						const { player, canInitiate } = get.event();
 						if (!canInitiate) {
 							return false;
 						}
@@ -20382,20 +20385,22 @@ const skills = {
 				choiceList[2] = `<span style="opacity:0.5">${choiceList[2]}</span>`;
 			}
 			controls.push("cancel2");
+			// 选项的数量会变，所以按名字选。传给 ai 函数的是外层事件，上面没有 controls，原来的写法必定报错并卡住牌局
+			let choice = "选项一";
+			if (player.isDamaged()) {
+				const worthTaking = target.hasCards("h") || target.hasCards("e", card => player.canEquip(card) && get.value(card, target) >= 4 + player.getDamagedHp());
+				if (worthTaking && controls.includes("背水！")) {
+					choice = "背水！";
+				} else if (!worthTaking || player.hp <= 2) {
+					choice = "选项二";
+				}
+			}
 			const controlResult = await player
 				.chooseControl({
 					controls,
 					prompt: "直辩：选择一项",
 					choiceList,
-					ai: event => {
-						if (event.controls.includes("背水！") && player.isDamaged() && (target.hasCards("h") || target.hasCards("e", card => player.canEquip(card) && get.value(card, target) >= 4 + player.getDamagedHp()))) {
-							return 2;
-						}
-						if (player.isDamaged() && (player.hp <= 2 || (!target.hasCards("h") && !target.hasCards("e", card => player.canEquip(card) && get.value(card, target) >= 4 + player.getDamagedHp())))) {
-							return 1;
-						}
-						return 0;
-					},
+					choice: Math.max(0, controls.indexOf(choice)),
 				})
 				.forResult();
 			const control = controlResult.control;
@@ -20418,7 +20423,8 @@ const skills = {
 						ai: get.buttonValue,
 					})
 					.forResult();
-				if (cardResult.bool) {
+				// 对方没有牌时没有结果
+				if (cardResult?.bool) {
 					const card = cardResult.cards[0];
 					switch (get.position(card)) {
 						case "h":

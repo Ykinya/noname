@@ -11,6 +11,7 @@
 //   menu      十周年 UI 的整理手牌、右上角菜单（投降、离开）
 //             [--style on|off|othersOff|onlineUI|babysha|codename] [--phone 1]
 //             [--lobby wss://地址/lobby] 网页用本机的，联机走已经部署好的网关（play、menu 可用）
+//             [--skill 技能名] play 时让每位玩家都带上这个技能，并且拼点必赢，统计各自发动了几次
 //   play      不断线，打完若干回合，比较每位玩家看到的局面，并统计流量
 import fs from "node:fs";
 import os from "node:os";
@@ -349,11 +350,23 @@ try {
 	} else {
 		// 技能武将标记由房主广播，每位玩家都要看得到
 		await host.run(`game.players[1].markSkillCharacter("__test", "caocao", "测试", "内容")`);
+		if (args.skill) await host.run(`
+			const { Player } = lib.element, { chooseToCompare } = Player.prototype;
+			// 拼点照常进行，只把结果改成赢
+			Player.prototype.chooseToCompare = function () { const next = chooseToCompare.apply(this, arguments), { forResult } = next; next.forResult = async function () { return { ...(await forResult.call(this)), bool: true, winner: next.player }; }; return next; };
+			for (const p of game.players) p.addSkill("${args.skill}");
+		`);
 		await sleep(1000);
 		result.标记同步 = (await Promise.all(everyone.map(p => p.run("return game.players.some(p => p.marks?.__test)")))).every(Boolean);
-		await sleep(Number(args.seconds ?? 25) * 1000);
+		// 牌局可能提前打完。引擎会在终局 15 秒后刷新房主页面，所以要马上检查
+		for (const end = Date.now() + Number(args.seconds ?? 25) * 1000; Date.now() < end && !(await host.run("return !!_status.over")); ) await sleep(1000);
 		result.同步 = await compare();
 		result.未重载 = reloaded().every(n => n === 0);
+		if (args.skill) {
+			const used = JSON.parse(await host.run(`const n = {}; for (const e of game.getAllGlobalHistory("everything", e => e.name === "${args.skill}")) { const k = e.player === game.me ? "房主" : e.player.isOnline2() ? "成员" : "电脑"; n[k] = (n[k] ?? 0) + 1; if (!e.finished) n.没做完 = (n.没做完 ?? 0) + 1; } return JSON.stringify(n)`));
+			log(args.skill, "发动次数", JSON.stringify(used));
+			result.技能都做完 = Object.keys(used).length > 0 && !used.没做完;
+		}
 		// 终局：每位玩家都要看到结算面板
 		await host.run("game.resume2(); setTimeout(() => game.over(true), 0)");
 		await sleep(2500);
