@@ -30,3 +30,6 @@
 *.key
 *.log
 /.claude/
+
+# 测试用的素材，由 tools/prepare-media.mjs 取出
+/media/

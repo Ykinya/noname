@@ -184,7 +184,8 @@ async function main() {
 
 	// ── 等构建结果 ──
 	const results = path.join(repo, ".publish");
-	const sha = heads.find(([b]) => b === "refactor")[1], wait = ms => new Promise(r => setTimeout(r, fake ? 10 : ms));
+	// 只有 main 会构建和发布
+	const sha = heads.find(([b]) => b === "main")[1], wait = ms => new Promise(r => setTimeout(r, fake ? 10 : ms));
 	fs.mkdirSync(results, { recursive: true });
 	say(`正在等 GitHub 构建和检查，一般几分钟。也可以关掉窗口，之后在这里看：https://github.com/${login}/${name}/actions`);
 	let runs = [];

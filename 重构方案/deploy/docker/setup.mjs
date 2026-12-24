@@ -243,4 +243,4 @@ if (!process.env.SETUP_IMPORT) {
 		prompt?.close();
 	}
 }
-export { SOURCES, MEDIA, readZip, strip };
+export { SOURCES, MEDIA, readZip, strip, unpack };

@@ -2,7 +2,7 @@
 name: full-install
 on:
   push:
-    branches: [refactor]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
