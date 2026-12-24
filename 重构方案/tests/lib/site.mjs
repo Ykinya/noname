@@ -12,7 +12,7 @@ const TYPES = {
 };
 const isFile = file => fs.statSync(file, { throwIfNoEntry: false })?.isFile();
 
-export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions, webp, accounts, gatewayStatus }) {
+export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions, webp, accounts, gatewayStatus, release = false }) {
 	const roots = [path.resolve(code), path.resolve(media)];
 	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions, accounts, gatewayStatus });
 	await new Promise(resolve => files.listen(0, "127.0.0.1", resolve));
@@ -55,6 +55,14 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 			stats.replaced = (stats.replaced ?? 0) + fs.statSync(file).size;
 			res.writeHead(200, { "Content-Type": "image/webp", "Content-Length": size, "Cache-Control": "max-age=3600", Vary: "Accept" });
 			return void fs.createReadStream(small).pipe(res);
+		}
+		// 与正式入口一致：代码发 Brotli 压缩版，每次用 ETag 核对；素材长期缓存
+		if (release && isFile(file + ".br") && /\bbr\b/.test(req.headers["accept-encoding"] ?? "")) {
+			const { size, mtimeMs } = fs.statSync(file + ".br"), etag = `"${size.toString(36)}-${Math.round(mtimeMs).toString(36)}"`;
+			const headers = { "Content-Type": TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream", "Cache-Control": "no-cache", ETag: etag };
+			if (req.headers["if-none-match"] === etag) return void res.writeHead(304, headers).end();
+			res.writeHead(200, { ...headers, "Content-Encoding": "br", "Content-Length": size });
+			return void fs.createReadStream(file + ".br").pipe(res);
 		}
 		const { size } = fs.statSync(file);
 		stats.requests++;

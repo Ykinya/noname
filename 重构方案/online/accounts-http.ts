@@ -10,7 +10,7 @@ const MAX_BODY = 1024 * 1024;
 /** 后台凭据的有效期。只放在后台页面自己的内存里，不是 Cookie：牌局页面会运行房主发来的代码，不能让它借用管理员身份 */
 const ADMIN_MS = 30 * 60_000;
 /** 不登录也能打开的：登录页的样式，和只给本机看的健康检查 */
-const OPEN = new Set(["/online/theme.css", "/healthz"]);
+const OPEN = /^\/(healthz|online\/theme\.css|online\/art\/[\w-]+\.svg)$/;
 
 export interface AccountsHttpOptions {
 	/** 本站自带大厅的路径 */
@@ -179,7 +179,7 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: Ac
 		const handler = routes[`${req.method} ${url.pathname}`];
 		if (!handler) {
 			if (url.pathname.startsWith("/account/")) return send(res, 404, { error: "没有这个接口" }), true;
-			if (OPEN.has(url.pathname) || accounts.authenticate(readCookie(req))) return false;
+			if (OPEN.test(url.pathname) || accounts.authenticate(readCookie(req))) return false;
 			return refuse(req, res), true;
 		}
 		try {

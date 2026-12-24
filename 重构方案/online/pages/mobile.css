@@ -1,0 +1,78 @@
+/* 手机：横屏提示，以及大厅、房间、连接页在小屏幕上的大小。
+   游戏页在手机上按 980 宽排版再缩小，所以这里的尺寸都要比想要的实际大小大一些 */
+
+#noname-rotate {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 18px;
+	padding: 30px;
+	background: radial-gradient(90% 60% at 50% 0, #4a2c17, transparent 70%), var(--ng-ink);
+	color: var(--ng-gold-light);
+	text-align: center;
+	/* 竖屏时整页缩到四成，放大回来 */
+	zoom: 2.2;
+}
+#noname-rotate p {
+	max-width: 17em;
+	margin: 0;
+	color: var(--ng-paper);
+	font: 16px/1.6 var(--ng-text);
+}
+#noname-rotate .ng-phone {
+	transform-origin: 60px 60px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	#noname-rotate .ng-phone {
+		animation: ng-turn 2.6s ease-in-out infinite;
+	}
+}
+@keyframes ng-turn {
+	0%,
+	25% {
+		transform: rotate(0);
+	}
+	60%,
+	100% {
+		transform: rotate(-90deg);
+	}
+}
+
+/* 高度小时，房间里两排座位会互相压住 */
+@media (max-height: 480px) {
+	#window > .player.connect {
+		scale: 0.88;
+	}
+}
+
+@media (pointer: coarse) {
+	/* 双击、长按不触发浏览器的放大和选字 */
+	#window {
+		touch-action: manipulation;
+		-webkit-touch-callout: none;
+	}
+	#window #system > div > div {
+		min-height: 46px;
+		padding: 10px 14px;
+		font-size: 21px;
+	}
+	#window > .menubutton.large {
+		padding: 11px 16px !important;
+	}
+	#window > .menubutton.large.connectevents.left {
+		right: 42px;
+	}
+	#window > .menubutton.icon.connectevents.left {
+		right: 36px;
+	}
+	#window > .menubutton.large.connectevents.left2 {
+		right: 64px;
+	}
+	/* 游戏里有输入框的地方，小于 16px 时 iPhone 会自动放大页面 */
+	#window :is(input, textarea, select) {
+		font-size: max(16px, 1em);
+	}
+}

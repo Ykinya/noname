@@ -208,6 +208,14 @@ export const optionalPatches = {
   node.style.left = left + "px";`, `  node.style.top = Math.max(10, Math.min(idealtop, popupContainer.offsetHeight - height - 10)) + "px";
   node.style.left = Math.max(10, Math.min(left, popupContainer.offsetWidth - node.offsetWidth - 10)) + "px";`],
 	],
+	"noname/ui/create/index.js": [
+		// E14 大厅地址由管理员统一设置：房间里不显示它，邀请别人时给网址
+		[`    ipbar.style.position = "relative";\n`, `    ipbar.style.position = "relative";\n    if (localStorage.getItem("noname_account")) bar.style.display = "none";\n`],
+		[`联机地址:\${game.ip}
+请先通过游戏内菜单-开始-联机中启用“读取邀请链接”选项\`;`, `联机地址:\${game.ip}
+请先通过游戏内菜单-开始-联机中启用“读取邀请链接”选项\`;
+      if (localStorage.getItem("noname_account")) text = text.split("\\n").slice(0, 2).join("\\n") + "\\n网址：" + location.origin + "（登录后自动进大厅）";`],
+	],
 	"noname/init/import.js": [
 		// E7 加载扩展前检查 info.json 写明的最低版本，不满足就跳过
 		[`import { _status } from "../status/index.js";\n`, `import { _status } from "../status/index.js";\nimport { shouldSkip } from "/online/extensions.js";\n`],
@@ -248,7 +256,7 @@ export function applyPatch(file, source) {
 	return text;
 }
 
-const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts", "/online/settings.js": "settings.ts" };
+const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts", "/online/settings.js": "settings.ts", "/online/mobile.js": "mobile.ts" };
 
 /** 所有由文件服务现场生成的网址。入口（Caddy、Nginx）必须把它们转给文件服务，不能直接发原文件 */
 export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)];
@@ -256,7 +264,7 @@ export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches
 /** 浏览器不认识 .ts，去掉类型并改写互相引用的扩展名 */
 export function browserModule(file) {
 	const source = fs.readFileSync(path.join(import.meta.dirname, file), "utf8");
-	return stripTypeScriptTypes(source).replace(/from "\.\/([\w-]+)\.ts"/g, 'from "./$1.js"');
+	return stripTypeScriptTypes(source).replace(/(from|import) "\.\/([\w-]+)\.ts"/g, '$1 "./$2.js"');
 }
 
 /**

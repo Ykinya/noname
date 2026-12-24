@@ -3,6 +3,7 @@
  * 几百个设置项本身和它们的逻辑仍由引擎创建，这里只负责摆放和查找，所以引擎或扩展新增的设置会自动出现。
  */
 import { ACCOUNT_FLAG } from "./account-keys.ts";
+import "./mobile.ts";
 
 interface Engine {
 	lib: any;
@@ -20,7 +21,7 @@ interface Row {
 const ACCOUNT_TAB = "账号";
 const GEAR = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 2.8h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.7.5v3.4l-2.7.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.7h-3.4l-.5-2.7-1.7-.7-2.3 1.6L3.4 19.400l1.600-2.300-.7-1.700-2.700-.5v-3.400l2.700-.5.7-1.700L3.400 7l2.400-2.400 2.300 1.600 1.700-.7z"/><circle cx="12" cy="13" r="3.300"/></svg>`;
 
-for (const name of ["theme", "settings"]) {
+for (const name of ["theme", "buttons", "settings", "mobile"]) {
 	const link = document.createElement("link");
 	link.rel = "stylesheet";
 	link.href = `/online/${name}.css`;

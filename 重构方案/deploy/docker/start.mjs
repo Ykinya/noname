@@ -16,7 +16,7 @@ if (accounts) {
 	fs.mkdirSync(path.dirname(ACCOUNTS_DB), { recursive: true, mode: 0o700 });
 	if (SITE_PASSWORD) console.warn("提示：已启用账号，SITE_PASSWORD 不再起作用");
 	// 登录页自己不用登录；联机连接由网关核对
-	auth = `@private not path ${LOBBY_PATH} /login /account/* /online/theme.css
+	auth = `@private not path ${LOBBY_PATH} /login /account/* /online/theme.css /online/art/*
 forward_auth @private 127.0.0.1:8124 {
 	uri /account/check
 	header_up -X-Forwarded-For

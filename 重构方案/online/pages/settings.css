@@ -117,6 +117,7 @@
 }
 #window .ng-settings-close {
 	grid-area: close;
+	min-height: 42px;
 }
 #window .ng-settings-found {
 	position: absolute;

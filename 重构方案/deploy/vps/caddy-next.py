@@ -79,7 +79,7 @@ new = f"""\tencode zstd gzip
 password = re.findall(r"^\t@private not path \S+\n\tbasic_auth @private \{\n.*?^\t\}\n", text, re.S | re.M)
 if len(password) != 1:
     sys.exit("Caddyfile 里的登录设置和预期不同，没有生成新配置")
-login = f"""\t@private not path {lobby[0]} /login /account/* /online/theme.css
+login = f"""\t@private not path {lobby[0]} /login /account/* /online/theme.css /online/art/*
 	forward_auth @private 127.0.0.1:{files} {{
 		uri /account/check
 		header_up -X-Forwarded-For
