@@ -59,6 +59,9 @@ test("反馈：不是图片、太大、太多、别人的，都不收，也不�
 	assert.equal(await put(url(0), player, PNG, {}), 403);
 	assert.equal(await put(url(1), player, Buffer.concat([PNG, Buffer.alloc(20 * 1024 * 1024)])).catch(() => 413), 413);
 	assert.deepEqual(fs.readdirSync(path.join(feedbackDir, String(data.id))), []);
+	// 同时来一大批坏图，也一个都不留
+	for (let round = 0; round < 15; round++) assert.deepEqual([...new Set(await Promise.all(Array.from({ length: 20 }, (_, i) => put(url(i % 9), player, "不是图片"))))], [415]);
+	assert.deepEqual(fs.readdirSync(path.join(feedbackDir, String(data.id))), []);
 	assert.equal((await post("/account/feedback", player, { text: "字".repeat(10_001) })).status, 413);
 	let last;
 	for (let i = 0; i < 31; i++) last = (await post("/account/feedback", other, { text: "x" })).status;

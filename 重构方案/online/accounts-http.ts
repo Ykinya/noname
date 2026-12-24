@@ -222,22 +222,21 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status, feed
 			await fs.promises.mkdir(folder, { recursive: true, mode: 0o700 });
 			const { bavail, bsize } = await fs.promises.statfs(folder);
 			if (bavail * bsize < KEEP_FREE) throw new AccountError("服务器空间不足，暂时不能传图片，文字已经收到", 507);
-			const out = fs.createWriteStream(part, { mode: 0o600 });
+			const out = await fs.promises.open(part, "wx", 0o600);
 			try {
 				let size = 0, head = Buffer.alloc(0);
 				for await (const chunk of req) {
 					if ((size += chunk.length) > MAX_IMAGE) throw new AccountError("图片太大", 413);
 					if (head.length < 12) head = Buffer.concat([head, chunk]).subarray(0, 12);
-					if (!out.write(chunk)) await once(out, "drain");
+					await out.appendFile(chunk);
 				}
 				const type = imageType(head);
 				if (!type) throw new AccountError("只收 PNG、JPG、WebP、GIF 图片", 415);
-				out.end();
-				await once(out, "close");
+				await out.close();
 				await fs.promises.rename(part, file);
 				accounts.addFeedbackImage(id, { n, type, size });
 			} catch (error) {
-				out.destroy();
+				await out.close().catch(() => {}); // 先关好再删，否则会留下半截文件
 				await fs.promises.rm(part, { force: true });
 				throw error;
 			}
