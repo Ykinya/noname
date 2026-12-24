@@ -12,9 +12,9 @@ const TYPES = {
 };
 const isFile = file => fs.statSync(file, { throwIfNoEntry: false })?.isFile();
 
-export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions, webp }) {
+export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions, webp, accounts, gatewayStatus }) {
 	const roots = [path.resolve(code), path.resolve(media)];
-	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions });
+	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions, accounts, gatewayStatus });
 	await new Promise(resolve => files.listen(0, "127.0.0.1", resolve));
 	const filesPort = files.address().port;
 	const link = { down: false, sockets: new Set() }, traffic = { up: 0, down: 0 };
@@ -24,7 +24,7 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 		const url = new URL(req.url, "http://localhost");
 		const pathname = decodeURIComponent(url.pathname);
 		const start = pathname === "/" && url.searchParams.get("play") !== "1";
-		const viaFiles = start || /^\/(start|checkFile|readFile|getFileList|writeFile|createDir|removeFile|removeDir|online\/.*)$/.test(pathname) || (overlay && files.handles(pathname));
+		const viaFiles = start || /^\/(login|admin|account\/.*|start|checkFile|readFile|getFileList|writeFile|createDir|removeFile|removeDir|online\/.*)$/.test(pathname) || (overlay && files.handles(pathname));
 		if (tweakExtensions && pathname === "/online/extensions.json") {
 			// 测试用：改写扩展声明，模拟各种版本要求
 			return void fetch(`http://127.0.0.1:${filesPort}${pathname}`)
@@ -85,6 +85,7 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 	await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 	return {
 		port: server.address().port,
+		filesPort,
 		url: `http://127.0.0.1:${server.address().port}`,
 		stats,
 		traffic,

@@ -16,6 +16,7 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
       LOBBY_PATH: ${LOBBY_PATH:-/lobby}
+      ACCOUNTS: ${ACCOUNTS:-off}
       SITE_USER: ${SITE_USER:-noname}
       SITE_PASSWORD: ${SITE_PASSWORD:-}
       EXTENSIONS: ${EXTENSIONS:-十周年UI}
@@ -28,7 +29,7 @@ services:
       # 镜像不含图片、音频、字体，从解压后的游戏目录里读取
       - ${MEDIA_DIR:?请在 .env 里设置 MEDIA_DIR}:/srv/media:ro
       - ${WEBP_DIR:-./webp}:/srv/webp:ro
-      # 证书
+      # 证书和账号库
       - data:/data
       - config:/config
     read_only: true

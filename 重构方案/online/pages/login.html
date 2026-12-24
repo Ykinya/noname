@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17100b">
+<title>无名杀 · 登录</title>
+<link rel="stylesheet" href="/online/theme.css">
+<style>
+	body { display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); box-sizing: border-box; }
+	main { width: min(400px, 100%); padding: 28px 26px 24px; }
+	h1.ng-title { font-size: 44px; text-align: center; }
+	.sub { margin: 2px 0 18px; color: var(--ng-muted); text-align: center; }
+	.tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 18px; border-bottom: 1px solid var(--ng-gold-dark); }
+	.tabs button { min-height: 44px; border: 0; background: none; color: var(--ng-muted); font: 20px var(--ng-font); cursor: pointer; }
+	.tabs button[aria-selected="true"] { color: var(--ng-gold-light); box-shadow: inset 0 -3px var(--ng-red); }
+	form { display: grid; gap: 14px; }
+	form .ng-btn { width: 100%; margin-top: 4px; }
+	.notice { margin: 0 0 16px; padding: 10px 12px; border-left: 3px solid var(--ng-red); background: rgba(0, 0, 0, .3); white-space: pre-wrap; overflow-wrap: anywhere; }
+	/* 横着拿的手机高度很小 */
+	@media (max-height: 480px) {
+		main { width: min(640px, 100%); padding: 16px 22px; }
+		h1.ng-title { font-size: 30px; }
+		.sub { display: none; }
+		form { grid-template-columns: 1fr 1fr; }
+		form .ng-error, form .ng-btn { grid-column: 1 / -1; }
+	}
+</style>
+</head>
+<body class="ng-page">
+<main class="ng-panel">
+	<h1 class="ng-title">无名杀</h1>
+	<p class="sub">登录后自动载入你的昵称、头像和设置</p>
+	<p class="notice" id="notice" hidden></p>
+	<div class="tabs" role="tablist">
+		<button type="button" role="tab" id="tab-login" aria-selected="true">登录</button>
+		<button type="button" role="tab" id="tab-register" aria-selected="false">注册</button>
+	</div>
+	<form id="form">
+		<label class="ng-field">账号<input name="name" autocomplete="username" autocapitalize="off" spellcheck="false" required minlength="2" maxlength="16"></label>
+		<label class="ng-field">密码<input name="password" type="password" autocomplete="current-password" required minlength="6" maxlength="100"></label>
+		<label class="ng-field" data-register hidden>再输一次密码<input name="again" type="password" autocomplete="new-password" maxlength="100"></label>
+		<label class="ng-field" data-register data-invite hidden>邀请码<input name="invite" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"></label>
+		<div class="ng-error" id="error" role="alert"></div>
+		<button class="ng-btn primary" id="submit">进入游戏</button>
+	</form>
+</main>
+<script>
+// 重新登录不是“重置游戏”（见 start.ts）
+sessionStorage.removeItem("noname_account");
+const $ = id => document.getElementById(id), form = $("form");
+let registering = false, info = { registration: "invite" };
+const show = register => {
+	registering = register;
+	$("tab-login").setAttribute("aria-selected", !register);
+	$("tab-register").setAttribute("aria-selected", register);
+	for (const field of form.querySelectorAll("[data-register]")) {
+		field.hidden = !register || (field.hasAttribute("data-invite") && info.registration !== "invite");
+		field.querySelector("input").required = !field.hidden;
+	}
+	form.password.autocomplete = register ? "new-password" : "current-password";
+	$("submit").textContent = register ? "注册并进入" : "进入游戏";
+	$("error").textContent = register && info.registration === "closed" ? "现在不开放注册，请联系管理员" : "";
+	$("submit").disabled = register && info.registration === "closed";
+};
+$("tab-login").onclick = () => show(false);
+$("tab-register").onclick = () => show(true);
+form.onsubmit = async event => {
+	event.preventDefault();
+	const { name, password, again, invite } = Object.fromEntries(new FormData(form));
+	if (registering && password !== again) return void ($("error").textContent = "两次输入的密码不一样");
+	$("submit").disabled = true;
+	$("error").textContent = "";
+	try {
+		const response = await fetch(registering ? "/account/register" : "/account/login", { method: "POST", headers: { "Content-Type": "application/json", "X-Noname": "1" }, body: JSON.stringify({ name, password, invite }) });
+		const data = await response.json().catch(() => ({}));
+		if (!response.ok) throw new Error(data.error ?? "服务器没有响应，请稍后再试");
+		// 只跳回本站
+		const next = new URLSearchParams(location.search).get("next");
+		location.replace(next === "/admin" ? "/admin" : "/");
+	} catch (error) {
+		$("error").textContent = error instanceof TypeError ? "连不上服务器，请检查网络" : error.message;
+		$("submit").disabled = false;
+	}
+};
+fetch("/account/info").then(r => r.json()).then(data => {
+	info = data;
+	if (data.notice) ($("notice").textContent = data.notice), ($("notice").hidden = false);
+	if (!data.ready) $("error").textContent = "还没有管理员账号，请先在服务器上创建";
+	else if (registering) show(true);
+}).catch(() => {});
+</script>
+</body>
+</html>

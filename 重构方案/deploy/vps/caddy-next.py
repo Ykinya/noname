@@ -1,4 +1,4 @@
-"""由旧版的 Caddyfile 生成新版的。证书、登录、绑定地址等全局和站点设置原样保留，只替换内容部分。
+"""由旧版的 Caddyfile 生成新版的。证书、绑定地址等全局和站点设置原样保留，只替换登录方式和内容部分。
 用法：caddy-next.py <旧 Caddyfile> <patched-paths.txt> <安装目录> <文件服务端口> <网关端口>，结果写到标准输出"""
 import re
 import sys
@@ -32,7 +32,7 @@ new = f"""\tencode zstd gzip
 	}}
 
 	# 只读接口，以及由文件服务现场打补丁的文件
-	@backend path /start /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir /online/extensions.json {" ".join(paths)}
+	@backend path /start /login /admin /account/* /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir /online/* {" ".join(p for p in paths if not p.startswith("/online/"))}
 	handle @backend {{
 		reverse_proxy 127.0.0.1:{files}
 	}}
@@ -75,5 +75,15 @@ new = f"""\tencode zstd gzip
 	header X-Content-Type-Options nosniff
 	header Referrer-Policy no-referrer
 """
+# 原来的统一密码换成账号登录：每个请求先问文件服务。登录页自己除外；联机连接由网关核对
+password = re.findall(r"^\t@private not path \S+\n\tbasic_auth @private \{\n.*?^\t\}\n", text, re.S | re.M)
+if len(password) != 1:
+    sys.exit("Caddyfile 里的登录设置和预期不同，没有生成新配置")
+login = f"""\t@private not path {lobby[0]} /login /account/* /online/theme.css
+	forward_auth @private 127.0.0.1:{files} {{
+		uri /account/check
+		header_up -X-Forwarded-For
+	}}
+"""
 sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-sys.stdout.write(text.replace(found[0], new))
+sys.stdout.write(text.replace(found[0], new).replace(password[0], login))

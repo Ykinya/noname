@@ -5,7 +5,7 @@ import { afterEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { WebSocket as NodeWS, WebSocketServer } from "ws";
 import { createGateway } from "../gateway.ts";
-import { ReplayBuffer } from "../protocol.ts";
+import { ReplayBuffer, VERSION_PARAM } from "../protocol.ts";
 
 // ── 最少的浏览器环境 ──
 const target = () => Object.assign(new EventTarget(), { visibilityState: "visible" });
@@ -557,4 +557,32 @@ test("保留的房间：外人进不来，不等了就让出位置，没人回�
 	const again = await back(port, m);
 	enter(again, open);
 	await until(() => again.last("enterroomfailed"), "没有保留");
+});
+
+test("启用账号：没登录连不上；拿到别人的凭据也冒充不了；换了账号不能接上原来的会话", async () => {
+	const keys = { "u=1": "key-one", "u=2": "key-two" };
+	const port = await gateway({ identify: async cookie => keys[cookie] ?? null });
+	const connect = (cookie, first) =>
+		new Promise(resolve => {
+			const ws = new NodeWS(`ws://127.0.0.1:${port}/lobby?${VERSION_PARAM}=2`, { headers: cookie ? { cookie } : {} }), got = [];
+			ws.on("error", () => {});
+			ws.on("message", data => {
+				const frame = JSON.parse(data);
+				got.push(frame);
+				if (frame.t === "hi") ws.send(JSON.stringify({ t: "hello", v: 2, ...first }));
+				if (frame.t === "welcome") resolve({ ws, got, welcome: frame });
+			});
+			ws.on("unexpected-response", (_req, res) => resolve({ status: res.statusCode }));
+		});
+	assert.equal((await connect()).status, 401);
+	assert.equal((await connect("u=3")).status, 401);
+	const say = (c, key) => c.ws.send(JSON.stringify({ t: "msg", seq: 1, ack: 0, p: JSON.stringify(["server", "key", [key, "1"]]) }));
+	const one = await connect("u=1"), thief = await connect("u=2");
+	say(one, "key-one");
+	say(thief, "key-one");
+	await until(() => thief.got.some(f => f.t === "end"), "冒充者被断开");
+	await until(() => one.got.some(f => f.p?.includes("updateevents")), "本人正常");
+	const stolen = await connect("u=2", { resume: { connId: one.welcome.connId, token: one.welcome.token, ack: 0 } });
+	assert.equal(stolen.welcome.resumed, false);
+	for (const c of [one, thief, stolen]) c.ws.terminate();
 });

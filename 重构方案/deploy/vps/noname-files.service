@@ -5,6 +5,10 @@ After=network.target
 [Service]
 ExecStart=/opt/noname/node/bin/node --max-old-space-size=160 /opt/noname/current/app/deploy/files/server.mjs
 Environment=HOST=127.0.0.1 PORT=8134 GAME_ROOT=/opt/noname/current/www EXTENSIONS=十周年UI
+# 账号库在 /var/lib/noname，不随版本更换
+Environment=ACCOUNTS_DB=/var/lib/noname/accounts.db GATEWAY_STATUS=http://127.0.0.1:8135/healthz
+StateDirectory=noname
+StateDirectoryMode=0700
 EnvironmentFile=/opt/noname/state/files.env
 DynamicUser=yes
 Restart=on-failure

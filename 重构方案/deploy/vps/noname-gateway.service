@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 ExecStart=/opt/noname/node/bin/node --max-old-space-size=200 /opt/noname/current/app/online/cli.ts
-Environment=HOST=127.0.0.1 PORT=8135
+Environment=HOST=127.0.0.1 PORT=8135 ACCOUNTS_URL=http://127.0.0.1:8134/account/whoami
 DynamicUser=yes
 Restart=on-failure
 RestartSec=1

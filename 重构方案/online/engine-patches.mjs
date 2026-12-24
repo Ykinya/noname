@@ -11,7 +11,9 @@ import { stripTypeScriptTypes } from "node:module";
  */
 export const patches = {
 	"noname/game/index.js": [
-		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\nimport { currentRules } from "/online/extensions.js";\nimport { stayInRoom } from "/online/room.js";\n`],
+		[`import { ai } from "../ai/index.js";\n`, `import { ai } from "../ai/index.js";\nimport { createOnlineSocket } from "/online/client.js";\nimport { currentRules } from "/online/extensions.js";\nimport { rememberSetting } from "/online/profile.js";\nimport { stayInRoom } from "/online/room.js";\n`],
+		// E12 设置跟着账号走
+		[`    save(storeKey, "config", value).then(callback);`, `    rememberSetting(storeKey, value);\n    save(storeKey, "config", value).then(callback);`],
 		// E11 打完以后全员回到原来的房间。网关不支持时按引擎原来的做法
 		[
 			`      if (game.servermode) {
@@ -230,7 +232,7 @@ export function applyPatch(file, source) {
 	return text;
 }
 
-const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts" };
+const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts" };
 
 /** 所有由文件服务现场生成的网址。入口（Caddy、Nginx）必须把它们转给文件服务，不能直接发原文件 */
 export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)];
@@ -238,7 +240,7 @@ export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches
 /** 浏览器不认识 .ts，去掉类型并改写互相引用的扩展名 */
 export function browserModule(file) {
 	const source = fs.readFileSync(path.join(import.meta.dirname, file), "utf8");
-	return stripTypeScriptTypes(source).replace(/from "\.\/(\w+)\.ts"/g, 'from "./$1.js"');
+	return stripTypeScriptTypes(source).replace(/from "\.\/([\w-]+)\.ts"/g, 'from "./$1.js"');
 }
 
 /**

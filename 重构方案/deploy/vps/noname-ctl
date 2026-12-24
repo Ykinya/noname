@@ -5,7 +5,8 @@
 #   noname-ctl rollback [--force]        退回上一个版本
 #   noname-ctl status                    当前版本、健康状态、联机连接数
 #   noname-ctl prune                     删除既不是当前、也不是上一个的旧发布
-#   noname-ctl password [--force]        修改网页登录密码，从标准输入读新密码
+#   noname-ctl admin [账号名] [版本]      创建管理员账号，或重设它的密码。密码自己输入，不显示
+#   noname-ctl password [--force]        （账号系统之前的版本）修改统一的网页登录密码
 #   noname-ctl remove-legacy --yes       永久删除重构前的旧版。之后只能在新版之间回滚
 #
 # 旧版（legacy）指重构前的那套：/opt/noname/www + noname.service + noname-lobby.service。
@@ -51,10 +52,12 @@ front_ok() {
 	lobby=$(sed -nE 's#.*@private not path ([^ ]+).*#\1#p' "$CADDYFILE" | head -1)
 	[ -n "$site" ] && [ -n "$lobby" ] || return 1
 	while [ $SECONDS -lt $end ]; do
-		code=$(curl -sk --max-time 4 -o /dev/null -w '%{http_code}' "$site/" || true)
-		if [ "$code" = 401 ]; then
+		code=$(curl -sk --max-time 4 -o /dev/null -H 'Accept: text/html' -w '%{http_code}' "$site/" || true)
+		# 有账号系统的版本转去登录页，以前的版本要求输入统一密码
+		if [ "$code" = 401 ] || [ "$code" = 302 ]; then
 			code=$(curl -sk --max-time 4 --http1.1 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: bm9uYW1lLWhlYWx0aC1jaA==' "$site$lobby" || true)
-			[ "$code" = 101 ] && return 0
+			# 没登录时网关会拒绝（401），同样说明它在应答
+			{ [ "$code" = 101 ] || [ "$code" = 401 ]; } && return 0
 		fi
 		sleep 1
 	done
@@ -126,7 +129,7 @@ start_release() {
 	if [ "$old" != "$new" ] || ! systemctl is-active -q noname-gateway; then systemctl restart noname-gateway || return 1; fi
 	wait_for "http://127.0.0.1:$FILES_PORT/healthz" '"ok":true,"resume":true' 30 && wait_for "http://127.0.0.1:$GATEWAY_PORT/healthz" '"sessions"' 20
 }
-gateway_hash() { [ -d "$1" ] && (cd "$1" && cat cli.ts gateway.ts protocol.ts package-lock.json | sha256sum) || echo none; }
+gateway_hash() { [ -d "$1" ] && (cd "$1" && cat cli.ts gateway.ts protocol.ts package-lock.json ../deploy/vps/noname-gateway.service | sha256sum) || echo none; }
 
 # 换 Caddy 配置。内容没变就不重启
 use_caddyfile() {
@@ -169,6 +172,7 @@ cmd_switch() {
 		echo "$target" >"$STATE/live"
 		if [ "$target" = legacy ]; then systemctl disable -q --now noname-files noname-gateway; fi
 		say "✔ 已切换到 $target，用时 $((SECONDS - begin)) 秒"
+		if curl -fs --max-time 3 "http://127.0.0.1:$FILES_PORT/healthz" | grep -qF no-admin; then say "还没有管理员账号，现在谁都登录不了。请运行：noname-ctl admin"; fi
 		return 0
 	fi
 	say "✖ $target 没有通过检查，正在退回 $from"
@@ -220,6 +224,7 @@ login_code() { # 用户名 密码
 LOGIN_FILE=${LOGIN_FILE:-/root/noname-login.txt}
 cmd_password() {
 	local new hash user count file port=$GATEWAY_PORT
+	grep -qE '^[[:space:]]+[^[:space:]]+ \$2[aby]\$' "$CADDYFILE" || die "现在用的是账号登录，没有统一密码。管理员改密码用 noname-ctl admin，玩家在游戏里或后台改"
 	[ -t 0 ] && printf '新密码：' >&2
 	IFS= read -r new || [ -n "$new" ] || die "没有输入密码"
 	[[ $new =~ ^[A-Za-z0-9._~!@#%^*+=-]{6,72}$ ]] || die "密码要 6 到 72 位，只能用字母、数字和 . _ ~ ! @ # % ^ * + = -"
@@ -256,6 +261,15 @@ cmd_password() {
 	die "新密码没有生效，已还原"
 }
 
+# 以文件服务的身份运行，数据库的属主才不会变。切换之前也能先建好
+cmd_admin() { # 账号名 版本
+	local name=${1:-admin} id=${2:-$(live)} cli
+	cli=$ROOT/releases/$id/app/online/accounts-cli.ts
+	valid_id "$id" && [ -f "$cli" ] || die "$id 没有账号系统。用法：noname-ctl admin <账号名> <已安装的新版本>"
+	systemd-run -q --collect --wait "$([ -t 0 ] && echo --pty || echo --pipe)" -p DynamicUser=yes -p User=noname-files -p StateDirectory=noname -p StateDirectoryMode=0700 -p ProtectHome=yes \
+		-E ACCOUNTS_DB=/var/lib/noname/accounts.db "$NODE" "$cli" admin "$name"
+}
+
 cmd_prune() {
 	local dir id
 	for dir in "$ROOT"/releases/*/; do
@@ -273,6 +287,7 @@ case $command in
 	rollback) [ -n "$(previous)" ] || die "没有上一个版本可以退回"; cmd_switch "$(previous)" "$@" ;;
 	status) cmd_status ;;
 	prune) cmd_prune ;;
+	admin) cmd_admin "$@" ;;
 	password) cmd_password "$@" ;;
 	remove-legacy) cmd_remove_legacy "$@" ;;
 	*) die "不认识的命令：$command" ;;

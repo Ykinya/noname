@@ -1,6 +1,6 @@
 // 安装向导，在镜像里运行：问几个问题，从官方发布页下载图片、音频、字体，写好 docker-compose.yml 和 .env。
 //   docker run --rm -it --user 0 -v "${PWD}:/install" 镜像 setup
-// 不想回答问题时：setup --yes [--domain game.example.com] [--port 80] [--password 密码] [--skip-media]
+// 不想回答问题时：setup --yes [--domain game.example.com] [--port 80] [--accounts yes] [--password 密码] [--skip-media]
 // 已经下载好的 noname.full.zip 放在安装目录里就会直接使用。可以反复运行，做过的会跳过。
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -191,11 +191,12 @@ async function main() {
 		say("无名杀安装向导。直接回车使用默认值。\n");
 		const domain = (await ask("域名（要让外网的朋友来玩才需要；只在局域网玩就直接回车）：", "domain", v => (v && !/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(v) ? "格式不对，例如 game.example.com" : ""), "")).toLowerCase();
 		const port = domain ? "80" : await ask("网页端口 [80]：", "port", v => (/^\d+$/.test(v) && v >= 1 && v <= 65535 ? "" : "请输入 1 到 65535 的数字"), "80");
-		const password = await ask(`登录密码（${domain ? "公网上建议设置；" : ""}不要密码就直接回车）：`, "password", v => (v && !/^[A-Za-z0-9._~!@%^*+=-]{6,72}$/.test(v) ? "要 6 到 72 位，只能用字母、数字和 . _ ~ ! @ % ^ * + = -" : ""), "");
+		const accounts = /^(y|yes|是|on)$/i.test(await ask("启用账号系统？每人用自己的账号登录，昵称、头像和设置跟着账号走 [Y/n]：", "accounts", v => (/^(y|yes|是|on|n|no|否|off)$/i.test(v) ? "" : "请输入 y 或 n"), automatic && option("password") ? "n" : "y"));
+		const password = accounts ? "" : await ask(`登录密码（${domain ? "公网上建议设置；" : ""}不要密码就直接回车）：`, "password", v => (v && !/^[A-Za-z0-9._~!@%^*+=-]{6,72}$/.test(v) ? "要 6 到 72 位，只能用字母、数字和 . _ ~ ! @ % ^ * + = -" : ""), "");
 		if (password && !domain) say("  提示：局域网用的是 HTTP，密码在网络里不加密，不要用和别处相同的密码");
 		// 联机连接不经过登录，所以有密码时用别人猜不到的路径
-		const lobby = password ? `/lobby/${randomBytes(12).toString("base64url")}` : "/lobby";
-		const values = { IMAGE: process.env.NONAME_IMAGE ?? "noname:local", MEDIA_DIR: "./game", SITE_ADDRESS: domain || ":8080", SITE_PASSWORD: password && `'${password}'`, HTTP_PORT: port, LOBBY_PATH: lobby };
+		const lobby = password && !accounts ? `/lobby/${randomBytes(12).toString("base64url")}` : "/lobby";
+		const values = { IMAGE: process.env.NONAME_IMAGE ?? "noname:local", MEDIA_DIR: "./game", SITE_ADDRESS: domain || ":8080", ACCOUNTS: accounts ? "on" : "off", SITE_PASSWORD: password && `'${password}'`, HTTP_PORT: port, LOBBY_PATH: lobby };
 		let env = fs.readFileSync(path.join(templates, ".env.example"), "utf8").replaceAll("\r\n", "\n");
 		for (const [key, value] of Object.entries(values)) {
 			if (!new RegExp(`^${key}=`, "m").test(env)) stop(`配置模板里缺少 ${key}`);
@@ -228,7 +229,7 @@ async function main() {
 	const lan = env.SITE_ADDRESS?.startsWith(":");
 	say(`
 ✔ 准备好了。在这个文件夹里运行：
-    docker compose up -d
+    docker compose up -d${env.ACCOUNTS === "on" ? "\n再创建管理员账号（自己定账号名和密码）：\n    docker compose exec noname admin\n管理后台在网站的 /admin，朋友注册要用的邀请码在那里生成" : ""}
 然后用 Edge 或 Chrome 打开：${lan ? `http://这台电脑的局域网地址${env.HTTP_PORT === "80" ? "" : ":" + env.HTTP_PORT}（本机用 http://localhost${env.HTTP_PORT === "80" ? "" : ":" + env.HTTP_PORT}）` : `https://${env.SITE_ADDRESS}`}${env.SITE_PASSWORD ? "\n用户名 noname，密码是你刚才设置的（在 .env 里可以改）" : ""}${lan ? "" : `\n域名要先解析到这台服务器，并放行 80 和 443 端口，才能自动申请证书`}
 停止：docker compose down    更新：docker compose pull，再 docker compose up -d`);
 }

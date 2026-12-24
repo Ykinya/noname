@@ -16,7 +16,7 @@ http://127.0.0.1:8079 {
 }
 
 {$SITE_ADDRESS::8080} {
-	# 由 start.mjs 在启动时写好：设置了 SITE_PASSWORD 才要求登录
+	# 由 start.mjs 在启动时写好：启用账号时逐个请求核对登录状态；没启用但设置了 SITE_PASSWORD 时要求登录
 	import /tmp/noname-auth.caddy
 
 	encode zstd gzip
@@ -36,7 +36,7 @@ http://127.0.0.1:8079 {
 	}
 
 	# 只读接口，以及由文件服务现场打补丁的文件。清单要与 online/engine-patches.mjs 的 patchedPaths 一致
-	@backend path /start /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir /online/* /noname/game/index.js /noname/library/index.js /noname/library/element/player.js /mode/connect.js /noname/init/import.js /noname/ui/click/index.js /extension/十周年UI/src/core/decadeUI.js /extension/十周年UI/src/ui/cardPrompt.js
+	@backend path /start /login /admin /account/* /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir /online/* /noname/game/index.js /noname/library/index.js /noname/library/element/player.js /mode/connect.js /noname/init/import.js /noname/ui/click/index.js /extension/十周年UI/src/core/decadeUI.js /extension/十周年UI/src/ui/cardPrompt.js
 	handle @backend {
 		reverse_proxy 127.0.0.1:8124
 	}

@@ -22,7 +22,7 @@ COPY --from=release /release/app /srv/app
 COPY noname/LICENSE /srv/LICENSE
 COPY 重构方案/deploy/docker/Caddyfile /etc/caddy/Caddyfile
 COPY 重构方案/deploy/docker/start.mjs 重构方案/deploy/docker/setup.mjs /srv/
-RUN printf '#!/bin/sh\nexec node /srv/setup.mjs "$@"\n' >/usr/local/bin/setup && chmod 755 /usr/local/bin/setup && mkdir -p /data /config /srv/media /srv/webp && chown node:node /data /config
+RUN printf '#!/bin/sh\nexec node /srv/setup.mjs "$@"\n' >/usr/local/bin/setup && printf '#!/bin/sh\nACCOUNTS_DB="${ACCOUNTS_DB:-/data/accounts/accounts.db}" exec node /srv/app/online/accounts-cli.ts admin "$@"\n' >/usr/local/bin/admin && chmod 755 /usr/local/bin/setup /usr/local/bin/admin && mkdir -p /data /config /srv/media /srv/webp && chown node:node /data /config
 USER node
 EXPOSE 8080 8443 8443/udp
 VOLUME ["/data", "/config"]

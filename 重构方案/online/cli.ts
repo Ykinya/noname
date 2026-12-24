@@ -1,4 +1,5 @@
 import { createGateway, defaults } from "./gateway.ts";
+import type { GatewayOptions } from "./gateway.ts";
 
 /** 环境变量名 → 配置项。未设置时用默认值；写错时直接报错，不悄悄忽略。 */
 const variables: Record<string, Exclude<{ [K in keyof typeof defaults]: (typeof defaults)[K] extends number ? K : never }[keyof typeof defaults], never>> = {
@@ -11,7 +12,7 @@ const variables: Record<string, Exclude<{ [K in keyof typeof defaults]: (typeof 
 	MAX_SESSIONS: "maxSessions",
 };
 
-const options: Partial<typeof defaults> = { host: process.env.HOST ?? "" };
+const options: GatewayOptions = { host: process.env.HOST ?? "" };
 for (const [name, key] of Object.entries(variables)) {
 	const raw = process.env[name];
 	if (!raw) continue;
@@ -26,6 +27,16 @@ for (const [name, key] of Object.entries(variables)) {
 const heartbeat = options.heartbeatMs ?? defaults.heartbeatMs;
 options.quietMs = Math.round(heartbeat * 2.4);
 options.deadMs = heartbeat * 6;
+
+// 启用账号时，向文件服务核对每条连接是谁
+const { ACCOUNTS_URL } = process.env;
+if (ACCOUNTS_URL)
+	options.identify = async cookie => {
+		const response = await fetch(ACCOUNTS_URL, { headers: { cookie: cookie ?? "" }, signal: AbortSignal.timeout(5000) });
+		if (response.status === 401) return null;
+		if (!response.ok) throw new Error(`账号服务返回 ${response.status}`);
+		return (await response.json()).onlineKey;
+	};
 
 const gateway = createGateway(options);
 console.log(`联机网关已启动，端口 ${await gateway.start()}`);

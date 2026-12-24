@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17100b">
+<title>无名杀 · 管理后台</title>
+<link rel="stylesheet" href="/online/theme.css">
+<style>
+	header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--ng-gold-dark); background: rgba(23, 16, 11, .95); }
+	header .ng-title { font-size: 24px; }
+	main { display: grid; gap: 18px; max-width: 1080px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-right)) 60px max(16px, env(safe-area-inset-left)); }
+	section { padding: 20px; min-width: 0; }
+	h2 { margin: 0 0 14px; color: var(--ng-gold-light); font: 22px var(--ng-font); letter-spacing: .06em; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; align-items: end; }
+	.stats { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+	.stats b { color: var(--ng-gold-light); font: 26px var(--ng-font); }
+	.hint { color: var(--ng-muted); font-size: 14px; }
+	.check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+	.check input { width: 22px; height: 22px; accent-color: var(--ng-red); }
+	.rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+	.rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid rgba(125, 90, 43, .6); border-radius: 3px; background: rgba(0, 0, 0, .28); }
+	.rows .who { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+	.rows .who small { display: block; color: var(--ng-muted); }
+	.tag { padding: 1px 8px; border-radius: 3px; background: var(--ng-red); color: #fff; font-size: 13px; }
+	.tag.off { background: #555; }
+	code { color: var(--ng-gold-light); font: 18px ui-monospace, Consolas, monospace; letter-spacing: .1em; user-select: all; }
+	#gate { width: min(380px, calc(100% - 32px)); margin: 14vh auto 0; padding: 26px; display: grid; gap: 16px; }
+	#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 90vw; padding: 10px 18px; border: 1px solid var(--ng-gold); border-radius: 4px; background: var(--ng-ink); opacity: 0; transition: opacity .2s; pointer-events: none; }
+	#toast.on { opacity: 1; }
+	#toast.bad { border-color: #ff8d74; color: #ffc3b3; }
+	dialog { width: min(420px, calc(100vw - 32px)); padding: 22px; }
+	dialog::backdrop { background: rgba(0, 0, 0, .65); }
+	dialog form { display: grid; gap: 14px; }
+	.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+</style>
+</head>
+<body class="ng-page">
+<form id="gate" class="ng-panel">
+	<h1 class="ng-title">管理后台</h1>
+	<label class="ng-field">请再输入一次管理员密码<input name="password" type="password" autocomplete="current-password" required></label>
+	<div class="ng-error" id="gate-error" role="alert"></div>
+	<button class="ng-btn primary">进入后台</button>
+	<a href="/" class="hint">返回游戏</a>
+</form>
+
+<div id="app" hidden>
+<header><h1 class="ng-title">管理后台</h1><a class="ng-btn small" href="/">返回游戏</a></header>
+<main>
+	<section class="ng-panel"><h2>运行情况</h2><div class="stats" id="stats"></div></section>
+
+	<section class="ng-panel">
+		<h2>联机大厅</h2>
+		<form id="lobby" class="grid">
+			<label class="ng-field" style="grid-column: 1 / -1">大厅地址（留空就用本站自带的大厅）<input name="lobbyUrl" placeholder="wss://…" autocapitalize="off" spellcheck="false" maxlength="300"></label>
+			<label class="check"><input type="checkbox" name="autoLobby">登录后直接进联机大厅</label>
+			<label class="check"><input type="checkbox" name="trustLobby">自动信任这个大厅</label>
+			<p class="hint" style="grid-column: 1 / -1; margin: 0">不勾选“自动信任”时，每台设备第一次进大厅会问一次是否信任。信任后，房主发来的代码会直接在玩家的浏览器里运行，所以只在玩家都是熟人时勾选。</p>
+			<div class="actions" style="grid-column: 1 / -1"><button class="ng-btn primary">保存</button></div>
+		</form>
+	</section>
+
+	<section class="ng-panel">
+		<h2>注册与公告</h2>
+		<form id="site" class="grid">
+			<label class="ng-field">注册方式<select name="registration"><option value="invite">凭邀请码注册</option><option value="open">谁都可以注册</option><option value="closed">关闭注册，只能由管理员创建</option></select></label>
+			<label class="ng-field">新账号的默认背景<select name="defaultBackground"></select></label>
+			<label class="ng-field" style="grid-column: 1 / -1">登录页公告<textarea name="notice" rows="2" maxlength="500"></textarea></label>
+			<div class="actions" style="grid-column: 1 / -1"><button class="ng-btn primary">保存</button></div>
+		</form>
+	</section>
+
+	<section class="ng-panel">
+		<h2>邀请码</h2>
+		<form id="invite" class="grid" style="margin-bottom: 14px">
+			<label class="ng-field">可用次数<input name="uses" type="number" inputmode="numeric" min="1" max="1000" value="5" required></label>
+			<label class="ng-field">备注<input name="note" maxlength="60" placeholder="例如：给大学同学"></label>
+			<button class="ng-btn jade">生成邀请码</button>
+		</form>
+		<ul class="rows" id="invites"></ul>
+	</section>
+
+	<section class="ng-panel">
+		<h2>账号</h2>
+		<form id="create" class="grid" style="margin-bottom: 14px">
+			<label class="ng-field">账号名<input name="name" minlength="2" maxlength="16" required autocomplete="off"></label>
+			<label class="ng-field">初始密码<input name="password" minlength="6" maxlength="100" required autocomplete="off"></label>
+			<label class="ng-field">身份<select name="role"><option value="player">玩家</option><option value="admin">管理员</option></select></label>
+			<button class="ng-btn jade">创建账号</button>
+		</form>
+		<ul class="rows" id="users"></ul>
+	</section>
+</main>
+</div>
+
+<dialog id="ask" class="ng-panel"><form method="dialog"><h2 id="ask-title"></h2><div id="ask-text"></div><label class="ng-field" id="ask-field">新密码<input name="value" minlength="6" maxlength="100" autocomplete="off"></label><div class="actions"><button class="ng-btn small" value="no" formnovalidate>取消</button><button class="ng-btn small primary" value="yes" id="ask-yes"></button></div></form></dialog>
+<div id="toast" role="status"></div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const BACKGROUNDS = { planetarian_bg: "星梦", ol_bg: "龙纹", taoyuan_bg: "桃园", zhulin_bg: "竹林", shengshi_bg: "盛世", zhanhuo_bg: "战火", noname_bg: "璀璨", default: "纯色" };
+let token = "", state;
+const toast = (text, bad) => {
+	$("toast").textContent = text;
+	$("toast").className = bad ? "on bad" : "on";
+	clearTimeout(toast.timer);
+	toast.timer = setTimeout(() => ($("toast").className = ""), bad ? 5000 : 2200);
+};
+const api = async (path, body) => {
+	const response = await fetch("/account/admin/" + path, { method: body ? "POST" : "GET", headers: { "X-Noname": "1", "X-Admin-Token": token, ...(body && { "Content-Type": "application/json" }) }, body: body && JSON.stringify(body) });
+	const data = await response.json().catch(() => ({}));
+	if (response.status === 401 && path !== "enter") {
+		$("app").hidden = true;
+		$("gate").hidden = false;
+		$("gate-error").textContent = "时间久了，请重新输入密码";
+	}
+	if (!response.ok) throw new Error(data.error ?? "服务器没有响应");
+	return data;
+};
+const act = async (path, body, done) => {
+	try {
+		render(await api(path, body));
+		if (done) toast(done);
+		return true;
+	} catch (error) {
+		toast(error.message, true);
+	}
+};
+const el = (tag, props = {}, ...children) => {
+	const node = Object.assign(document.createElement(tag), props);
+	node.append(...children);
+	return node;
+};
+const button = (text, onclick, kind = "") => el("button", { type: "button", className: "ng-btn small " + kind, textContent: text, onclick });
+const date = time => (time ? new Date(time).toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "short" }) : "从未登录");
+const ask = (title, text, yes, needsValue) =>
+	new Promise(resolve => {
+		const dialog = $("ask"), input = dialog.querySelector("input");
+		$("ask-title").textContent = title;
+		$("ask-text").textContent = text;
+		$("ask-yes").textContent = yes;
+		$("ask-field").hidden = !needsValue;
+		input.value = "";
+		input.required = !!needsValue;
+		dialog.returnValue = "no";
+		dialog.onclose = () => resolve(dialog.returnValue === "yes" ? (needsValue ? input.value : true) : null);
+		dialog.showModal();
+	});
+
+function render(data) {
+	state = data;
+	const { status, settings } = data;
+	$("stats").replaceChildren(...[["在线", status?.sessions], ["房间", status?.rooms], ["正在对局", status?.playing], ["账号", data.users.length]].map(([name, value]) => el("div", {}, el("b", { textContent: value ?? "—" }), " " + name)));
+	for (const id of ["lobby", "site"]) for (const input of $(id).elements) if (input.name && !(document.activeElement === input)) input.type === "checkbox" ? (input.checked = settings[input.name]) : (input.value = settings[input.name]);
+	$("invites").replaceChildren(...(data.invites.length ? data.invites.map(i => el("li", {}, el("div", { className: "who" }, el("code", { textContent: i.code }), el("small", { textContent: `还能用 ${i.usesLeft} 次${i.note ? " · " + i.note : ""}` })), button("复制", async () => (await navigator.clipboard?.writeText(i.code), toast("已复制"))), button("删除", () => act("invite", { remove: i.code }, "已删除")))) : [el("li", { textContent: "还没有邀请码" })]));
+	$("users").replaceChildren(...data.users.map(u => {
+		const who = el("div", { className: "who" }, u.name + " ", ...(u.role === "admin" ? [el("span", { className: "tag", textContent: "管理员" })] : []), ...(u.disabled ? [el("span", { className: "tag off", textContent: "已停用" })] : []), el("small", { textContent: "上次登录：" + date(u.lastLogin) }));
+		return el("li", {}, who,
+			button("重置密码", async () => { const password = await ask(`重置 ${u.name} 的密码`, "改完后，这个账号在所有设备上都要重新登录。", "重置", true); if (password) act("update", { id: u.id, password }, "密码已重置"); }),
+			button(u.role === "admin" ? "改为玩家" : "设为管理员", async () => (await ask(u.role === "admin" ? "改为玩家" : "设为管理员", u.role === "admin" ? `${u.name} 将不能再进后台。` : `${u.name} 将能管理所有账号和服务器设置。`, "确定")) && act("update", { id: u.id, role: u.role === "admin" ? "player" : "admin" }, "已更改")),
+			button(u.disabled ? "启用" : "停用", () => act("update", { id: u.id, disabled: !u.disabled }, u.disabled ? "已启用" : "已停用")),
+			button("删除", async () => (await ask(`删除 ${u.name}`, "账号和保存的设置会一起删除，不能恢复。", "删除")) && act("delete", { id: u.id }, "已删除"), "primary"));
+	}));
+}
+$("site").elements.defaultBackground.replaceChildren(...Object.entries(BACKGROUNDS).map(([value, textContent]) => el("option", { value, textContent })));
+
+$("gate").onsubmit = async event => {
+	event.preventDefault();
+	const input = $("gate").elements.password;
+	try {
+		const data = await api("enter", { password: input.value });
+		token = data.token;
+		render(data);
+		$("gate").hidden = true;
+		$("app").hidden = false;
+	} catch (error) {
+		$("gate-error").textContent = error.message;
+	}
+	input.value = "";
+};
+const values = form => Object.fromEntries([...form.elements].filter(i => i.name).map(i => [i.name, i.type === "checkbox" ? i.checked : i.type === "number" ? Number(i.value) : i.value.trim()]));
+for (const id of ["lobby", "site"]) $(id).onsubmit = event => (event.preventDefault(), document.activeElement?.blur(), act("settings", values($(id)), "已保存"));
+$("invite").onsubmit = async event => (event.preventDefault(), (await act("invite", values($("invite")), "已生成")) && ($("invite").elements.note.value = ""));
+$("create").onsubmit = async event => (event.preventDefault(), (await act("create", values($("create")), "账号已创建")) && $("create").reset());
+setInterval(() => token && !$("app").hidden && !document.hidden && api("overview").then(data => $("ask").open || render(data)).catch(() => {}), 30_000);
+</script>
+</body>
+</html>

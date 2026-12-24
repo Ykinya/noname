@@ -6,6 +6,7 @@
  */
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { createServer as createHttpServer } from "node:http";
+import type { IncomingMessage } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import type { RawData } from "ws";
 import { ACK_EVERY, PROTOCOL_VERSION, ReplayBuffer, VERSION_PARAM } from "./protocol.ts";
@@ -41,7 +42,13 @@ export const defaults = {
 	/** 是否压缩。省房主的上传流量，代价是每个连接约 100 KB 内存 */
 	compress: true,
 };
-export type GatewayOptions = Partial<typeof defaults>;
+export type GatewayOptions = Partial<typeof defaults> & {
+	/**
+	 * 启用账号时，凭浏览器带来的 Cookie 查出这个人的联机凭据，没登录返回 null。
+	 * 凭据会发给房主（引擎靠它认座位），所以不能只凭它本身就相信对方是谁。
+	 */
+	identify?: (cookie: string | undefined) => Promise<string | null>;
+};
 
 interface Session {
 	id: string;
@@ -62,6 +69,8 @@ interface Session {
 	budgetAt: number;
 	/** 玩家的身份凭据（引擎里的 onlineKey）。不得发给其他人 */
 	key?: string;
+	/** 启用账号时，这条连接只能使用的凭据 */
+	onlyKey?: string;
 	nickname: string;
 	avatar: string;
 	status?: string;
@@ -295,7 +304,7 @@ export function createGateway(options: GatewayOptions = {}) {
 	const handlers: Record<string, (s: Session, ...args: any[]) => void> = {
 		key(s, info) {
 			const key = Array.isArray(info) ? info[0] : undefined;
-			if (!isString(key) || !key || key.length > 100) {
+			if (!isString(key) || !key || key.length > 100 || (s.onlyKey && s.onlyKey !== key)) {
 				send(s, "denied", "key");
 				return end(s, "bad-key");
 			}
@@ -457,7 +466,7 @@ export function createGateway(options: GatewayOptions = {}) {
 	};
 
 	// ── 连接 ──
-	const createSession = (socket: WebSocket, v2: boolean): Session | null => {
+	const createSession = (socket: WebSocket, v2: boolean, onlyKey?: string): Session | null => {
 		if (sessions.size >= cfg.maxSessions) {
 			socket.close(1013, "full");
 			return null;
@@ -467,6 +476,7 @@ export function createGateway(options: GatewayOptions = {}) {
 			id: newId(),
 			v2,
 			token: randomBytes(24).toString("base64url"),
+			onlyKey,
 			socket,
 			state: "online",
 			suspendedAt: 0,
@@ -492,8 +502,8 @@ export function createGateway(options: GatewayOptions = {}) {
 		send(s, "roomlist", roomList(), appointmentsFor(s), clientList(), s.id);
 	};
 
-	const acceptLegacy = (socket: WebSocket) => {
-		const s = createSession(socket, false);
+	const acceptLegacy = (socket: WebSocket, onlyKey?: string) => {
+		const s = createSession(socket, false, onlyKey);
 		if (!s) return;
 		greet(s);
 		const beat = setInterval(() => {
@@ -522,14 +532,15 @@ export function createGateway(options: GatewayOptions = {}) {
 		return s;
 	};
 
-	const acceptV2 = (socket: WebSocket) => {
+	const acceptV2 = (socket: WebSocket, onlyKey?: string) => {
 		let s: Session | null = null;
 		const helloTimer = setTimeout(() => socket.terminate(), cfg.keyTimeoutMs);
 		sendFrame(socket, { t: "hi", v: PROTOCOL_VERSION });
 
 		const hello = (frame: any) => {
 			clearTimeout(helloTimer);
-			const old = canResume(frame.resume);
+			let old = canResume(frame.resume);
+			if (old && old.onlyKey !== onlyKey) old = null; // 换了账号，不能接上别人的会话
 			const missing = old?.out.since(frame.resume.ack);
 			if (old && !missing) end(old, "replay-gap");
 			if (frame.resume) missing ? stats.resumed++ : stats.resumeFailed++;
@@ -541,7 +552,7 @@ export function createGateway(options: GatewayOptions = {}) {
 				previous?.terminate();
 				s.out.ack(frame.resume.ack);
 			} else {
-				s = createSession(socket, true);
+				s = createSession(socket, true, onlyKey);
 				if (!s) return;
 			}
 			const welcome: Welcome = {
@@ -627,8 +638,16 @@ export function createGateway(options: GatewayOptions = {}) {
 		const body = JSON.stringify({ sessions: sessions.size, suspended: [...sessions.values()].filter(s => s.state === "suspended").length, rooms: rooms.size, playing: [...rooms.values()].filter(r => r.config?.gameStarted).length, ...stats });
 		res.writeHead(200, { "Content-Type": "application/json" }).end(body);
 	});
+	const { identify } = options, identified = new WeakMap<IncomingMessage, string>();
 	const wss = new WebSocketServer({
 		server: http,
+		...(identify && {
+			verifyClient: ({ req }: { req: IncomingMessage }, done: (ok: boolean, code?: number) => void) =>
+				void identify(req.headers.cookie).then(
+					key => (key ? (identified.set(req, key), done(true)) : done(false, 401)),
+					() => done(false, 503) // 账号服务正在重启：客户端会自己重试
+				),
+		}),
 		maxPayload: cfg.maxPayloadBytes, // 按解压后的大小计算，压缩炸弹同样会被拒绝
 		// 用较小的窗口换内存；短消息不值得压
 		perMessageDeflate: cfg.compress && { threshold: 512, serverMaxWindowBits: 13, clientMaxWindowBits: 13, zlibDeflateOptions: { level: 4, memLevel: 6 }, concurrencyLimit: 4 },
@@ -636,7 +655,7 @@ export function createGateway(options: GatewayOptions = {}) {
 	wss.on("connection", (socket, req) => {
 		socket.on("error", () => {}); // 随后必有 close 事件，在那里处理
 		const v2 = new URL(req.url ?? "/", "http://localhost").searchParams.get(VERSION_PARAM) === String(PROTOCOL_VERSION);
-		v2 ? acceptV2(socket) : acceptLegacy(socket);
+		(v2 ? acceptV2 : acceptLegacy)(socket, identified.get(req));
 	});
 	let sweepTimer: NodeJS.Timeout | undefined;
 
