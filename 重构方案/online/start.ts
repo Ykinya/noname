@@ -188,6 +188,8 @@ async function start(): Promise<boolean> {
 
 	// 联机的玩家：开房时不弹新手向导，它会挡住房间。可以在“其它”里重新打开
 	if (account) defaults.new_tutorial = true;
+	// 点开武将时直接看技能，简介在旁边一页
+	defaults.show_charactercardMode ??= "skill";
 	for (const [key, value] of Object.entries(defaults)) if ((await wait(store.get(key))) === undefined) store.put(value, key);
 
 	const lobby = account?.lobbyUrl || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${lobbyPath}`;

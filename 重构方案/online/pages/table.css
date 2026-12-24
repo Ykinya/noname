@@ -383,7 +383,7 @@
 body:has(#noname-hand-tools.shown) img:is([src$="uibutton/zhengli.png"], [src$="uibutton/zhenglix.png"], [src$="uibutton/hs_zhengli.png"], [src$="uibutton/code_zhengli.png"], [src$="uibutton/new_zhengli.png"]) {
 	display: none !important;
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-height: 480px) {
 	#noname-hand-tools {
 		left: 270px;
 		bottom: 122px;

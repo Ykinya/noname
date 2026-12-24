@@ -103,7 +103,7 @@ export function joinSections(page: HTMLElement, { action, apart = () => false }:
 }
 
 /** “武将”“卡牌”页 */
-export function enlargePictures(page: HTMLElement, kind: "character" | "card"): void {
+export function enlargePictures(page: HTMLElement, kind: "character" | "card", touch: boolean): void {
 	const right = page.querySelector<HTMLElement>(".right.pane")!;
 	const dress = () => {
 		for (const button of right.querySelectorAll<any>(`:scope > div > .button.${kind}`)) {
@@ -116,8 +116,8 @@ export function enlargePictures(page: HTMLElement, kind: "character" | "card"): 
 			const item = typeof id === "string" ? describe(kind, id) : undefined;
 			if (!item) continue;
 			const text = summary(item);
-			// 点说明和点图片一样
-			text.addEventListener("click", () => button.dispatchEvent(new MouseEvent("click")));
+			// 点说明和点图片一样；触屏时引擎只认 touchend
+			text.addEventListener("click", () => button.dispatchEvent(touch ? new Event("touchend") : new MouseEvent("click")));
 			entry.append(text);
 			hint(entry, () => item);
 		}

@@ -6,7 +6,7 @@ import { launch, prepare } from "../lib/browser.mjs";
 import { createSite } from "../lib/site.mjs";
 
 const [device = "desktop", out] = process.argv.slice(2);
-const sizes = { desktop: { width: 1280, height: 720 }, phone: { width: 844, height: 390, mobile: true }, portrait: { width: 390, height: 844, mobile: true } };
+const sizes = { desktop: { width: 1280, height: 720 }, wide: { width: 2000, height: 1080 }, phone: { width: 844, height: 390, mobile: true }, portrait: { width: 390, height: 844, mobile: true } };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const site = await createSite({ code: path.resolve(import.meta.dirname, "../../../noname"), media: process.env.GAME_DIR ?? "D:/claude/noname" });
 const page = await launch({ images: !!out, ...sizes[device] });
@@ -16,7 +16,7 @@ const result = {};
 let bad = 1;
 setTimeout(() => (console.log("总时限已到"), process.exit(1)), 110_000).unref();
 try {
-	const mobile = device !== "desktop";
+	const mobile = !["desktop", "wide"].includes(device);
 	// 竖屏时会先提示横过来（mobile.mjs 专门测），这里当作玩家已经选了就这样玩
 	await page.preload("sessionStorage.setItem('noname_portrait_ok', '1')");
 	if (mobile) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -59,6 +59,20 @@ try {
 	result.分类接成一页 = await page.run("const h = [...ui.menuContainer.querySelectorAll('.menu-content .ng-section > header h2')], n = h.find(x => x.textContent === '斗地主').getBoundingClientRect(), c = ui.menuContainer.querySelector('.menu-content').getBoundingClientRect(); return h.length >= 8 && n.top >= c.top - 4 && n.top < c.bottom - 40");
 	await shot("分组滚动");
 	result.武将带技能 = await page.run(`${press} press(ui.menuContainer.querySelectorAll('.menu-tab > div')[2]); await new Promise(r => setTimeout(r, 400)); const e = [...ui.menuContainer.querySelectorAll('.menu-content .ng-entry')]; return e.length > 10 && e.filter(n => n.querySelector('.ng-summary b')).length > e.length * 0.8;`);
+	// 用真实的触摸或鼠标点，和玩家一样；点图片、点下面的说明都能打开
+	const card = "const n = document.querySelector('.menubg.charactercard'); if (!n) return false; const r = n.getBoundingClientRect(); return r.x >= 0 && r.y >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1";
+	for (const [name, target] of [["图片", ".button"], ["说明", ".ng-summary"]]) {
+		await tap(".menu-container:not(.hidden) .menu-tab > div:nth-child(3)");
+		await page.run(`const n = ui.menuContainer.querySelector('.menu-content .ng-entry > ${target}'); document.querySelector('#test-target')?.removeAttribute('id'); n.id = 'test-target'; let c = n.parentElement; while (c.scrollHeight <= c.clientHeight + 1 || getComputedStyle(c).overflowY === 'visible') c = c.parentElement; const r = n.getBoundingClientRect(), bottom = Math.min(innerHeight, c.getBoundingClientRect().bottom); if (r.bottom > bottom) c.scrollTop += r.bottom - bottom + 20;`);
+		await sleep(200);
+		await tap("#test-target");
+		await sleep(400);
+		result[`点武将${name}有说明窗口`] = await page.run(card);
+		if (name === "图片") await shot("武将说明");
+		await sleep(600); // 引擎在这段时间里不理会关闭
+		await page.run("document.querySelectorAll('.popup-container').forEach(n => n.querySelector('.charactercard') && n.dispatchEvent(lib.config.touchscreen ? new Event('touchend') : new MouseEvent('click')))");
+		await sleep(400);
+	}
 	result.卡牌带效果 = await page.run(`${press} press(ui.menuContainer.querySelectorAll('.menu-tab > div')[3]); await new Promise(r => setTimeout(r, 400)); const e = [...ui.menuContainer.querySelectorAll('.menu-content .ng-entry')]; return e.length > 10 && e.filter(n => n.querySelector('.ng-summary p')?.textContent.length > 6).length > e.length * 0.8;`);
 	result.没有超出屏幕 = overflow.length ? overflow.join("、") : true;
 	// 文字在屏幕上的实际大小：竖屏手机上整页会被缩小

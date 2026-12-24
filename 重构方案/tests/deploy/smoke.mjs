@@ -44,6 +44,14 @@ if (SMOKE_LOGIN) {
 		return response.ok && !!session;
 	});
 }
+if (SMOKE_LOGIN)
+	await check("好友推送能及时送到（没有被入口攒着不发）", async () => {
+		const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 6000);
+		const response = await get("/account/events", {}, { signal: controller.signal }), { value } = await response.body.getReader().read();
+		clearTimeout(timer);
+		controller.abort();
+		return response.ok && /event: friends/.test(new TextDecoder().decode(value));
+	});
 await check("首页进入起始页", async () => /正在启动无名杀/.test(await (await get("/")).text()));
 await check("?play=1 进入游戏页，且带预加载清单", async () => /rel="modulepreload"/.test(await (await get("/?play=1")).text()));
 await check("代码发送预先压缩的版本", async () => same((await get("/noname/ui/index.js", { "Accept-Encoding": "br" })).headers.get("content-encoding"), "br"));

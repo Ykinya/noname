@@ -70,8 +70,8 @@ export function dressMenu({ lib, game, ui, get, _status }: Engine, container: HT
 			jumps[4] = joinSections(pages[4], { apart: nav => nav.mode === "create" || nav.mode === "get" });
 			container.classList.add("ng-joined");
 		}
-		enlargePictures(pages[connect ? 1 : 2], "character");
-		enlargePictures(pages[connect ? 2 : 3], "card");
+		enlargePictures(pages[connect ? 1 : 2], "character", !!lib.config.touchscreen);
+		enlargePictures(pages[connect ? 2 : 3], "card", !!lib.config.touchscreen);
 	}, 0);
 	// 联机头像：直接打开全部武将来选，不用打字
 	const isAvatar = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.<any>(".config")?._link?.config?._name === "connect_avatar";
@@ -174,7 +174,12 @@ export function dressMenu({ lib, game, ui, get, _status }: Engine, container: HT
 
 	// ── 右上角的按钮 ──
 	document.getElementById("noname-settings-button")?.remove();
-	const button = element("button", { type: "button", id: "noname-settings-button", title: "设置", onclick: () => (container.classList.contains("hidden") ? ui.click.config() : close()) });
+	const toggle = () => {
+		container.classList.contains("hidden") ? ui.click.config() : close();
+		// 引擎留了一个“刚点过”的标记等自己的外层来清；这个按钮不经过那里，不清掉的话下一次点按会被吞掉
+		_status.clicked = false;
+	};
+	const button = element("button", { type: "button", id: "noname-settings-button", title: "设置", onclick: toggle });
 	button.innerHTML = `${GEAR}<span>设置</span>`;
 	button.setAttribute("aria-label", "设置");
 	ui.window.append(button);

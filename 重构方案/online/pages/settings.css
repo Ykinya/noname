@@ -673,3 +673,9 @@
 		padding-left: 10px;
 	}
 }
+
+/* 打开武将说明窗口时，后面的设置页变暗，但不透出牌桌 */
+#window > .menu-container.transparent2 {
+	opacity: 1 !important;
+	filter: brightness(0.4);
+}

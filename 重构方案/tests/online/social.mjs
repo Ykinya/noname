@@ -1,4 +1,4 @@
-// 大厅、好友、邀请、聊天：两个真实浏览器。用法：node social.mjs [desktop|phone] [截图目录]
+// 大厅、好友、邀请、聊天：两个真实浏览器。用法：node social.mjs [desktop|wide|phone] [截图目录]
 import path from "node:path";
 import { createAccounts } from "../../online/accounts.ts";
 import { createGateway } from "../../online/gateway.ts";
@@ -17,7 +17,7 @@ accounts.saveProfile(users[1].id, { connect_nickname: "关羽", connect_avatar: 
 const gateway = createGateway({ port: 0 });
 const site = await createSite({ code: path.resolve(import.meta.dirname, "../../../noname"), media: process.env.GAME_DIR, gatewayPort: await gateway.start(), accounts });
 const open = async name => {
-	const page = await launch({ images: !!out, ...(mobile ? { width: 844, height: 390, mobile } : { width: 1280, height: 720 }) });
+	const page = await launch({ images: !!out, ...(mobile ? { width: 844, height: 390, mobile } : device === "wide" ? { width: 2000, height: 1080 } : { width: 1280, height: 720 }) });
 	page.onDialog = text => !/邀请链接|是否切换到触屏/.test(text);
 	if (mobile) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
 	page.js = async expression => (await page.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;

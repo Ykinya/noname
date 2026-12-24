@@ -366,10 +366,17 @@
 	background: radial-gradient(120% 80% at 50% 0, rgba(120, 74, 34, 0.35), transparent 60%), linear-gradient(180deg, var(--ng-lacquer-2), var(--ng-ink));
 	box-shadow: 0 16px 60px #000;
 	color: var(--ng-paper);
-	scale: 1.28;
+	/* 居中和放大写在一起；单独用 scale 会把居中的偏移也放大 */
+	transform: translate(-50%, -50%) scale(1.28);
 }
-@media (max-height: 480px) {
+@media (max-height: 580px), (orientation: portrait) {
 	#window .menubg.charactercard {
-		scale: 1;
+		transform: translate(-50%, -50%);
+	}
+}
+/* 竖屏时按窗口宽度算，引擎用的 90vw 没算上页面缩放 */
+@media (orientation: portrait) {
+	#window .menubg.charactercard {
+		width: min(94%, 720px);
 	}
 }

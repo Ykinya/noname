@@ -143,7 +143,7 @@ try {
 	/** 各套皮肤的菜单按钮 */
 	const MENU = "img[src*='CD/button3.png'], img[src*=codecaidan], img[src*=hs_caidan], img[src*='CD/new_button3.png'], img[src*='shousha/button.png'], .caidanbutton";
 	/** 重连后整理手牌、菜单、手牌数、牌堆都要重新出现 */
-	const hasButtons = p => p.until(`document.querySelector("${MENU}") && ui.handcardNumber?.isConnected && document.querySelector("img[src*=zhengli], .lbtn-paixu, .lbtn-paixu1, .anniubutton")`, "按钮出现", 5000).then(() => true, () => false);
+	const hasButtons = p => p.until(`document.querySelector("${MENU}") && ui.handcardNumber?.isConnected && document.querySelector("#noname-hand-tools.shown > div")`, "按钮出现", 5000).then(() => true, () => false);
 	const reloaded = () => everyone.map((p, i) => p.page.loads - loads[i]);
 	/** 两边不断采样直到一致；一直不一致才是真的不同步 */
 	const compare = async () => {
@@ -294,7 +294,7 @@ try {
 		log("成员接手，开第三局");
 		result.第三局开起来了 = (await start(heir, rest)) >= members.length;
 	} else if (scenario === "menu") {
-		const SORT = "img[src*=zhengli], .lbtn-paixu, .lbtn-paixu1, .anniubutton:nth-child(3)";
+		const SORT = "#noname-hand-tools.shown > div:last-child"; // 手牌左上角的“整理手牌”
 		const LEAVE = ".LK, .tuichu, .controls[style*=button_tc], .controls[style*=likai]", GIVEUP = ".TX, .touxiang";
 		/** 用真实鼠标点击；元素被别的东西挡住时点不到，和玩家的情况一样 */
 		const click = async (p, selector) => {
