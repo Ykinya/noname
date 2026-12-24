@@ -1,4 +1,4 @@
-"""武将图转 WebP。原图不改动，转换结果放到单独的目录，路径为 <输出目录>/<原路径>.webp，由入口按浏览器支持情况返回。
+"""游戏图片转 WebP。原图不改动，转换结果放到单独的目录，路径为 <输出目录>/<原路径>.webp，由入口按浏览器支持情况返回。
 
 用法：
   python -I to_webp.py <游戏目录> <输出目录> [--quality 88] [--jobs 6] [--sample 60]
@@ -7,6 +7,7 @@
 规则：
   · 用 WebP 的“锐利色度”编码，避免红色、细线条发糊；
   · 与原图的结构相似度（SSIM，亮度）低于 0.96 的，改用更高画质重试；
+  · PNG 一律无损转换，透明部分也原样保留；
   · 省不到 10% 的不转，继续用原图；
   · 已经转过且原图没变的跳过，可以反复运行。
 """
@@ -20,7 +21,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from PIL import Image, ImageMath
 
-FOLDERS = ["image/character", "image/mode"]
+FOLDERS = ["image", "theme", "extension/十周年UI"]
 MIN_SSIM = 0.96
 
 
@@ -58,6 +59,24 @@ def convert(job):
     try:
         if os.path.exists(target) and os.path.getmtime(target) >= os.path.getmtime(source):
             return dict(state="已有", before=size, after=os.path.getsize(target))
+        if source.lower().endswith(".png"):
+            with Image.open(source) as raw:
+                if getattr(raw, "n_frames", 1) > 1:
+                    return dict(state="动图不转", before=size, after=size)
+            image = load(source)
+            out = io.BytesIO()
+            image.save(out, "WEBP", lossless=True, quality=100, method=6, exact=True, icc_profile=image.info.get("icc_profile"))
+            data = out.getvalue()
+            if len(data) > size * 0.9:
+                return dict(state="省得太少", before=size, after=size)
+            back = Image.open(io.BytesIO(data)).convert(image.mode)
+            if back.tobytes() != image.tobytes():
+                return dict(state="无损核对不通过", before=size, after=size, name=source)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target + ".part", "wb") as f:
+                f.write(data)
+            os.replace(target + ".part", target)
+            return dict(state="已转换", before=size, after=len(data), ssim=1.0, quality=quality, name=source)
         image = load(source)
         for q in sorted({quality, 92, 95}):
             if q < quality:
@@ -100,7 +119,7 @@ def main():
     files = []
     for folder in FOLDERS:
         for base, _, names in os.walk(os.path.join(a.game, folder)):
-            files += [os.path.join(base, n) for n in sorted(names) if n.lower().endswith((".jpg", ".jpeg"))]
+            files += [os.path.join(base, n) for n in sorted(names) if n.lower().endswith((".jpg", ".jpeg", ".png"))]
     if not files:
         sys.exit("没有找到图片：" + a.game)
 
@@ -126,7 +145,7 @@ def main():
     report = dict(图片=len(rows), 结果=states, 原大小MB=round(before / 1e6, 1), 现大小MB=round(after / 1e6, 1), SSIM平均=round(sum(scores) / len(scores), 4) if scores else None, SSIM最低=round(min(scores), 4) if scores else None, 提高画质重试=sum(1 for r in rows if r.get("quality", a.quality) > a.quality))
     print(json.dumps(report, ensure_ascii=False, indent=2))
     for r in rows:
-        if r["state"] in ("读取失败", "失真偏大"):
+        if r["state"] in ("读取失败", "失真偏大", "无损核对不通过"):
             print(r["state"], os.path.relpath(r["name"], a.game), r.get("error", round(r.get("ssim", 0), 4)))
     if a.report:
         with open(a.report, "w", encoding="utf-8") as f:

@@ -53,6 +53,15 @@ test("没有自定义请求头的提交一律拒绝（挡住别的网站代为�
 	assert.equal(response.headers.get("set-cookie"), null);
 });
 
+test("脚本没加载好时提交表单：密码不会进网址，只是回到原页面", async () => {
+	for (const [page, cookie] of [["/login", ""], ["/admin", await login("admin", "admin-pass")]]) {
+		const { text } = await call(page, { cookie });
+		for (const form of text.match(/<form[^>]*>/g).filter(f => !f.includes('method="dialog"'))) assert.match(form, /method="post"/, form);
+		const response = await fetch(base + page, { method: "POST", redirect: "manual", headers: { cookie }, body: new URLSearchParams({ password: "x" }) });
+		assert.deepEqual([response.status, response.headers.get("location")], [303, page]);
+	}
+});
+
 test("后台：玩家进不去；管理员光有登录状态也不行，要再输一次密码", async () => {
 	await accounts.createUser("player", "player-pass");
 	const player = await login("player", "player-pass"), admin = await login("admin", "admin-pass");

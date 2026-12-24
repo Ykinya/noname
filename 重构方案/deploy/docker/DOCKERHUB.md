@@ -2,11 +2,11 @@
 
 网页版无名杀加联机大厅，一个镜像全包：网页、文件服务、联机网关，自动申请 HTTPS 证书。
 
-在 [无名杀 noname](https://github.com/libnoname/noname) 1.11.6.2 和十周年 UI 1.5.2 的基础上修改，断线能自动回到原座位。**这不是官方版本**。源码和详细说明：[github.com/Ykinya/noname](https://github.com/Ykinya/noname)
+在 [无名杀 noname](https://github.com/libnoname/noname) 1.11.6.2 和十周年 UI 1.5.2 的基础上修改，断线能自动回到原座位，每人有自己的账号，设置换设备也在，手机和电脑都能玩。**这不是官方版本**。源码和详细说明：[github.com/Ykinya/noname](https://github.com/Ykinya/noname)
 
 ## 安装
 
-准备：装好 Docker，留出约 3 GB 空间。新建一个空文件夹，在里面打开终端，依次运行两条命令。Windows 请用 PowerShell，不要用 cmd。
+准备：装好 Docker，留出约 3 GB 空间。新建一个空文件夹，在里面打开终端，依次运行三条命令。Windows 请用 PowerShell，不要用 cmd。
 
 ```bash
 docker run --rm -it --user 0 -v "${PWD}:/install" makotokids/noname setup
@@ -16,24 +16,37 @@ docker run --rm -it --user 0 -v "${PWD}:/install" makotokids/noname setup
 docker compose up -d
 ```
 
-第一条是安装向导，会问三个问题，都可以直接回车：
+```bash
+docker compose exec noname admin
+```
+
+第三条用来创建管理员账号，账号名和密码自己定。第一条是安装向导，会问几个问题，都可以直接回车：
 
 | 问题 | 怎么填 |
 |---|---|
 | 域名 | 只在局域网玩就回车；要让外网的朋友来玩才需要 |
 | 端口 | 默认 80 |
-| 登录密码 | 不要就回车；放在公网上建议设置 |
+| 启用账号系统 | 建议启用（默认）。选 n 就改问一个统一的登录密码，也可以不要密码 |
 
 然后它从官方发布页下载图片、音频和字体（约 1.3 GB）。镜像本身不含这些素材。
 
-启动后用 **Edge 或 Chrome** 打开向导提示的网址，不支持 Firefox。设了密码的话，用户名是 `noname`。
+启动后用 **Edge 或 Chrome** 打开向导提示的网址，不支持 Firefox。
+
+## 账号和后台
+
+- 用管理员账号登录，打开网址后面加 `/admin`，在“邀请码”里生成一个发给朋友，他们凭它注册。
+- 后台还能改注册方式、大厅地址、公告，以及停用账号、重设密码。
+- 不想用账号系统：把 `.env` 里的 `ACCOUNTS` 改成 `off`。不设统一密码的话，谁都能打开。
 
 ## 和朋友联机
 
-1. 大家打开同一个网址，进游戏后选“联机”模式，点“连接”。地址已经自动填好。
+1. 大家打开同一个网址登录，会自动进入联机大厅。第一次会问是否信任这个大厅，选“确定”。
 2. 一个人点“创建房间”，其他人点那个房间进去，房主开始游戏。
+3. 打完一局，所有人自动回到原来的房间，可以接着开下一局。
 
-房主的电脑负责运行整局游戏，房主离开这局就结束，所以最好用电脑当房主。
+手机请横着拿。
+
+房主的电脑负责运行整局游戏，房主离开这局就结束，所以最好用电脑当房主。两局之间房主走了，会由其他人接手房间。
 
 ## 放到公网
 
@@ -49,7 +62,8 @@ docker compose up -d
 | 停止 | `docker compose down` |
 | 更新 | 先 `docker compose pull`，再 `docker compose up -d` |
 | 看日志 | `docker compose logs --tail 50` |
-| 改密码、端口等 | 编辑 `.env`，再 `docker compose up -d` |
+| 忘了管理员密码 | `docker compose exec noname admin` |
+| 改端口等设置 | 编辑 `.env`，再 `docker compose up -d` |
 | 退回旧版本 | 把 `.env` 里的 `IMAGE` 改成旧标签，再 `docker compose up -d` |
 
 重启或更新会断开正在进行的牌局。
@@ -60,6 +74,8 @@ docker compose up -d
 - **能进游戏但没有图片和声音**：素材没下载完，再运行一次向导，已经做完的会跳过。
 - **启动时提示端口被占用**：把 `.env` 里的 `HTTP_PORT` 改成别的，比如 8080。用域名时必须保持 80。
 - **证书申请不下来**：检查域名解析是否生效，80 和 443 端口是否放行。
+
+- **从旧版本更新后想用账号**：在 `.env` 里加一行 `ACCOUNTS=on`，更新 `docker-compose.yml`（删掉它和 `.env` 再运行一次向导最省事），然后创建管理员。
 
 ## 标签
 

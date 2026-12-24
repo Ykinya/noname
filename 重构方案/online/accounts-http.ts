@@ -77,6 +77,9 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: Ac
 	type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 	const routes: Record<string, Handler> = {
 		"GET /login": (_req, res) => html(res, "login.html"),
+		/** 脚本还没加载好就提交表单时会到这里：不读内容，回到原来的页面 */
+		"POST /login": (_req, res) => void res.writeHead(303, { Location: "/login", "Cache-Control": "no-store" }).end(),
+		"POST /admin": (_req, res) => void res.writeHead(303, { Location: "/admin", "Cache-Control": "no-store" }).end(),
 		"GET /admin": (req, res) => {
 			const user = accounts.authenticate(readCookie(req));
 			if (user?.role === "admin") return html(res, "admin.html");

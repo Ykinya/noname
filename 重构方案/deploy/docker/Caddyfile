@@ -36,7 +36,7 @@ http://127.0.0.1:8079 {
 	}
 
 	# 只读接口，以及由文件服务现场打补丁的文件。清单要与 online/engine-patches.mjs 的 patchedPaths 一致
-	@backend path /start /login /admin /account/* /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir /online/* /noname/game/index.js /noname/library/index.js /noname/library/element/player.js /mode/connect.js /noname/init/import.js /noname/ui/click/index.js /extension/十周年UI/src/core/decadeUI.js /extension/十周年UI/src/ui/cardPrompt.js
+	@backend path /start /login /admin /account/* /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir /online/* /noname/game/index.js /noname/library/index.js /noname/library/element/player.js /mode/connect.js /noname/init/import.js /noname/ui/click/index.js /noname/ui/create/index.js /noname/ui/create/menu/index.js /extension/十周年UI/src/core/decadeUI.js /extension/十周年UI/src/ui/cardPrompt.js
 	handle @backend {
 		reverse_proxy 127.0.0.1:8124
 	}
@@ -45,9 +45,9 @@ http://127.0.0.1:8079 {
 		respond 404
 	}
 
-	# 武将图的 WebP 版本，可选：挂载到 /srv/webp 才生效
+	# 图片的 WebP 版本，可选：挂载到 /srv/webp 才生效
 	@webp {
-		path *.jpg
+		path *.jpg *.jpeg *.png
 		header Accept *image/webp*
 		file {
 			root /srv/webp
@@ -67,7 +67,7 @@ http://127.0.0.1:8079 {
 	@media path *.jpg *.jpeg *.png *.webp *.gif *.ico *.mp3 *.wav *.ogg *.mp4 *.woff *.woff2 *.ttf
 	handle @media {
 		root * /srv/media
-		@jpg path *.jpg
+		@jpg path *.jpg *.jpeg *.png
 		header @jpg Vary Accept
 		header Cache-Control "public, max-age=2592000"
 		file_server

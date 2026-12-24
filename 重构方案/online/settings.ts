@@ -4,11 +4,13 @@
  */
 import { ACCOUNT_FLAG } from "./account-keys.ts";
 import "./mobile.ts";
+import { warmUp } from "./warm.ts";
 
 interface Engine {
 	lib: any;
 	game: any;
 	ui: any;
+	_status: any;
 }
 interface Row {
 	name: string;
@@ -43,7 +45,7 @@ const plain = (html: unknown) => {
 export const settingsTabs = (tabs: string[]): string[] => (localStorage.getItem(ACCOUNT_FLAG) ? [...tabs, ACCOUNT_TAB] : tabs);
 
 /** 引擎建好菜单后调用。connect：这是联机开房时的“房间设置” */
-export function dressMenu({ lib, game, ui }: Engine, container: HTMLElement, menu: HTMLElement, pages: HTMLElement[], startButton: HTMLElement, connect: boolean): void {
+export function dressMenu({ lib, game, ui, _status }: Engine, container: HTMLElement, menu: HTMLElement, pages: HTMLElement[], startButton: HTMLElement, connect: boolean): void {
 	// 引擎的按钮在触屏模式下只认触摸。不冒泡：引擎在整个页面上的触摸处理需要真实的触点
 	const press = (node: HTMLElement) => node.dispatchEvent(lib.config.touchscreen ? new Event("touchend") : new MouseEvent("click"));
 	const openTab: (tab: string) => void = ui.click.menuTab;
@@ -117,6 +119,8 @@ export function dressMenu({ lib, game, ui }: Engine, container: HTMLElement, men
 		if (event.key === "Escape" && ui.window?.contains(container)) close();
 	});
 	if (connect) return;
+	// 菜单建好说明游戏已经载入完，可以趁大厅里空闲预取素材。牌局进行中不抢带宽
+	warmUp(() => !!_status.gameStarted && !_status.over);
 
 	// ── 右上角的按钮 ──
 	document.getElementById("noname-settings-button")?.remove();

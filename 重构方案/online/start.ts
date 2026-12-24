@@ -99,10 +99,67 @@ async function applyAccount(store: IDBObjectStore, { user, profile, onlineKey }:
 	return upload;
 }
 
+/** 把启动包（pack.mjs）下载下来放进代码缓存。不成功也没关系，之后会逐个下载 */
+async function downloadPack(version: string): Promise<void> {
+	const cache = await caches.open("noname-code-" + version), done = "/online/pack-done";
+	if (await cache.match(done)) return;
+	const response = await fetch("/online/pack");
+	if (!response.ok || !response.body) return;
+	const reader = response.body.pipeThrough(new TextDecoderStream()).getReader(), saving: Promise<void>[] = [];
+	let rest = "", total = 0, received = 0, files = 0, expected = -1;
+	for (;;) {
+		const { value, done: ended } = await reader.read();
+		if (ended) break;
+		received += value.length;
+		const lines = (rest + value).split("\n");
+		rest = lines.pop()!;
+		for (const line of lines) {
+			const entry = JSON.parse(line);
+			if (expected < 0) {
+				expected = entry.files;
+				total = entry.chars;
+				continue;
+			}
+			const body = entry.e ? Uint8Array.from(atob(entry.b), c => c.charCodeAt(0)) : entry.b;
+			saving.push(cache.put(encodeURI(entry.u), new Response(body, { headers: { "Content-Type": entry.t } })));
+			files++;
+		}
+		if (total) message.textContent = `正在下载游戏文件 ${Math.min(99, Math.round((received / total) * 100))}%`;
+	}
+	await Promise.all(saving);
+	if (files === expected) await cache.put(done, new Response("1"));
+	message.textContent = "正在进入游戏……";
+}
+
+/**
+ * 启用代码缓存（sw.ts）。版本不同就换新的，等它接管以后再进游戏，第一次下载的代码才存得下来。
+ * 缓存程序最多等 4 秒；用不了就把旧的注销，绝不让旧缓存挡着新版本。
+ */
+async function useCodeCache(): Promise<void> {
+	const workers = navigator.serviceWorker;
+	if (!workers) return;
+	const give = (ms: number) => new Promise<null>(resolve => setTimeout(resolve, ms, null));
+	try {
+		const version = await fetch("/online/version", { cache: "no-store" }).then(r => (r.ok ? r.text() : Promise.reject(r.status)));
+		const url = new URL("/online/sw.js?v=" + version, location.href).href;
+		const ready = () => workers.controller?.scriptURL === url;
+		if (ready()) return await downloadPack(version).catch(error => console.warn("启动包没有下载成", error));
+		const taken = new Promise<void>(resolve => workers.addEventListener("controllerchange", () => ready() && resolve()));
+		const registered = workers.register(url, { scope: "/", updateViaCache: "none" });
+		// 缓存程序装好之前就可以开始下载；它一直装不好时，下载来的也用不上，不必等
+		const pack = downloadPack(version).catch(error => console.warn("启动包没有下载成", error));
+		if ((await Promise.race([registered.then(() => taken).then(() => true), give(4_000)])) || ready()) return await pack;
+	} catch (error) {
+		console.warn("代码缓存没有启用", error);
+	}
+	for (const registration of await workers.getRegistrations()) await registration.unregister();
+}
+
 /** 返回能不能进游戏 */
 async function start(): Promise<boolean> {
 	let safe = new URLSearchParams(location.search).has("safe");
 	if (!safe && localStorage.getItem("noname_boot_pending")) safe = await askSafeMode();
+	const cache = useCodeCache().catch(() => {});
 	const account = accounts ? await loadAccount() : null;
 	if (accounts && !account) return false;
 
@@ -162,6 +219,7 @@ async function start(): Promise<boolean> {
 	await done;
 	db.close();
 	if (upload) await post({ changes: upload }).catch(() => {});
+	await cache;
 	return true;
 }
 

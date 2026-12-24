@@ -50,7 +50,7 @@ const preload = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "prelo
 {
 	const file = path.join(www, "index.html"), text = fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n"), blocks = text.match(/<script type="module">\/\/ src\/entry\.ts\n[^]*?<\/script>/g);
 	if (blocks?.length !== 1 || !blocks[0].includes("serviceWorker.register")) throw new Error("index.html：找不到 Service Worker 的注册代码");
-	fs.writeFileSync(file, text.replace(blocks[0], () => '<script type="module">\nnavigator.serviceWorker?.getRegistrations().then(list => list.forEach(r => r.unregister()));\n</script>'));
+	fs.writeFileSync(file, text.replace(blocks[0], () => '<script type="module">\nnavigator.serviceWorker?.getRegistrations().then(list => list.forEach(r => /\\/online\\/sw\\.js/.test((r.active ?? r.waiting ?? r.installing)?.scriptURL) || r.unregister()));\n</script>'));
 }
 patch("index.html", [[`\t<meta charset="UTF-8" />\n`, `\t<meta charset="UTF-8" />\n${preload.map(url => `<link rel="modulepreload" href="${url}">\n`).join("")}`, 1]]);
 
@@ -64,6 +64,12 @@ copy("deploy/docker-compose.yml", "deploy/docker-compose.yml");
 copy("deploy/.env.example", "deploy/.env.example");
 execFileSync("npm", ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: path.join(app, "online"), stdio: "inherit", shell: process.platform === "win32" });
 const { patchedPaths } = await import("../online/engine-patches.mjs");
+// 启动包：第一次打开时一次下完，见 online/pack.mjs。清单由 tools/capture-pack.mjs 生成。压缩较慢，和后面的逐个压缩同时进行
+const packing = (async () => {
+	const { createEngineOverlay } = await import("../online/engine-patches.mjs"), { writePack } = await import("../online/pack.mjs");
+	const { files, before, after } = await writePack(path.join(app, "pack"), JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "pack.json"), "utf8")), www, createEngineOverlay(www));
+	console.log(`启动包：${files} 个文件，${(before / 1e6).toFixed(1)} → ${(after / 1e6).toFixed(1)} MB`);
+})();
 fs.writeFileSync(path.join(app, "patched-paths.txt"), patchedPaths.join("\n") + "\n");
 fs.writeFileSync(path.join(out, "version.json"), JSON.stringify({ version, node: ">=22.18" }) + "\n");
 
@@ -82,4 +88,5 @@ await Promise.all(Array.from({ length: 8 }, async () => {
 		after += small.length;
 	}
 }));
+await packing;
 console.log(`发布包 ${version}：${files.length} 个代码文件，预加载 ${preload.length} 个模块，压缩 ${(before / 1e6).toFixed(1)} → ${(after / 1e6).toFixed(1)} MB`);

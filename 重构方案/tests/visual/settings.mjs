@@ -17,6 +17,8 @@ let bad = 1;
 setTimeout(() => (console.log("总时限已到"), process.exit(1)), 110_000).unref();
 try {
 	const mobile = device !== "desktop";
+	// 竖屏时会先提示横过来（mobile.mjs 专门测），这里当作玩家已经选了就这样玩
+	await page.preload("sessionStorage.setItem('noname_portrait_ok', '1')");
 	if (mobile) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
 	await prepare(page, site.url, { mode: "identity", config: mobile ? { phonelayout: true, touchscreen: true } : {} });
 	await page.goto(`${site.url}/?play=1`);

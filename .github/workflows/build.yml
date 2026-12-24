@@ -1,8 +1,8 @@
-# 每次推送：跑测试 → 演练部署和回滚 → 构建镜像并真的启动检查 → 全部通过才发布到 Docker Hub
+# 每次推送：跑测试 → 演练部署和回滚 → 构建镜像并真的启动检查 → 全部通过才发布到 Docker Hub（只有 main 分支发布）
 name: build
 on:
   push:
-    branches: [main]
+    branches: [main, refactor]
   workflow_dispatch:
 permissions:
   contents: read
@@ -92,6 +92,19 @@ jobs:
           SMOKE_AUTH=noname:drill-123 SMOKE_LAN=1 node "$GITHUB_WORKSPACE/重构方案/tests/deploy/smoke.mjs" http://127.0.0.1:18081 "$(sed -n 's/^LOBBY_PATH=//p' .env)"
           if docker compose -p install logs | grep -F drill-123; then echo "日志里出现了密码"; exit 1; fi
           docker compose -p install down -v
+      - name: 安装向导：启用账号系统
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir "$RUNNER_TEMP/accounts" && cd "$RUNNER_TEMP/accounts"
+          docker run --rm --user 0 -e NONAME_IMAGE=noname:local -v "${PWD}:/install" noname:local setup --yes --skip-media --port 18082
+          grep -qx 'ACCOUNTS=on' .env
+          docker compose -p accounts up -d --wait --wait-timeout 90
+          printf 'drill-pass\n' | docker compose -p accounts exec -T noname admin drill
+          SMOKE_LOGIN=drill:drill-pass SMOKE_LAN=1 node "$GITHUB_WORKSPACE/重构方案/tests/deploy/smoke.mjs" http://127.0.0.1:18082 "$(sed -n 's/^LOBBY_PATH=//p' .env)"
+          docker compose -p accounts restart && sleep 8
+          docker compose -p accounts exec -T noname node -e "fetch('http://127.0.0.1:8124/healthz').then(r=>r.json()).then(j=>process.exit(j.accounts==='ready'?0:1))"
+          if docker compose -p accounts logs | grep -F drill-pass; then echo "日志里出现了密码"; exit 1; fi
+          docker compose -p accounts down -v
       - name: 失败时看日志
         if: failure()
         run: docker ps -aq | xargs -r -n1 docker logs --tail 60
@@ -102,6 +115,7 @@ jobs:
 
   # 三项都通过才发布，发布的就是刚才检查过的那个镜像
   publish:
+    if: github.ref == 'refs/heads/main'
     needs: [test, drill, image]
     runs-on: ubuntu-latest
     timeout-minutes: 15

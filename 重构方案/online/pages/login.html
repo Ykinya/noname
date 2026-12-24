@@ -36,13 +36,14 @@
 		<button type="button" role="tab" id="tab-login" aria-selected="true">登录</button>
 		<button type="button" role="tab" id="tab-register" aria-selected="false">注册</button>
 	</div>
-	<form id="form">
+	<!-- 脚本还没准备好时提交，也绝不能把密码带进网址：用 post，服务器只会让浏览器回到本页 -->
+	<form id="form" method="post" action="/login">
 		<label class="ng-field">账号<input name="name" autocomplete="username" autocapitalize="off" spellcheck="false" required minlength="2" maxlength="16"></label>
 		<label class="ng-field">密码<input name="password" type="password" autocomplete="current-password" required minlength="6" maxlength="100"></label>
 		<label class="ng-field" data-register hidden>再输一次密码<input name="again" type="password" autocomplete="new-password" maxlength="100"></label>
 		<label class="ng-field" data-register data-invite hidden>邀请码<input name="invite" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"></label>
 		<div class="ng-error" id="error" role="alert"></div>
-		<button class="ng-btn primary" id="submit">进入游戏</button>
+		<button class="ng-btn primary" id="submit" disabled>进入游戏</button>
 	</form>
 </main>
 <script>
@@ -83,6 +84,7 @@ form.onsubmit = async event => {
 		$("submit").disabled = false;
 	}
 };
+$("submit").disabled = false;
 fetch("/account/info").then(r => r.json()).then(data => {
 	info = data;
 	if (data.notice) ($("notice").textContent = data.notice), ($("notice").hidden = false);

@@ -1,8 +1,9 @@
-// 打开网站到进入大厅，下载了什么、多大、多久。模拟慢网络，分“第一次”和“第二次”。
-// 用法：node pageload.mjs <release 目录> [--webp 目录] [--kbps 900] [--rtt 60] [--list 20]
-// 代码按 Brotli 压缩后的大小算，和正式入口一致
-import fs from "node:fs";
-import http from "node:http";
+// 慢网络下打开网站到进入大厅：多久、下载多少、多少个请求。分第一次、第二次、打完一局重载。
+// 用法：node pageload.mjs <release 目录> [--webp 目录] [--cache off] [--kbps 900] [--rtt 60] [--list 1]
+//   --cache off   不启用代码缓存，用来和以前对照
+// 限速和计数都在网络连接这一层做：浏览器自带的限速管不到缓存程序发出的下载。
+// 正式入口用 HTTP/2，这里是 HTTP/1.1（同时 6 个连接），所以请求多的情况会比实际慢一些
+import net from "node:net";
 import path from "node:path";
 import { createAccounts } from "../../online/accounts.ts";
 import { createGateway } from "../../online/gateway.ts";
@@ -15,69 +16,60 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const accounts = createAccounts(":memory:");
 await accounts.createUser("tester", "tester-pass");
 const gateway = createGateway({ port: 0 });
-const site = await createSite({ code: path.join(release, "www"), media: process.env.GAME_DIR, gatewayPort: await gateway.start(), accounts, webp: args.webp, release: true });
+const site = await createSite({ code: path.join(release, "www"), media: process.env.GAME_DIR, gatewayPort: await gateway.start(), accounts, webp: args.webp, release: true, pack: path.join(release, "app/pack"), refuse: pathname => args.cache === "off" && /^\/online\/(sw\.js|version|pack|common-media\.json)$/.test(pathname) });
+
+// ── 慢网络：所有连接共用一条下行带宽，每个方向各延迟半个往返 ──
+const rate = Number(args.kbps ?? 900) * 1024, half = Number(args.rtt ?? 60) / 2;
+let free = 0, bytes = 0, last = 0;
+const link = net.createServer(client => {
+	const upstream = net.connect(site.port, "127.0.0.1");
+	// 每个方向一条队伍，到时间才发，绝不乱序
+	const queue = target => {
+		let tail = Promise.resolve();
+		return (at, act) => (tail = tail.then(() => sleep(Math.max(0, at - performance.now()))).then(() => target.writable && act()));
+	};
+	const up = queue(upstream), down = queue(client);
+	client.on("data", data => up(performance.now() + half, () => upstream.write(data)));
+	upstream.on("data", data => {
+		upstream.pause();
+		const now = performance.now();
+		free = Math.max(free, now) + (data.length / rate) * 1000;
+		bytes += data.length;
+		last = free;
+		setTimeout(() => upstream.resume(), Math.max(0, free - now - 20));
+		down(free + half, () => client.write(data));
+	});
+	client.on("error", () => {}).on("close", () => upstream.destroy());
+	upstream.on("error", () => {}).on("close", () => down(0, () => client.end()));
+});
+await new Promise(resolve => link.listen(0, "127.0.0.1", resolve));
+const base = `http://127.0.0.1:${link.address().port}`;
+
 const page = await launch({ width: 1280, height: 720 });
 page.onDialog = text => !/邀请链接/.test(text);
-setTimeout(() => (console.log("总时限已到"), process.exit(1)), 200_000).unref();
-await page.send("Network.enable");
+setTimeout(() => (console.log("总时限已到"), process.exit(1)), 110_000).unref();
 const js = async expression => (await page.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;
-let requests = new Map();
-page.onEvent = m => {
-	if (m.method === "Network.requestWillBeSent") requests.set(m.params.requestId, { url: m.params.request.url, at: m.params.timestamp, bytes: 0 });
-	const entry = requests.get(m.params?.requestId);
-	if (!entry) return;
-	if (m.method === "Network.responseReceived") Object.assign(entry, { status: m.params.response.status, cached: m.params.response.fromDiskCache || m.params.response.fromServiceWorker || m.params.response.fromPrefetchCache });
-	if (m.method === "Network.requestServedFromCache") entry.cached = true;
-	if (m.method === "Network.loadingFinished") Object.assign(entry, { bytes: m.params.encodedDataLength, end: m.params.timestamp });
-};
-const kind = url => {
-	const p = decodeURIComponent(new URL(url).pathname);
-	if (/\.(woff2?|ttf)$/.test(p)) return "字体";
-	if (/\.(mp3|ogg|wav)$/.test(p)) return "声音";
-	if (/\/image\/background\//.test(p)) return "背景图";
-	if (/\/image\/(character|card)\//.test(p)) return "武将和卡牌图";
-	if (/\.(png|jpe?g|gif|webp|svg)$/.test(p)) return "界面图片";
-	if (/\.(skel|atlas|json)$/.test(p) && /assets|animation|spine/i.test(p)) return "动画";
-	return "代码";
-};
-const report = (name, seconds) => {
-	const table = {};
-	for (const r of requests.values()) {
-		if (r.url.startsWith("data:") || r.url.startsWith("blob:")) continue;
-		const row = (table[kind(r.url)] ??= { 请求: 0, 走网络: 0, KB: 0 });
-		row.请求++;
-		if (!r.cached) row.走网络++;
-		row.KB += r.cached ? 0 : r.bytes / 1024;
-	}
-	const total = Object.values(table).reduce((n, r) => n + r.KB, 0), net = Object.values(table).reduce((n, r) => n + r.走网络, 0);
-	console.log(`\n${name}：${seconds.toFixed(1)} 秒，下载 ${(total / 1024).toFixed(2)} MB，走网络的请求 ${net} 个`);
-	for (const [k, r] of Object.entries(table).sort((a, b) => b[1].KB - a[1].KB)) console.log(`  ${k.padEnd(8, "　")} ${String(r.请求).padStart(4)} 个，走网络 ${String(r.走网络).padStart(4)}，${r.KB.toFixed(0)} KB`);
-	if (args.list) [...requests.values()].filter(r => !r.cached).sort((a, b) => b.bytes - a.bytes).slice(0, Number(args.list)).forEach(r => console.log(`    ${(r.bytes / 1024).toFixed(0).padStart(6)} KB  ${decodeURIComponent(new URL(r.url).pathname)}`));
-	return { seconds, MB: total / 1024, net };
-};
-const kbps = Number(args.kbps ?? 900) * 1024;
-await page.send("Network.emulateNetworkConditions", { offline: false, latency: Number(args.rtt ?? 60), downloadThroughput: kbps, uploadThroughput: kbps, connectionType: "wifi" });
+const kind = p => (/\.(woff2?|ttf)$/.test(p) ? "字体" : /\.(mp3|ogg|wav)$/.test(p) ? "声音" : /\.(png|jpe?g|gif|webp|svg)$/.test(p) ? "图片" : "代码和接口");
 const visit = async (name, action) => {
-	requests = new Map();
+	site.log.length = 0;
+	bytes = 0;
 	const begin = Date.now();
 	await action();
-	await page.until("game.onlinehall && ui.rooms", "进大厅", 120_000);
-	const seconds = (Date.now() - begin) / 1000;
-	await sleep(Number(args.settle ?? 4000));
-	return report(name, seconds);
+	await page.until("game.onlinehall && ui.rooms", "进大厅", 90_000);
+	const seconds = (Date.now() - begin) / 1000, MB = bytes / 1048576, kinds = {};
+	for (const p of site.log) kinds[kind(p)] = (kinds[kind(p)] ?? 0) + 1;
+	if (args.list) console.log([...new Set(site.log)].join("\n"));
+	console.log(`${name}：${seconds.toFixed(1)} 秒，${MB.toFixed(1)} MB，${site.log.length} 个请求 ${JSON.stringify(kinds)}`);
+	// 等剩下的（字体、预取的图片）下完，再测下一次
+	for (const end = Date.now() + 25_000; Date.now() < end && performance.now() - last < 2500; ) await sleep(250);
+	console.log(`　　之后在后台又下载了 ${(bytes / 1048576 - MB).toFixed(1)} MB`);
 };
-await page.goto(site.url + "/login");
-for (;;) {
-	if (await js("location.pathname === '/login' && !!document.getElementById('form')").catch(() => false)) break;
-	await sleep(100);
-}
-const first = await visit("第一次打开", () => js("(document.querySelector('[name=name]').value = 'tester', document.querySelector('[name=password]').value = 'tester-pass', document.getElementById('submit').click())"));
-const second = await visit("第二次打开", () => page.goto(site.url + "/"));
-const reload = await visit("打完一局重载", () => js("sessionStorage.setItem('noname_online_rejoin', '1'), setTimeout(() => location.reload(), 0)"));
-console.log("\n" + JSON.stringify({ first, second, reload }));
+await page.goto(base + "/login");
+while (!(await js("location.pathname === '/login' && !document.getElementById('submit').disabled").catch(() => false))) await sleep(100);
+await visit("第一次打开", () => js("(document.querySelector('[name=name]').value = 'tester', document.querySelector('[name=password]').value = 'tester-pass', document.getElementById('submit').click())"));
+await visit("第二次打开", () => page.goto(base + "/"));
+await visit("打完一局重载", () => js("sessionStorage.setItem('noname_online_rejoin', '1'), localStorage.setItem('noname_0.9_directstart', 'true'), setTimeout(() => location.reload(), 0)"));
 const errors = page.errors.filter(e => !/Spine/.test(e));
 if (errors.length) console.log("报错", errors.slice(0, 5));
 await page.close();
-site.close();
-await gateway.stop();
 process.exit(0);

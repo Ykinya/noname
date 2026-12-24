@@ -12,17 +12,20 @@ const TYPES = {
 };
 const isFile = file => fs.statSync(file, { throwIfNoEntry: false })?.isFile();
 
-export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions, webp, accounts, gatewayStatus, release = false }) {
+export async function createSite({ code, media = code, extensions = ["十周年UI"], gatewayPort, overlay = true, audio = false, tweakExtensions, webp, accounts, gatewayStatus, release = false, version, refuse, pack }) {
 	const roots = [path.resolve(code), path.resolve(media)];
-	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions, accounts, gatewayStatus });
+	const files = createFilesServer({ root: roots[0], mediaRoot: roots[1], extensions, accounts, gatewayStatus, version, pack });
 	await new Promise(resolve => files.listen(0, "127.0.0.1", resolve));
 	const filesPort = files.address().port;
 	const link = { down: false, sockets: new Set() }, traffic = { up: 0, down: 0 };
+	const log = [];
 	const stats = { requests: 0, bytes: 0, missing: new Set() };
 
 	const server = http.createServer((req, res) => {
 		const url = new URL(req.url, "http://localhost");
 		const pathname = decodeURIComponent(url.pathname);
+		log.push(pathname);
+		if (refuse?.(pathname)) return res.writeHead(503).end();
 		const start = pathname === "/" && url.searchParams.get("play") !== "1";
 		const viaFiles = start || /^\/(login|admin|account\/.*|start|checkFile|readFile|getFileList|writeFile|createDir|removeFile|removeDir|online\/.*)$/.test(pathname) || (overlay && files.handles(pathname));
 		if (tweakExtensions && pathname === "/online/extensions.json") {
@@ -48,7 +51,7 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 			return res.writeHead(404).end();
 		}
 		// 与 Caddy、Nginx 配置相同的规则：浏览器支持且转换过的图存在，就发送 WebP
-		const small = webp && pathname.endsWith(".jpg") && /image\/webp/.test(req.headers.accept ?? "") ? path.join(path.resolve(webp), pathname + ".webp") : null;
+		const small = webp && /\.(jpe?g|png)$/.test(pathname) && /image\/webp/.test(req.headers.accept ?? "") ? path.join(path.resolve(webp), pathname + ".webp") : null;
 		if (small && isFile(small)) {
 			const { size } = fs.statSync(small);
 			stats.webp = (stats.webp ?? 0) + size;
@@ -90,12 +93,14 @@ export async function createSite({ code, media = code, extensions = ["十周年U
 			});
 		}
 	});
+	server.keepAliveTimeout = 120_000; // 测试里别因为空闲断开连接，免得和新请求撞上
 	await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 	return {
 		port: server.address().port,
 		filesPort,
 		url: `http://127.0.0.1:${server.address().port}`,
 		stats,
+		log,
 		traffic,
 		cut() {
 			link.down = true;

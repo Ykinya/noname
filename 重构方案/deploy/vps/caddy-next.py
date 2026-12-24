@@ -41,9 +41,9 @@ new = f"""\tencode zstd gzip
 		respond 404
 	}}
 
-	# 武将图的 WebP 版本，可选：目录不存在时照常发送原图
+	# 图片的 WebP 版本，可选：目录不存在时照常发送原图
 	@webp {{
-		path *.jpg
+		path *.jpg *.jpeg *.png
 		header Accept *image/webp*
 		file {{
 			root {root}/webp
@@ -61,7 +61,7 @@ new = f"""\tencode zstd gzip
 
 	handle {{
 		root * {root}/current/www
-		@jpg path *.jpg
+		@jpg path *.jpg *.jpeg *.png
 		header @jpg Vary Accept
 		@media path *.png *.jpg *.jpeg *.webp *.gif *.mp3 *.wav *.ogg *.woff2 *.ttf
 		header @media Cache-Control "private, max-age=2592000"

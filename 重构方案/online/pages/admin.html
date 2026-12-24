@@ -36,11 +36,11 @@
 </style>
 </head>
 <body class="ng-page">
-<form id="gate" class="ng-panel">
+<form id="gate" class="ng-panel" method="post" action="/admin">
 	<h1 class="ng-title">管理后台</h1>
 	<label class="ng-field">请再输入一次管理员密码<input name="password" type="password" autocomplete="current-password" required></label>
 	<div class="ng-error" id="gate-error" role="alert"></div>
-	<button class="ng-btn primary">进入后台</button>
+	<button class="ng-btn primary" disabled>进入后台</button>
 	<a href="/" class="hint">返回游戏</a>
 </form>
 
@@ -51,7 +51,7 @@
 
 	<section class="ng-panel">
 		<h2>联机大厅</h2>
-		<form id="lobby" class="grid">
+		<form id="lobby" method="post" action="/admin" class="grid">
 			<label class="ng-field" style="grid-column: 1 / -1">大厅地址（留空就用本站自带的大厅）<input name="lobbyUrl" placeholder="wss://…" autocapitalize="off" spellcheck="false" maxlength="300"></label>
 			<label class="check"><input type="checkbox" name="autoLobby">登录后直接进联机大厅</label>
 			<label class="check"><input type="checkbox" name="trustLobby">自动信任这个大厅</label>
@@ -62,7 +62,7 @@
 
 	<section class="ng-panel">
 		<h2>注册与公告</h2>
-		<form id="site" class="grid">
+		<form id="site" method="post" action="/admin" class="grid">
 			<label class="ng-field">注册方式<select name="registration"><option value="invite">凭邀请码注册</option><option value="open">谁都可以注册</option><option value="closed">关闭注册，只能由管理员创建</option></select></label>
 			<label class="ng-field">新账号的默认背景<select name="defaultBackground"></select></label>
 			<label class="ng-field" style="grid-column: 1 / -1">登录页公告<textarea name="notice" rows="2" maxlength="500"></textarea></label>
@@ -72,7 +72,7 @@
 
 	<section class="ng-panel">
 		<h2>邀请码</h2>
-		<form id="invite" class="grid" style="margin-bottom: 14px">
+		<form id="invite" method="post" action="/admin" class="grid" style="margin-bottom: 14px">
 			<label class="ng-field">可用次数<input name="uses" type="number" inputmode="numeric" min="1" max="1000" value="5" required></label>
 			<label class="ng-field">备注<input name="note" maxlength="60" placeholder="例如：给大学同学"></label>
 			<button class="ng-btn jade">生成邀请码</button>
@@ -82,7 +82,7 @@
 
 	<section class="ng-panel">
 		<h2>账号</h2>
-		<form id="create" class="grid" style="margin-bottom: 14px">
+		<form id="create" method="post" action="/admin" class="grid" style="margin-bottom: 14px">
 			<label class="ng-field">账号名<input name="name" minlength="2" maxlength="16" required autocomplete="off"></label>
 			<label class="ng-field">初始密码<input name="password" minlength="6" maxlength="100" required autocomplete="off"></label>
 			<label class="ng-field">身份<select name="role"><option value="player">玩家</option><option value="admin">管理员</option></select></label>
@@ -164,6 +164,7 @@ function render(data) {
 }
 $("site").elements.defaultBackground.replaceChildren(...Object.entries(BACKGROUNDS).map(([value, textContent]) => el("option", { value, textContent })));
 
+$("gate").querySelector("button").disabled = false;
 $("gate").onsubmit = async event => {
 	event.preventDefault();
 	const input = $("gate").elements.password;

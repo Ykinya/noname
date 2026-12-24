@@ -22,6 +22,13 @@ npm ci --prefix "D:\claude-work\重构方案\online"
 | 模块引用；加 `--unused` 列出没用到的代码 | `node tests/static/modules.mjs` | 1 秒 |
 | 广播函数有没有引用接收方没有的变量 | `node --expose-internals tests/static/broadcast.mjs` | 1 秒 |
 | 真机联机场景：`blips` `pending` `grace` `hostdrop` `timeout` `timeout-select` `rules` `menu` `play` | `node tests/online/e2e.mjs blips` | 各 0.5–1 分钟 |
+| 打完保留房间：回到原房间、房主离开由成员接手 | `node tests/online/e2e.mjs again --members 2` | 2 分钟 |
+| 账号：注册、换设备载入、换账号不串、重置、后台 | `node tests/online/accounts.mjs 截图目录` | 30 秒 |
+| 代码缓存：不重复下载、更新后换新、装不上时照常 | `node tests/online/cache.mjs` | 25 秒 |
+| 设置界面（`desktop` `phone` `portrait`） | `node tests/visual/settings.mjs phone 截图目录` | 15 秒 |
+| 六套皮肤的按钮：点得到、不重叠、够大 | `node tests/visual/buttons.mjs on phone 截图目录` | 20 秒 |
+| 手机流程：竖屏登录、横过来、进大厅、开房 | `node tests/visual/mobile.mjs 截图目录` | 20 秒 |
+| 慢网络下的打开速度 | `node tests/load/pageload.mjs 发布目录 --webp D:\claude-work\webp` | 1 分钟 |
 | 起始页与安全模式 | `node tests/online/startpage.mjs` | 20 秒 |
 | 上线检查：入口规则，真实浏览器进游戏、连大厅 | `node tests/deploy/smoke.mjs 网址 联机路径` | 1 分钟 |
 | 部署与回滚演练（只能在一次性的 Linux 上，GitHub 自动运行） | `tests/deploy/drill.sh` | 几分钟 |

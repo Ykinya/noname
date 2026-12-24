@@ -5,11 +5,27 @@ import http from "node:http";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { promisify } from "node:util";
+import zlib from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { createAccounts } from "../../online/accounts.ts";
 import { createAccountsHttp } from "../../online/accounts-http.ts";
 import { createContentHash } from "../../online/content-hash.mjs";
-import { createEngineOverlay } from "../../online/engine-patches.mjs";
+import { checkPack } from "../../online/pack.mjs";
+import { browserModule, createEngineOverlay } from "../../online/engine-patches.mjs";
+
+/** 由文件服务发送的代码自己压缩：比入口现场压缩小得多，每个版本只压一次 */
+const brotli = promisify(zlib.brotliCompress);
+
+/** 内容版本：任何一个文件的大小或时间变了就不同。浏览器按它缓存代码（online/sw.ts） */
+async function contentVersion(roots, extra) {
+	const hash = createHash("sha256").update(extra);
+	for (const root of new Set(roots)) {
+		const names = (await fs.promises.readdir(root, { recursive: true, withFileTypes: true }).catch(() => [])).filter(e => e.isFile() && !e.name.endsWith(".br")).map(e => path.join(e.parentPath, e.name)).sort();
+		for (let i = 0; i < names.length; i += 200) for (const [n, s] of (await Promise.all(names.slice(i, i + 200).map(name => fs.promises.stat(name).catch(() => null)))).entries()) if (s) hash.update(`${path.relative(root, names[i + n])} ${s.size} ${Math.round(s.mtimeMs)}\n`);
+	}
+	return hash.digest("base64url").slice(0, 16);
+}
 
 const list = value => (value ?? "").split(",").map(s => s.trim()).filter(Boolean);
 
@@ -17,7 +33,7 @@ const list = value => (value ?? "").split(",").map(s => s.trim()).filter(Boolean
  * mediaRoot：图片、音频与代码分开存放时，代码目录里找不到的文件再到这里找。
  * accounts：账号库（online/accounts.ts）。不给就没有账号功能，和以前一样；gatewayStatus 取网关的运行情况，显示在后台
  */
-export function createFilesServer({ root, mediaRoot = root, extensions = [], lobbyPath = "/lobby", warm = false, accounts, gatewayStatus }) {
+export function createFilesServer({ root, mediaRoot = root, extensions = [], lobbyPath = "/lobby", warm = false, accounts, gatewayStatus, version: testVersion, pack: packPath = path.join(import.meta.dirname, "../../pack") }) {
 	root = path.resolve(root);
 	mediaRoot = path.resolve(mediaRoot);
 	const overlay = createEngineOverlay(root), contentHash = createContentHash(root);
@@ -59,6 +75,18 @@ export function createFilesServer({ root, mediaRoot = root, extensions = [], lob
 	const defaults = {};
 	const decade = path.join(root, "extension/十周年UI/info.json");
 	if (extensions.includes("十周年UI") && fs.existsSync(decade)) Object.assign(defaults, { layout: "nova", extension_十周年UI_welcomeVersion: JSON.parse(fs.readFileSync(decade, "utf8")).version });
+	const own = path.join(import.meta.dirname, "../../online");
+	const version = testVersion ?? contentVersion([root, mediaRoot], fs.readdirSync(own, { recursive: true, withFileTypes: true }).filter(e => e.isFile() && !/node_modules|[\\/]test$/.test(e.parentPath)).map(e => fs.readFileSync(path.join(e.parentPath, e.name))).reduce((hash, data) => hash.update(data), createHash("sha256")).digest("hex"));
+	const pack = checkPack(packPath, root, overlay);
+	const worker = browserModule("sw.ts");
+	const compressed = new Map();
+	const compress = (text, etag) => {
+		if (!compressed.has(etag)) {
+			if (compressed.size > 60) compressed.clear();
+			compressed.set(etag, brotli(text, { params: { [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT, [zlib.constants.BROTLI_PARAM_QUALITY]: 10 } }));
+		}
+		return compressed.get(etag);
+	};
 	const options = JSON.stringify({ extensions, lobbyPath, accounts: !!accounts, defaults }).replaceAll("<", "\\u003c");
 	const pages = path.join(import.meta.dirname, "../../online/pages");
 	const startPage = fs.readFileSync(path.join(pages, "start.html"), "utf8").replace("{{options}}", () => options);
@@ -86,15 +114,24 @@ export function createFilesServer({ root, mediaRoot = root, extensions = [], lob
 				const headers = { "Cache-Control": "no-cache", ETag: etag };
 				// 入口压缩后可能把标记改成弱标记或加后缀，所以用包含判断
 				if (req.headers["if-none-match"]?.includes(etag.slice(1, -1))) return send(304, undefined, headers);
+				if (/\bbr\b/.test(req.headers["accept-encoding"] ?? "") && script.length > 600) return send(200, await compress(script, etag), { ...headers, "Content-Encoding": "br", Vary: "Accept-Encoding", "Content-Type": "text/javascript; charset=utf-8" });
 				return send(200, script, { ...headers, "Content-Type": "text/javascript; charset=utf-8" });
 			}
 			// 样式和图案：登录页也要用，所以不登录也能取
-			const asset = /^\/online\/((?:theme|settings|buttons|mobile)\.css|art\/[\w-]+\.svg)$/.exec(url.pathname);
+			const asset = /^\/online\/((?:theme|settings|buttons|mobile)\.css|common-media\.json|art\/[\w-]+\.svg)$/.exec(url.pathname);
 			if (asset) {
 				const file = path.join(pages, asset[1]);
 				if (!fs.existsSync(file)) return send(404);
-				return send(200, fs.readFileSync(file), { "Content-Type": file.endsWith(".svg") ? "image/svg+xml" : "text/css; charset=utf-8", "Cache-Control": file.endsWith(".svg") ? "public, max-age=86400" : "no-cache" });
+				return send(200, fs.readFileSync(file), { "Content-Type": { ".svg": "image/svg+xml", ".css": "text/css; charset=utf-8", ".json": "application/json" }[path.extname(file)], "Cache-Control": file.endsWith(".svg") ? "public, max-age=86400" : "no-cache" });
 			}
+			if (url.pathname === "/online/version") return send(200, typeof version === "function" ? version() : await version, { "Content-Type": "text/plain" });
+			// 只发压缩过的：支持 Service Worker 的浏览器都认 Brotli
+			if (url.pathname === "/online/pack") {
+				if (!pack || !/\bbr\b/.test(req.headers["accept-encoding"] ?? "")) return send(404);
+				res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Content-Encoding": "br", "Content-Length": fs.statSync(pack).size, "Cache-Control": "no-store" });
+				return void fs.createReadStream(pack).on("error", () => res.destroy()).pipe(res);
+			}
+			if (url.pathname === "/online/sw.js") return send(200, worker, { "Content-Type": "text/javascript; charset=utf-8", "Service-Worker-Allowed": "/" });
 			if (url.pathname === "/start") return send(200, startPage, { "Content-Type": "text/html; charset=utf-8" });
 			if (url.pathname === "/healthz") {
 				const ok = fs.existsSync(path.join(root, "noname.js"));
@@ -106,6 +143,11 @@ export function createFilesServer({ root, mediaRoot = root, extensions = [], lob
 			res.end();
 		}
 	});
+	// 大文件提前压好，不让第一位玩家等
+	if (warm) for (const name of overlay.names) {
+		const script = overlay(name);
+		if (script && script.length > 600) compress(script, `"${createHash("sha1").update(script).digest("base64url")}"`).catch(() => {});
+	}
 	/** 这个网址是否由本服务打补丁后发送 */
 	server.handles = pathname => overlay(pathname) !== null;
 	return server;

@@ -202,7 +202,7 @@ export const optionalPatches = {
 		[`  menuxpages = menux.pages.slice(0);
   let startButton = ui.create.startMenu(connectMenu);`, `  menuxpages = menux.pages.slice(0);
   let startButton = ui.create.startMenu(connectMenu);
-  dressMenu({ lib, game, ui }, cacheMenuContainer, menux.menu, menux.pages, startButton, !!connectMenu);`],
+  dressMenu({ lib, game, ui, _status }, cacheMenuContainer, menux.menu, menux.pages, startButton, !!connectMenu);`],
 		// 下拉框不超出屏幕
 		[`  node.style.top = idealtop + "px";
   node.style.left = left + "px";`, `  node.style.top = Math.max(10, Math.min(idealtop, popupContainer.offsetHeight - height - 10)) + "px";
@@ -256,7 +256,7 @@ export function applyPatch(file, source) {
 	return text;
 }
 
-const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts", "/online/settings.js": "settings.ts", "/online/mobile.js": "mobile.ts" };
+const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts", "/online/settings.js": "settings.ts", "/online/mobile.js": "mobile.ts", "/online/warm.js": "warm.ts" };
 
 /** 所有由文件服务现场生成的网址。入口（Caddy、Nginx）必须把它们转给文件服务，不能直接发原文件 */
 export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)];
@@ -304,5 +304,6 @@ export function createEngineOverlay(root, warn = console.error) {
 	const handled = new Set(patchedPaths);
 	const overlay = pathname => (handled.has(pathname) ? (load().files.get(pathname) ?? null) : null);
 	overlay.status = () => load().patched;
+	overlay.names = patchedPaths;
 	return overlay;
 }
