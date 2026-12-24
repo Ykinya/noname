@@ -65,6 +65,10 @@ await check("代码缓存：版本号和缓存程序", async () => {
 		const version = await (await get("/online/version")).text(), worker = await get("/online/sw.js?v=x");
 		return /^[\w-]{16}$/.test(version) && worker.headers.get("service-worker-allowed") === "/";
 	});
+await check("启动包可用", async () => {
+		const response = await get("/online/pack", { "Accept-Encoding": "br" }), [first, ...rest] = (await response.text()).trimEnd().split("\n");
+		return response.status === 200 && JSON.parse(first).files === rest.length && rest.length > 400;
+	});
 await check("Service Worker 已关闭", async () => same((await get("/service-worker.js")).status, 404));
 if (SMOKE_JPG) {
 	await check("支持 WebP 的浏览器得到 WebP", async () => same((await get(SMOKE_JPG, { Accept: "image/webp,*/*" })).headers.get("content-type"), "image/webp"));

@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import zlib from "node:zlib";
+import { modules } from "./engine-patches.mjs";
 
 const TYPES = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8", ".atlas": "text/plain; charset=utf-8", ".skel": "application/octet-stream" };
 const pages = path.join(import.meta.dirname, "pages");
@@ -22,7 +23,11 @@ export function contentOf(url, root, overlay) {
 }
 const digest = contents => {
 	const hash = createHash("sha256");
-	for (const [url, data] of contents) hash.update(`${url} ${data.length}\n`).update(data);
+	for (const [url, data] of contents) {
+		// 不同版本的 Node 去掉类型后，留下的空白不一样，作用相同。打包和运行的机器版本可能不同，所以这几个核对源文件
+		const checked = modules[url] ? fs.readFileSync(path.join(import.meta.dirname, modules[url])) : data;
+		hash.update(`${url} ${checked.length}\n`).update(checked);
+	}
 	return hash.digest("hex");
 };
 const collect = (urls, root, overlay) => urls.map(url => [url, contentOf(url, root, overlay)]).filter(([, data]) => data);
