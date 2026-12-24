@@ -73,6 +73,8 @@ export function createAccounts(file: string, { now = Date.now } = {}) {
 		CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 		CREATE TABLE IF NOT EXISTS profiles (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (user_id, key)) WITHOUT ROWID;
 		CREATE TABLE IF NOT EXISTS invites (code TEXT PRIMARY KEY, uses_left INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+		CREATE TABLE IF NOT EXISTS friends (a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, accepted INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, PRIMARY KEY (a, b));
+		CREATE INDEX IF NOT EXISTS friends_b ON friends(b);
 		CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 	`);
 	const sql = (text: string) => db.prepare(text);
@@ -246,6 +248,53 @@ export function createAccounts(file: string, { now = Date.now } = {}) {
 		saveProfile(userId, { connect_nickname: name.slice(0, 12), image_background: settings().defaultBackground || "default" });
 	}
 
+	// ── 好友：a 向 b 申请，b 同意后 accepted 为 1 ──
+	const MAX_FRIENDS = 200, MAX_REQUESTS = 30;
+	const publicProfile = (id: number) => {
+		const row = q.byId.get(id) as any, value = (key: string) => {
+			const saved = sql("SELECT value FROM profiles WHERE user_id = ? AND key = ?").get(id, key) as any;
+			return saved ? JSON.parse(saved.value) : undefined;
+		};
+		const nickname = value("connect_nickname"), avatar = value("connect_avatar");
+		return { id, name: row.name as string, nickname: typeof nickname === "string" && nickname ? nickname.slice(0, 12) : (row.name as string), avatar: typeof avatar === "string" ? avatar.slice(0, 100) : "caocao" };
+	};
+	function friends(userId: number) {
+		const rows = sql("SELECT f.a, f.b, f.accepted FROM friends f JOIN users u ON u.id = CASE WHEN f.a = ? THEN f.b ELSE f.a END WHERE (f.a = ? OR f.b = ?) AND u.disabled = 0 ORDER BY f.created_at").all(userId, userId, userId) as any[];
+		const pick = (test: (r: any) => boolean) => rows.filter(test).map(r => publicProfile(r.a === userId ? r.b : r.a));
+		return { friends: pick(r => r.accepted), incoming: pick(r => !r.accepted && r.b === userId), outgoing: pick(r => !r.accepted && r.a === userId) };
+	}
+	const link = (x: number, y: number) => sql("SELECT * FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)").get(x, y, y, x) as any;
+	const areFriends = (x: number, y: number): boolean => !!link(x, y)?.accepted;
+	/** 返回对方的编号 */
+	function addFriend(userId: number, name: unknown): number {
+		const key = `#friend:${userId}`;
+		throttle(key);
+		const other = q.byName.get(cleanName(name).toLowerCase()) as any;
+		if (!other || other.disabled) {
+			// 防止有人拿它一个个试出有哪些账号
+			fail(key, 10);
+			throw new AccountError("没有这个账号，请核对账号名（不是昵称）", 404);
+		}
+		if (other.id === userId) throw new AccountError("不能加自己");
+		const existing = link(userId, other.id);
+		if (existing?.accepted) throw new AccountError("你们已经是好友了", 409);
+		if (existing?.a === userId) throw new AccountError("已经申请过了，等对方同意", 409);
+		// 对方先申请过：直接成为好友
+		if (existing) return acceptFriend(userId, other.id), other.id;
+		const mine = friends(userId);
+		if (mine.friends.length >= MAX_FRIENDS) throw new AccountError("好友太多了", 409);
+		if (mine.outgoing.length >= MAX_REQUESTS) throw new AccountError("还有很多申请没有回应，先等一等", 409);
+		if (friends(other.id).incoming.length >= MAX_REQUESTS * 3) throw new AccountError("对方的申请太多了，请稍后再试", 409);
+		sql("INSERT INTO friends VALUES (?, ?, 0, ?)").run(userId, other.id, now());
+		return other.id;
+	}
+	function acceptFriend(userId: number, from: number) {
+		if (friends(userId).friends.length >= MAX_FRIENDS) throw new AccountError("好友太多了", 409);
+		if (!sql("UPDATE friends SET accepted = 1 WHERE a = ? AND b = ? AND accepted = 0").run(from, userId).changes) throw new AccountError("这个申请已经不在了", 404);
+	}
+	/** 删除好友、拒绝申请、撤回申请都是它 */
+	const removeFriend = (userId: number, other: number) => void sql("DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)").run(userId, other, other, userId);
+
 	// ── 后台 ──
 	function settings(): Settings {
 		const result: any = { ...DEFAULT_SETTINGS };
@@ -300,7 +349,7 @@ export function createAccounts(file: string, { now = Date.now } = {}) {
 		logout: (token: string) => void q.dropSession.run(hashToken(token)),
 		/** 联机身份：同一账号在任何设备上都一样，别人推不出来 */
 		onlineKey: (userId: number) => createHmac("sha256", secret!).update(`online:${userId}`).digest("base64url"),
-		profile, saveProfile, resetProfile, settings, saveSettings, users, updateUser, deleteUser, invites, createInvite, deleteInvite,
+		profile, saveProfile, resetProfile, publicProfile, friends, areFriends, addFriend, acceptFriend, removeFriend, settings, saveSettings, users, updateUser, deleteUser, invites, createInvite, deleteInvite,
 		findUser: (name: string) => {
 			const row = q.byName.get(cleanName(name).toLowerCase());
 			return row ? publicUser(row) : null;

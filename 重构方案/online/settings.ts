@@ -4,12 +4,16 @@
  */
 import { ACCOUNT_FLAG } from "./account-keys.ts";
 import "./mobile.ts";
+import { chooseAvatar, useEngine } from "./gallery.ts";
+import { enlargePictures, joinSections, scrollTo } from "./sections.ts";
+import { arrangeTable } from "./table.ts";
 import { warmUp } from "./warm.ts";
 
 interface Engine {
 	lib: any;
 	game: any;
 	ui: any;
+	get: any;
 	_status: any;
 }
 interface Row {
@@ -23,7 +27,9 @@ interface Row {
 const ACCOUNT_TAB = "账号";
 const GEAR = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 2.8h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.7.5v3.4l-2.7.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.7h-3.4l-.5-2.7-1.7-.7-2.3 1.6L3.4 19.400l1.600-2.300-.7-1.700-2.700-.5v-3.400l2.700-.5.7-1.700L3.400 7l2.400-2.400 2.300 1.600 1.700-.7z"/><circle cx="12" cy="13" r="3.300"/></svg>`;
 
-for (const name of ["theme", "buttons", "settings", "mobile"]) {
+// 暗色扩展（Dark Reader 等）会把本来就是深色的界面再改一遍：背景变黑、按钮变白。这是它约定的“不要改这个网页”的标记
+if (!document.querySelector('meta[name="darkreader-lock"]')) document.head.append(Object.assign(document.createElement("meta"), { name: "darkreader-lock" }));
+for (const name of ["theme", "buttons", "settings", "mobile", "table", "gallery"]) {
 	const link = document.createElement("link");
 	link.rel = "stylesheet";
 	link.href = `/online/${name}.css`;
@@ -45,7 +51,7 @@ const plain = (html: unknown) => {
 export const settingsTabs = (tabs: string[]): string[] => (localStorage.getItem(ACCOUNT_FLAG) ? [...tabs, ACCOUNT_TAB] : tabs);
 
 /** 引擎建好菜单后调用。connect：这是联机开房时的“房间设置” */
-export function dressMenu({ lib, game, ui, _status }: Engine, container: HTMLElement, menu: HTMLElement, pages: HTMLElement[], startButton: HTMLElement, connect: boolean): void {
+export function dressMenu({ lib, game, ui, get, _status }: Engine, container: HTMLElement, menu: HTMLElement, pages: HTMLElement[], startButton: HTMLElement, connect: boolean): void {
 	// 引擎的按钮在触屏模式下只认触摸。不冒泡：引擎在整个页面上的触摸处理需要真实的触点
 	const press = (node: HTMLElement) => node.dispatchEvent(lib.config.touchscreen ? new Event("touchend") : new MouseEvent("click"));
 	const openTab: (tab: string) => void = ui.click.menuTab;
@@ -53,6 +59,36 @@ export function dressMenu({ lib, game, ui, _status }: Engine, container: HTMLEle
 		if (!container.classList.contains("hidden")) connect ? ui.click.connectMenu() : ui.click.configMenu();
 	};
 	container.classList.add("ng-full");
+	useEngine({ lib, game, ui, get, _status });
+	// 各页的内容这时还没建完，等这一轮建完再重新排
+	const jumps: ((nav: HTMLElement) => void)[] = [];
+	setTimeout(() => {
+		if (!connect) {
+			jumps[0] = joinSections(pages[0], { action: { label: nav => (nav.mode === lib.config.mode ? "重新开始" : "开始"), run: () => press(startButton) } });
+			jumps[1] = joinSections(pages[1]);
+			jumps[4] = joinSections(pages[4], { apart: nav => nav.mode === "create" || nav.mode === "get" });
+			container.classList.add("ng-joined");
+		}
+		enlargePictures(pages[connect ? 1 : 2], "character");
+		enlargePictures(pages[connect ? 2 : 3], "card");
+	}, 0);
+	// 联机头像：直接打开全部武将来选，不用打字
+	const isAvatar = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.<any>(".config")?._link?.config?._name === "connect_avatar";
+	for (const type of ["pointerdown", "mousedown", "touchstart", "focusin"]) menu.addEventListener(type, event => isAvatar(event.target) && (event.stopPropagation(), type !== "touchstart" && event.preventDefault()), true);
+	for (const type of ["click", "touchend"])
+		menu.addEventListener(
+			type,
+			event => {
+				if (!isAvatar(event.target)) return;
+				event.stopPropagation();
+				event.preventDefault();
+				chooseAvatar();
+			},
+			true
+		);
+	document.addEventListener("noname-profile", () => {
+		for (const node of menu.querySelectorAll<any>(".config")) if (node._link?.config?._name === "connect_avatar") node.lastElementChild.textContent = plain(lib.translate[lib.config.connect_avatar]);
+	});
 
 	const title = element("h1", { className: "ng-title ng-settings-title", textContent: connect ? "房间设置" : "设置" });
 	const closeButton = element("button", { type: "button", className: "ng-btn small ng-settings-close", textContent: "关闭", onclick: close });
@@ -83,7 +119,9 @@ export function dressMenu({ lib, game, ui, _status }: Engine, container: HTMLEle
 	const jump = ({ tab, nav, node }: Row) => {
 		found.hidden = true;
 		openTab(tab);
-		if (!nav.classList.contains("active")) press(nav);
+		const join = jumps[pages.findIndex(page => page.contains(nav))];
+		if (join) join(nav);
+		else if (!nav.classList.contains("active")) press(nav);
 		const page = node.parentElement as any;
 		if (node.classList.contains("auto-hide") && !page.classList.contains("expanded")) page.morenodes?._onclick.call(page.morenodes, "expand");
 		// 收在“自动发动”“双将禁配”里的：展开它所在的那一组
@@ -94,7 +132,7 @@ export function dressMenu({ lib, game, ui, _status }: Engine, container: HTMLEle
 		}
 		for (const old of menu.querySelectorAll(".ng-found")) old.classList.remove("ng-found");
 		node.classList.add("ng-found");
-		node.scrollIntoView({ block: "center" });
+		scrollTo(node, "center");
 	};
 	const refresh = () => {
 		const words = search.value.trim().toLowerCase();
@@ -120,6 +158,7 @@ export function dressMenu({ lib, game, ui, _status }: Engine, container: HTMLEle
 	});
 	if (connect) return;
 	// 菜单建好说明游戏已经载入完，可以趁大厅里空闲预取素材。牌局进行中不抢带宽
+	arrangeTable({ game, ui, _status });
 	warmUp(() => !!_status.gameStarted && !_status.over);
 
 	// ── 右上角的按钮 ──
@@ -131,16 +170,13 @@ export function dressMenu({ lib, game, ui, _status }: Engine, container: HTMLEle
 	ui.window.classList.add("ng-has-settings");
 
 	const tab = [...menu.querySelectorAll<HTMLElement>(".menu-tab > div")].findIndex(node => node.textContent === ACCOUNT_TAB);
-	if (tab >= 0) accountPage(pages[tab], { game, lib, close, findAvatar: () => (rows ??= collect()).find(row => row.name === "联机头像"), jump });
+	if (tab >= 0) accountPage(pages[tab], { game, lib });
 }
 
 // ── 账号页 ──
 interface AccountTools {
 	game: any;
 	lib: any;
-	close: () => void;
-	findAvatar: () => Row | undefined;
-	jump: (row: Row) => void;
 }
 async function request(path: string, body?: unknown): Promise<any> {
 	const response = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Noname": "1" }, body: JSON.stringify(body) }).catch(() => null);
@@ -150,7 +186,7 @@ async function request(path: string, body?: unknown): Promise<any> {
 	return data;
 }
 
-function accountPage(page: HTMLElement, { game, lib, findAvatar, jump }: AccountTools): void {
+function accountPage(page: HTMLElement, { game, lib }: AccountTools): void {
 	page.classList.add("ng-account");
 	const field = (text: string, props: Partial<HTMLInputElement>) => {
 		const input = element("input", props);
@@ -162,10 +198,7 @@ function accountPage(page: HTMLElement, { game, lib, findAvatar, jump }: Account
 	const who = element("p", { className: "ng-account-name", textContent: "正在读取……" }), links = element("div", { className: "ng-actions" });
 	const nickname = field("昵称（联机时别人看到的名字）", { value: lib.config.connect_nickname ?? "", maxLength: 12 }), nameNote = element("div", { className: "ng-error" });
 	const nameForm = element("form", { className: "ng-panel" }, element("h2", { className: "ng-title", textContent: "玩家信息" }), nickname.node, nameNote);
-	const avatar = element("button", { type: "button", className: "ng-btn small", textContent: "换头像", onclick: () => {
-		const row = findAvatar();
-		if (row) jump(row);
-	} });
+	const avatar = element("button", { type: "button", className: "ng-btn small", textContent: "换头像", onclick: chooseAvatar });
 	nameForm.append(element("div", { className: "ng-actions" }, avatar, element("button", { className: "ng-btn small primary", textContent: "保存昵称" })));
 	nameForm.onsubmit = event => {
 		event.preventDefault();
@@ -174,6 +207,7 @@ function accountPage(page: HTMLElement, { game, lib, findAvatar, jump }: Account
 		game.saveConfig("connect_nickname", name);
 		game.saveConfig("connect_nickname", name, "connect");
 		if (game.onlinehall) game.send("server", "changeAvatar", name, lib.config.connect_avatar);
+		document.dispatchEvent(new CustomEvent("noname-profile"));
 		say(nameNote, "已保存", true);
 	};
 

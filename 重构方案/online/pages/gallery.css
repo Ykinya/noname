@@ -1,0 +1,372 @@
+/* 图鉴、选头像，以及设置里“武将”“卡牌”两页的大图 */
+
+#noname-gallery {
+	position: fixed;
+	inset: 0;
+	z-index: 200;
+	display: grid;
+	grid-template: "head head" auto "packs grid" minmax(0, 1fr) / 190px minmax(0, 1fr);
+	box-sizing: border-box;
+	min-height: 0;
+	padding: 0 max(14px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px, env(safe-area-inset-left));
+	text-align: left;
+	user-select: none;
+	-webkit-user-select: none;
+}
+/* 引擎把所有 div 都设成绝对定位 */
+:is(#noname-gallery, .ng-tip, .ng-detail) div {
+	position: relative;
+}
+#noname-gallery > header {
+	grid-area: head;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) minmax(120px, 280px) auto;
+	align-items: center;
+	gap: 14px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--ng-gold-dark);
+}
+#noname-gallery .ng-count {
+	margin: 0;
+	color: var(--ng-muted);
+}
+#noname-gallery .ng-settings-search {
+	box-sizing: border-box;
+	width: 100%;
+	height: 40px;
+	padding: 0 12px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.45);
+	color: var(--ng-paper);
+	font: 16px var(--ng-text);
+	user-select: text;
+	-webkit-user-select: text;
+}
+.ng-packs {
+	grid-area: packs;
+	overflow: hidden auto;
+	padding: 10px 10px 20px 0;
+	border-right: 1px solid rgba(125, 90, 43, 0.55);
+	scrollbar-width: thin;
+	scrollbar-color: var(--ng-gold-dark) transparent;
+}
+.ng-packs button {
+	display: block;
+	width: 100%;
+	min-height: 42px;
+	padding: 6px 12px;
+	overflow: hidden;
+	border: 0;
+	border-left: 3px solid transparent;
+	background: none;
+	color: var(--ng-muted);
+	font: 18px var(--ng-font);
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.ng-packs button:hover {
+	background: rgba(211, 173, 104, 0.12);
+	color: var(--ng-paper);
+}
+.ng-packs button[aria-pressed="true"] {
+	border-left-color: var(--ng-gold);
+	background: linear-gradient(90deg, var(--ng-red), rgba(156, 47, 32, 0.15));
+	color: var(--ng-gold-light);
+}
+.ng-grid {
+	grid-area: grid;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+	grid-auto-rows: max-content;
+	align-content: start;
+	gap: 16px;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	padding: 16px 6px 30px 16px;
+	scrollbar-width: thin;
+	scrollbar-color: var(--ng-gold-dark) transparent;
+}
+.ng-none {
+	grid-column: 1 / -1;
+	color: var(--ng-muted);
+}
+.ng-card {
+	position: relative;
+	display: block;
+	padding: 0 0 8px;
+	overflow: hidden;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 5px;
+	background: linear-gradient(180deg, #33210f, #1a110a);
+	color: var(--ng-paper);
+	font: 14px/1.5 var(--ng-text);
+	text-align: left;
+	cursor: pointer;
+	content-visibility: auto;
+	contain-intrinsic-size: 180px 340px;
+}
+.ng-card:is(:hover, :focus-visible) {
+	border-color: var(--ng-gold-light);
+	outline: none;
+	box-shadow: 0 0 0 2px rgba(211, 173, 104, 0.45), 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+.ng-card.selected {
+	border-color: var(--ng-red);
+	box-shadow: 0 0 0 3px var(--ng-red);
+}
+.ng-card > img {
+	display: block;
+	width: 100%;
+	aspect-ratio: 5 / 6;
+	background: #120b06;
+	object-fit: cover;
+	object-position: 50% 12%;
+}
+.ng-card.is-card > img {
+	aspect-ratio: 1;
+	object-fit: contain;
+}
+.ng-card-name {
+	display: block;
+	padding: 7px 10px 0;
+	overflow: hidden;
+	color: var(--ng-gold-light);
+	font: 21px/1.2 var(--ng-font);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ng-card small {
+	display: block;
+	padding: 1px 10px 0;
+	color: var(--ng-muted);
+}
+.ng-summary p {
+	margin: 0;
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+.ng-summary {
+	display: grid;
+	gap: 4px;
+	max-height: 112px;
+	margin: 6px 10px 0;
+	overflow: hidden;
+	color: #d9c8a4;
+	font: 13px/1.45 var(--ng-text);
+	mask-image: linear-gradient(#000 82%, transparent);
+}
+.ng-summary p:only-child {
+	-webkit-line-clamp: 5;
+}
+.ng-summary b {
+	margin-right: 5px;
+	color: #f1c85f;
+	font-weight: 600;
+}
+.ng-summary b.active {
+	padding: 0 5px;
+	border-radius: 3px;
+	background: #6f7d5d;
+	color: #ffe9a8;
+}
+
+/* 全文提示 */
+.ng-tip {
+	position: fixed;
+	z-index: 300;
+	box-sizing: border-box;
+	width: 380px;
+	max-width: calc(100vw - 16px);
+	max-height: calc(100vh - 16px);
+	padding: 14px 16px;
+	overflow: hidden;
+	border: 1px solid var(--ng-gold);
+	border-radius: 5px;
+	background: rgba(23, 15, 10, 0.97);
+	box-shadow: 0 12px 40px #000;
+	color: var(--ng-paper);
+	font: 15px/1.6 var(--ng-text);
+	text-align: left;
+	pointer-events: none;
+}
+.ng-tip h3 {
+	margin: 0 0 6px;
+	color: var(--ng-gold-light);
+	font: 22px var(--ng-font);
+}
+:is(.ng-tip, .ng-detail-text) p {
+	margin: 0 0 8px;
+}
+:is(.ng-tip, .ng-detail-text) p b {
+	margin-right: 6px;
+	color: #f1c85f;
+}
+:is(.ng-tip, .ng-detail-text) p i {
+	margin-right: 8px;
+	padding: 1px 6px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 3px;
+	color: var(--ng-muted);
+	font-size: 12px;
+	font-style: normal;
+}
+
+/* 点开看大图 */
+.ng-detail {
+	display: grid;
+	grid-template: "art text" minmax(0, 1fr) "act act" auto / minmax(200px, 340px) minmax(0, 1fr);
+	gap: 18px;
+	width: min(960px, calc(100vw - 32px));
+	max-width: none;
+	max-height: calc(100vh - 32px);
+	padding: 20px;
+}
+.ng-detail::backdrop {
+	background: rgba(0, 0, 0, 0.72);
+}
+.ng-detail > img {
+	grid-area: art;
+	width: 100%;
+	max-height: calc(100vh - 140px);
+	border: 1px solid var(--ng-gold-dark);
+	object-fit: contain;
+}
+.ng-detail-text {
+	grid-area: text;
+	min-height: 0;
+	max-height: calc(100vh - 140px);
+	overflow: hidden auto;
+	font: 17px/1.75 var(--ng-text);
+	user-select: text;
+	-webkit-user-select: text;
+}
+.ng-detail-note {
+	color: var(--ng-muted);
+}
+.ng-detail > .ng-actions {
+	grid-area: act;
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+}
+
+@media (max-height: 480px) {
+	#noname-gallery {
+		grid-template-columns: 140px minmax(0, 1fr);
+	}
+	#noname-gallery > header {
+		padding: 6px 0;
+	}
+	.ng-grid {
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		gap: 12px;
+	}
+	.ng-detail {
+		grid-template-columns: 200px minmax(0, 1fr);
+		padding: 14px;
+	}
+}
+@media (orientation: portrait) and (pointer: coarse) {
+	/* 游戏页在手机上按 980 宽排版再缩小，竖屏时放大回来 */
+	#noname-gallery {
+		zoom: 2.2;
+		grid-template: "head" auto "packs" auto "grid" minmax(0, 1fr) / minmax(0, 1fr);
+	}
+	#noname-gallery > header {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+	}
+	#noname-gallery .ng-count {
+		display: none;
+	}
+	.ng-packs {
+		display: flex;
+		overflow: auto hidden;
+		padding: 0;
+		border: 0;
+	}
+	.ng-packs button {
+		flex: none;
+		width: auto;
+		border-left: 0;
+		border-bottom: 3px solid transparent;
+	}
+	.ng-grid {
+		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+		padding-left: 0;
+	}
+	.ng-detail {
+		grid-template: "art" auto "text" minmax(0, 1fr) "act" auto / minmax(0, 1fr);
+		overflow: auto;
+	}
+	.ng-detail > img {
+		max-height: 34vh;
+	}
+}
+
+/* ── 设置里的“武将”“卡牌”页：图放大，下面带技能 ── */
+#window .ng-full .right.pane > div.menu-buttons.ng-rich {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+	gap: 16px;
+}
+#window .ng-full .right.pane > div.menu-buttons.ng-rich > :not(.ng-entry) {
+	grid-column: 1 / -1;
+}
+#window .ng-full .ng-entry {
+	grid-column: auto !important;
+	position: relative;
+	display: block;
+	overflow: hidden;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 5px;
+	background: linear-gradient(180deg, #33210f, #1a110a);
+	content-visibility: auto;
+	contain-intrinsic-size: 170px 330px;
+}
+#window .ng-full .ng-entry:hover {
+	border-color: var(--ng-gold-light);
+}
+#window .ng-full .ng-entry > .button {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 212px;
+	margin: 0;
+	border-radius: 0;
+	background-size: cover;
+	background-position: 50% 12%;
+	box-shadow: none;
+}
+#window .ng-full .ng-entry > .button.card {
+	height: auto;
+	aspect-ratio: 1;
+	background-position: center;
+	background-size: contain;
+}
+#window .ng-full .ng-entry > .button.card > .image {
+	background-size: contain;
+}
+#window .ng-full .ng-entry > .ng-summary {
+	position: relative;
+	margin-bottom: 10px;
+}
+
+/* 点开武将后的说明窗口 */
+#window .menubg.charactercard {
+	border: 1px solid var(--ng-gold);
+	border-radius: 6px;
+	background: radial-gradient(120% 80% at 50% 0, rgba(120, 74, 34, 0.35), transparent 60%), linear-gradient(180deg, var(--ng-lacquer-2), var(--ng-ink));
+	box-shadow: 0 16px 60px #000;
+	color: var(--ng-paper);
+	scale: 1.28;
+}
+@media (max-height: 480px) {
+	#window .menubg.charactercard {
+		scale: 1;
+	}
+}

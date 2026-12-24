@@ -19,6 +19,7 @@
 	width: auto;
 	min-width: 104px !important;
 	height: 46px !important;
+	min-height: 0 !important;
 	max-height: none !important;
 	margin: 0 5px !important;
 	padding: 0 12px !important;

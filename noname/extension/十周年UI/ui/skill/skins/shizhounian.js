@@ -340,7 +340,7 @@ export function createShizhounianSkillPlugin(lib, game, ui, get, ai, _status, ap
 					if (!item.info || !item.translation) return;
 					if (eSkills?.includes(item.id)) return;
 
-					const targetNode = lib.config.phonelayout ? "trigger" : "enable";
+					const targetNode = "trigger";
 					node = ui.create.div(".skillitem", this.node[targetNode], get.translation(item.name).slice(0, 2));
 					node.dataset.id = item.id;
 

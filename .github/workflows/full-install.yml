@@ -37,17 +37,20 @@ jobs:
           [ ! -e noname.full.zip ]
       - name: 启动
         if: steps.passed.outputs.cache-hit != 'true'
-        run: cd "$RUNNER_TEMP/install" && docker compose up -d --wait --wait-timeout 90
+        run: |
+          cd "$RUNNER_TEMP/install" && docker compose up -d --wait --wait-timeout 90
+          printf 'drill-pass\n' | docker compose exec -T noname admin drill
+          curl -fsS -c "$RUNNER_TEMP/jar" -H 'X-Noname: 1' -d '{"name":"drill","password":"drill-pass"}' http://127.0.0.1:18080/account/login >/dev/null
       - name: 图片、音频、字体都能取到
         if: steps.passed.outputs.cache-hit != 'true'
         run: |
           for file in image/character/caocao.jpg audio/background/music_default.mp3 font/xinwei.woff2; do
-            curl -fsS -o /tmp/file -w "$file %{content_type} %{size_download}\n" "http://127.0.0.1:18080/$file"
+            curl -fsS -b "$RUNNER_TEMP/jar" -o /tmp/file -w "$file %{content_type} %{size_download}\n" "http://127.0.0.1:18080/$file"
             [ "$(stat -c %s /tmp/file)" -gt 1000 ]
           done
       - name: 用真实浏览器检查
         if: steps.passed.outputs.cache-hit != 'true'
-        run: SMOKE_LAN=1 node 重构方案/tests/deploy/smoke.mjs http://127.0.0.1:18080
+        run: SMOKE_LOGIN=drill:drill-pass SMOKE_LAN=1 node 重构方案/tests/deploy/smoke.mjs http://127.0.0.1:18080
       - run: touch .full-install-passed
       - name: 失败时看日志
         if: failure()

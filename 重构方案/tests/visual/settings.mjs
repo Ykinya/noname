@@ -53,6 +53,13 @@ try {
 		await shot(`${i + 1}-${tab}`);
 	}
 	result.标签 = tabs.join("");
+	// 分类接成一页：标题齐全，点左边会滚过去
+	await page.run(`${press} press(ui.menuContainer.querySelectorAll('.menu-tab > div')[0]); await new Promise(r => setTimeout(r, 200)); press([...ui.menuContainer.querySelectorAll('.menu-content .left.pane > .menubutton')].find(n => n.textContent === '斗地主'));`);
+	await sleep(500);
+	result.分类接成一页 = await page.run("const h = [...ui.menuContainer.querySelectorAll('.menu-content .ng-section > header h2')], n = h.find(x => x.textContent === '斗地主').getBoundingClientRect(), c = ui.menuContainer.querySelector('.menu-content').getBoundingClientRect(); return h.length >= 8 && n.top >= c.top - 4 && n.top < c.bottom - 40");
+	await shot("分组滚动");
+	result.武将带技能 = await page.run(`${press} press(ui.menuContainer.querySelectorAll('.menu-tab > div')[2]); await new Promise(r => setTimeout(r, 400)); const e = [...ui.menuContainer.querySelectorAll('.menu-content .ng-entry')]; return e.length > 10 && e.filter(n => n.querySelector('.ng-summary b')).length > e.length * 0.8;`);
+	result.卡牌带效果 = await page.run(`${press} press(ui.menuContainer.querySelectorAll('.menu-tab > div')[3]); await new Promise(r => setTimeout(r, 400)); const e = [...ui.menuContainer.querySelectorAll('.menu-content .ng-entry')]; return e.length > 10 && e.filter(n => n.querySelector('.ng-summary p')?.textContent.length > 6).length > e.length * 0.8;`);
 	result.没有超出屏幕 = overflow.length ? overflow.join("、") : true;
 	// 文字在屏幕上的实际大小：竖屏手机上整页会被缩小
 	result.字够大 = await page.run("const n = ui.menuContainer.querySelector('.menu-tab > div'); return (n.getBoundingClientRect().height / innerWidth) * " + sizes[device].width + " >= 36");
@@ -78,6 +85,21 @@ try {
 	result.改了就生效 = (await page.run("return lib.config.game_speed")) !== before;
 	await page.run("document.querySelectorAll('.popup-container:not(.hidden)').forEach(n => n.click())");
 	await sleep(200);
+
+	// 联机头像：点一下就打开全部武将，搜索、选中、保存
+	await page.run(`const s = document.querySelector('.ng-settings-search'); s.value = '联机头像'; s.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 200)); document.querySelector('.ng-settings-found > button').click();`);
+	await sleep(400);
+	await tap(".config.ng-found > div");
+	await page.until("document.querySelectorAll('#noname-gallery .ng-card').length >= 40", "头像列表", 8000);
+	result.头像总数 = parseInt(await page.run("return document.querySelector('.ng-count').textContent"));
+	await sleep(1200);
+	result.头像够大 = await page.run("return [...document.querySelectorAll('#noname-gallery .ng-card')].slice(0, 5).every(n => n.offsetHeight > 150)");
+	await shot("选头像");
+	await page.run("const s = document.querySelector('#noname-gallery input'); s.value = '赵云'; s.dispatchEvent(new Event('input', { bubbles: true }));");
+	await sleep(500);
+	await page.run("document.querySelector('#noname-gallery .ng-card').click()");
+	await sleep(300);
+	result.选了就保存 = await page.run("return /赵云/.test(lib.translate[lib.config.connect_avatar]) && !document.querySelector('#noname-gallery') && /赵云/.test(document.querySelector('.config.ng-found > div').textContent)");
 
 	// 触屏上点关闭
 	await tap(".ng-settings-close");

@@ -246,6 +246,7 @@ export function createBabySkillPlugin(lib, game, ui, get, ai, _status, app) {
 				const skillName = get.translation(item.name).slice(0, 2);
 				const node = ui.create.div(".skillitem.trigger-skill", this.node.combined, skillName);
 				node.dataset.id = item.id;
+				if (get.is.locked(item.id, game.me)) node.classList.add("locked");
 
 				// 添加悬浮提示
 				skillButtonTooltip.attach(node, item.id, game.me);

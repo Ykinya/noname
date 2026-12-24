@@ -94,3 +94,62 @@ test("资料：只能改自己的；重置后回到新账号的样子", async ()
 	await call("/account/profile", { method: "PATCH", cookie: alice, body: { reset: true } });
 	assert.deepEqual(Object.keys((await call("/account/start", { cookie: alice })).data.profile).sort(), ["connect_nickname", "image_background"]);
 });
+
+/** 打开好友长连接，收集事件 */
+async function events(cookie) {
+	const controller = new AbortController(), got = [], response = await fetch(base + "/account/events", { headers: { cookie }, signal: controller.signal });
+	(async () => {
+		let text = "";
+		try {
+			for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+				text += chunk;
+				for (let i; (i = text.indexOf("\n\n")) >= 0; text = text.slice(i + 2)) {
+					const event = text.slice(0, i).match(/event: (\w+)\ndata: (.*)/);
+					if (event) got.push([event[1], JSON.parse(event[2])]);
+				}
+			}
+		} catch {}
+	})();
+	return { got, close: () => controller.abort(), status: response.status, until: async (test, what) => {
+		for (let i = 0; i < 300; i++, await new Promise(r => setTimeout(r, 20))) {
+			const found = got.find(test);
+			if (found) return found[1];
+		}
+		throw new Error("没等到：" + what);
+	} };
+}
+
+test("好友：申请、同意、在线状态、邀请；不是好友看不到状态也不能邀请", async () => {
+	for (const name of ["friend1", "friend2", "stranger"]) await accounts.createUser(name, "friend-pass");
+	const [one, two, three] = await Promise.all(["friend1", "friend2", "stranger"].map(name => login(name, "friend-pass")));
+	const post = (path, cookie, body) => call("/account/" + path, { cookie, body });
+	assert.equal((await fetch(base + "/account/events")).status, 401);
+	assert.equal((await post("friends", one, { add: "没有这个人" })).status, 404);
+	assert.equal((await post("friends", one, { add: "friend1" })).status, 400);
+	const a = await events(one), b = await events(two);
+	assert.equal((await post("friends", one, { add: "Friend2" })).data.outgoing[0].name, "friend2");
+	const asked = await b.until(([type, data]) => type === "friends" && data.incoming.length, "收到申请");
+	assert.deepEqual([asked.incoming[0].name, asked.incoming[0].online], ["friend1", false], "同意之前看不到在线状态");
+	const id = Object.fromEntries(accounts.users().map(u => [u.name, u.id]));
+	assert.equal((await post("invite", one, { to: id.friend2, room: "123" })).status, 403);
+	assert.equal((await post("friends", three, { accept: id.friend1 })).status, 404, "不能替别人同意");
+	assert.equal((await post("friends", two, { accept: id.friend1 })).data.friends[0].online, true);
+	await a.until(([type, data]) => type === "friends" && data.friends[0]?.online, "对方在线");
+	await post("where", two, { where: "在大厅" });
+	await a.until(([type, data]) => type === "friends" && data.friends[0]?.where === "在大厅", "看到对方在哪");
+	assert.equal((await post("invite", one, { to: id.friend2, room: "123456" })).status, 200);
+	const invite = await b.until(([type]) => type === "invite", "收到邀请");
+	assert.deepEqual([invite.room, invite.from.nickname, Object.keys(invite.from).sort().join()], ["123456", "friend1", "avatar,id,name,nickname"]);
+	assert.equal((await post("invite", one, { to: id.friend2, room: "123456" })).status, 429);
+	assert.equal((await post("invite", one, { to: id.friend2, room: "<script>" })).status, 400);
+	assert.equal((await post("invite", three, { to: id.friend2, room: "1" })).status, 403);
+	// 对方先申请过，再加就直接成为好友；删除后两边都没有
+	await post("friends", three, { add: "friend1" });
+	assert.equal((await post("friends", one, { add: "stranger" })).data.friends.length, 2);
+	await post("friends", one, { remove: id.friend2 });
+	assert.equal(accounts.friends(id.friend2).friends.length, 0);
+	a.close();
+	b.close();
+	accounts.deleteUser(id.stranger);
+	assert.equal(accounts.friends(id.friend1).friends.length, 0, "账号删除后好友关系一起消失");
+});

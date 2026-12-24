@@ -118,7 +118,7 @@ export function createFilesServer({ root, mediaRoot = root, extensions = [], lob
 				return send(200, script, { ...headers, "Content-Type": "text/javascript; charset=utf-8" });
 			}
 			// 样式和图案：登录页也要用，所以不登录也能取
-			const asset = /^\/online\/((?:theme|settings|buttons|mobile)\.css|common-media\.json|art\/[\w-]+\.svg)$/.exec(url.pathname);
+			const asset = /^\/online\/((?:theme|settings|buttons|mobile|table|home|gallery)\.css|common-media\.json|art\/[\w-]+\.svg)$/.exec(url.pathname);
 			if (asset) {
 				const file = path.join(pages, asset[1]);
 				if (!fs.existsSync(file)) return send(404);

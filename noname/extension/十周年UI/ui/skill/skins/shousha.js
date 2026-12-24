@@ -426,6 +426,7 @@ export function createShoushaSkillPlugin(lib, game, ui, get, ai, _status, app) {
 
 					const skillName = get.translation(item.name).slice(0, 2);
 					node = ui.create.div(".skillitem", this.node.trigger, skillName);
+					if (get.is.locked(item.id, game.me)) node.classList.add("locked");
 					this.addSkillLocksAndButtons(node, item.id);
 
 					const remaining = this.getSkillRemainingCount(item.id, game.me);

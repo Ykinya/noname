@@ -66,6 +66,28 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: Ac
 		return user;
 	};
 
+	// ── 在线状态：好友面板开着的长连接。只在内存里，重启就没了 ──
+	const streams = new Map<number, { where: string; open: Set<ServerResponse> }>();
+	const invited = new Map<string, number>();
+	const push = (userId: number, event: string, data: unknown) => {
+		for (const res of streams.get(userId)?.open ?? []) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+	};
+	const friendList = (userId: number) => {
+		const { friends, incoming, outgoing } = accounts.friends(userId);
+		// 只有好友之间看得到在不在线
+		const hide = (list: typeof friends) => list.map(f => ({ ...f, online: false, where: "" }));
+		return { friends: friends.map(f => ({ ...f, online: streams.has(f.id), where: streams.get(f.id)?.where ?? "" })), incoming: hide(incoming), outgoing: hide(outgoing) };
+	};
+	const refresh = (...ids: number[]) => {
+		for (const id of ids) if (streams.has(id)) push(id, "friends", friendList(id));
+	};
+	const tellFriends = (userId: number) => refresh(...accounts.friends(userId).friends.map(f => f.id));
+	// 有的代理会断开长时间没有数据的连接
+	const beat = setInterval(() => {
+		for (const { open } of streams.values()) for (const res of open) res.write(": \n\n");
+	}, 25_000);
+	beat.unref();
+
 	const overview = async () => ({ users: accounts.users(), invites: accounts.invites(), settings: accounts.settings(), defaultLobby: lobbyPath, status: (await status?.().catch(() => null)) ?? null });
 
 	/** 没登录：打开网页就去登录页，其他请求直接拒绝 */
@@ -124,6 +146,50 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: Ac
 			const user = requireUser(req), { changes, reset } = await readBody(req);
 			if (reset === true) accounts.resetProfile(user.id);
 			send(res, 200, { saved: changes ? accounts.saveProfile(user.id, changes) : 0 });
+		},
+		"GET /account/events": (req, res) => {
+			const { id } = requireUser(req), entry = streams.get(id) ?? { where: "在线", open: new Set<ServerResponse>() };
+			// 同一账号开很多页面时，只留最近的几个
+			if (entry.open.size >= 6) [...entry.open][0].end();
+			res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" });
+			const first = !streams.has(id);
+			entry.open.add(res);
+			streams.set(id, entry);
+			res.write(`retry: 3000\nevent: friends\ndata: ${JSON.stringify(friendList(id))}\n\n`);
+			if (first) tellFriends(id);
+			res.on("close", () => {
+				entry.open.delete(res);
+				// 换页面时会断开又连上，等一会儿再当作离线
+				if (!entry.open.size) setTimeout(() => !entry.open.size && streams.get(id) === entry && (streams.delete(id), tellFriends(id)), 4_000).unref();
+			});
+		},
+		"POST /account/where": async (req, res) => {
+			const { id } = requireUser(req), { where } = await readBody(req), entry = streams.get(id);
+			if (entry && typeof where === "string" && entry.where !== where.slice(0, 12)) {
+				entry.where = where.slice(0, 12);
+				tellFriends(id);
+			}
+			send(res, 200, {});
+		},
+		"POST /account/friends": async (req, res) => {
+			const { id } = requireUser(req), { add, accept, remove } = await readBody(req);
+			let other = Number(accept ?? remove);
+			if (add !== undefined) other = accounts.addFriend(id, add);
+			else if (accept !== undefined) accounts.acceptFriend(id, other);
+			else if (remove !== undefined) accounts.removeFriend(id, other);
+			refresh(other);
+			send(res, 200, friendList(id));
+		},
+		"POST /account/invite": async (req, res) => {
+			const { id } = requireUser(req), { to, room } = await readBody(req), other = Number(to), pair = `${id}:${other}`;
+			if (typeof room !== "string" || !/^\d{1,20}$/.test(room)) throw new AccountError("房间号不对");
+			if (!accounts.areFriends(id, other)) throw new AccountError("只能邀请好友", 403);
+			if (!streams.has(other)) throw new AccountError("对方不在线", 409);
+			if (Date.now() - (invited.get(pair) ?? 0) < 5_000) throw new AccountError("刚刚邀请过了，等一会儿再试", 429);
+			if (invited.size > 2000) invited.clear();
+			invited.set(pair, Date.now());
+			push(other, "invite", { from: accounts.publicProfile(id), room });
+			send(res, 200, {});
 		},
 		"POST /account/password": async (req, res) => {
 			const user = requireUser(req), { current, next } = await readBody(req);

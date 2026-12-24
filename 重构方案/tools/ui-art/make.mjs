@@ -21,6 +21,7 @@ const faces = {
 	bronze: ["#7c5530", "#4e3219", "#2e1b0d"],
 	red: ["#cf5239", "#9c2f20", "#57130c"],
 	jade: ["#64a085", "#3a6b54", "#1a382b"],
+	stone: ["#c3ccae", "#93a184", "#5d6a50"],
 	dark: ["#4a3a2c", "#2e2219", "#1a120c"],
 };
 for (const [name, [top, middle, bottom]] of Object.entries(faces))

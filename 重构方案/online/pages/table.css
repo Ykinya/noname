@@ -1,0 +1,552 @@
+/* 牌桌：聊天面板、手牌左上角的按钮、技能栏 */
+
+/* ── 聊天：右侧一条，半透明，能看清字，也看得到后面的牌桌 ── */
+#window > .ng-chat {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 34;
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 34%);
+	gap: 10px;
+	box-sizing: border-box;
+	width: min(360px, 44%);
+	padding: 12px max(14px, env(safe-area-inset-right)) 14px 14px;
+	border-left: 1px solid var(--ng-gold-dark);
+	background: linear-gradient(270deg, rgba(23, 15, 10, 0.86), rgba(23, 15, 10, 0.72));
+	box-shadow: -8px 0 30px rgba(0, 0, 0, 0.45);
+	backdrop-filter: blur(7px);
+	color: var(--ng-paper);
+	font: 16px/1.5 var(--ng-text);
+	text-align: left;
+	transform: translateX(105%);
+	visibility: hidden;
+	transition: transform 0.18s, visibility 0s 0.18s;
+}
+#window > .ng-chat.open {
+	transform: none;
+	visibility: visible;
+	transition: transform 0.18s;
+}
+#window .ng-chat > header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+#window .ng-chat .ng-title {
+	font-size: 24px;
+}
+#window .ng-chat-list {
+	position: relative;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: var(--ng-gold-dark) transparent;
+	user-select: text;
+	-webkit-user-select: text;
+}
+#window .ng-chat-list p {
+	margin: 0 0 9px;
+	overflow-wrap: anywhere;
+	text-shadow: 0 1px 2px #000;
+}
+#window .ng-chat-list b {
+	display: block;
+	color: var(--ng-gold);
+	font-weight: normal;
+	font-size: 14px;
+}
+#window .ng-chat-list b * {
+	position: static;
+}
+#window .ng-chat-list img {
+	max-width: 90px;
+	max-height: 90px;
+}
+#window .ng-chat-empty {
+	color: var(--ng-muted);
+}
+#window .ng-chat-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 8px;
+}
+#window .ng-chat-input {
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: 40px;
+	padding: 6px 10px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.5);
+	color: var(--ng-paper);
+	font: 16px var(--ng-text);
+	user-select: text;
+	-webkit-user-select: text;
+}
+#window .ng-chat-input:focus {
+	border-color: var(--ng-gold-light);
+	outline: none;
+}
+#window .ng-chat-tabs {
+	display: grid;
+	grid-auto-columns: 1fr;
+	grid-auto-flow: column;
+	border-bottom: 1px solid var(--ng-gold-dark);
+}
+#window .ng-chat-tabs button {
+	min-height: 38px;
+	border: 0;
+	background: none;
+	color: var(--ng-muted);
+	font: 18px var(--ng-font);
+	cursor: pointer;
+}
+#window .ng-chat-tabs button[aria-pressed="true"] {
+	color: var(--ng-gold-light);
+	box-shadow: inset 0 -3px var(--ng-red);
+}
+#window .ng-chat-tray {
+	display: flex;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	gap: 6px;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: var(--ng-gold-dark) transparent;
+}
+#window .ng-chat-tray button {
+	padding: 4px;
+	border: 1px solid rgba(125, 90, 43, 0.5);
+	border-radius: 4px;
+	background: rgba(0, 0, 0, 0.3);
+	color: var(--ng-paper);
+	cursor: pointer;
+}
+#window .ng-chat-tray button:hover {
+	border-color: var(--ng-gold);
+	background: rgba(156, 47, 32, 0.45);
+}
+#window .ng-chat-tray img {
+	display: block;
+	width: 58px;
+	height: 58px;
+	object-fit: contain;
+}
+#window .ng-chat-tray .ng-chat-voice {
+	flex: 1 1 100%;
+	min-height: 38px;
+	padding: 6px 10px;
+	font: 15px/1.4 var(--ng-text);
+	text-align: left;
+}
+#window .ng-chat-unread:not(:empty) {
+	display: inline-block;
+	min-width: 18px;
+	margin-left: 6px;
+	padding: 0 4px;
+	border-radius: 9px;
+	background: #d8432c;
+	color: #fff;
+	font: 13px/18px var(--ng-text);
+	text-align: center;
+}
+/* ── 好友：和聊天同一种面板。挂在页面最外层，模式选择页也能用 ── */
+#noname-friends {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 190;
+	display: grid;
+	grid-template-rows: auto auto auto minmax(0, 1fr);
+	gap: 10px;
+	box-sizing: border-box;
+	width: min(400px, 94vw);
+	padding: 14px max(16px, env(safe-area-inset-right)) 16px 16px;
+	border-left: 1px solid var(--ng-gold-dark);
+	background: linear-gradient(270deg, rgba(23, 15, 10, 0.95), rgba(23, 15, 10, 0.88));
+	box-shadow: -8px 0 30px rgba(0, 0, 0, 0.5);
+	backdrop-filter: blur(7px);
+	color: var(--ng-paper);
+	font: 16px/1.5 var(--ng-text);
+	text-align: left;
+	transform: translateX(105%);
+	visibility: hidden;
+	transition: transform 0.18s, visibility 0s 0.18s;
+}
+#noname-friends.open {
+	transform: none;
+	visibility: visible;
+	transition: transform 0.18s;
+}
+#noname-friends > header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+#noname-friends .ng-title {
+	font-size: 26px;
+}
+#noname-friends .ng-chat-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 8px;
+}
+#noname-friends .ng-chat-input {
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: 42px;
+	padding: 6px 10px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.5);
+	color: var(--ng-paper);
+	font: 16px var(--ng-text);
+	user-select: text;
+	-webkit-user-select: text;
+}
+.ng-friend-note {
+	min-height: 1.5em;
+	margin: 0;
+	color: #ffab94;
+}
+.ng-friend-note.good {
+	color: #a5dcb6;
+}
+.ng-friend-list .ng-friend-note {
+	color: var(--ng-muted);
+}
+.ng-friend-list {
+	position: relative !important;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: var(--ng-gold-dark) transparent;
+}
+.ng-friend-list h3 {
+	margin: 10px 0 6px;
+	color: var(--ng-gold);
+	font: 18px var(--ng-font);
+}
+.ng-friend {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 8px;
+	padding: 8px;
+	border: 1px solid rgba(125, 90, 43, 0.5);
+	border-radius: 4px;
+	background: rgba(0, 0, 0, 0.28);
+	opacity: 0.72;
+}
+.ng-friend.online {
+	opacity: 1;
+}
+.ng-friend > img,
+#noname-invite > img {
+	flex: none;
+	width: 48px;
+	height: 48px;
+	border: 2px solid var(--ng-gold-dark);
+	border-radius: 5px;
+	object-fit: cover;
+	object-position: 50% 10%;
+}
+.ng-friend.online > img {
+	border-color: #6fbf8b;
+}
+.ng-friend > div {
+	position: relative !important;
+	flex: 1;
+	min-width: 0;
+}
+.ng-friend :is(b, small) {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ng-friend b {
+	color: var(--ng-gold-light);
+	font-weight: normal;
+}
+.ng-friend small {
+	color: var(--ng-muted);
+}
+.ng-friend .ng-btn {
+	padding: 4px 10px;
+}
+.ng-chat-unread:not(:empty) {
+	display: inline-block;
+	min-width: 18px;
+	margin-left: 6px;
+	padding: 0 4px;
+	border-radius: 9px;
+	background: #d8432c;
+	color: #fff;
+	font: 13px/18px var(--ng-text);
+	text-align: center;
+}
+#noname-invite {
+	position: fixed;
+	top: 14px;
+	left: 50%;
+	z-index: 320;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	max-width: calc(100vw - 24px);
+	padding: 12px 18px;
+	transform: translateX(-50%);
+	font: 17px/1.5 var(--ng-text);
+}
+#noname-invite p {
+	margin: 0;
+}
+#noname-invite b {
+	color: var(--ng-gold-light);
+}
+@media (orientation: portrait) and (pointer: coarse) {
+	#noname-friends,
+	#noname-invite {
+		zoom: 2.2;
+	}
+	#noname-friends {
+		width: 40vw;
+	}
+}
+
+@media (max-height: 480px) {
+	#window > .ng-chat {
+		gap: 6px;
+		padding-top: 8px;
+		padding-bottom: 8px;
+		grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 30%);
+	}
+}
+@media (orientation: portrait) and (pointer: coarse) {
+	#window > .ng-chat {
+		width: 78%;
+		font-size: 34px;
+	}
+}
+
+/* ── 左上角的“托管”：右侧菜单里已经有了 ── */
+#window.ng-has-menu #autobutton {
+	display: none !important;
+}
+
+/* ── 手牌左上角：记录、整理手牌 ── */
+#noname-hand-tools {
+	position: absolute;
+	left: 178px;
+	bottom: 124px;
+	z-index: 7;
+	display: none;
+	gap: 8px;
+}
+#noname-hand-tools.shown {
+	display: flex;
+}
+#window #noname-hand-tools > div {
+	position: relative;
+	box-sizing: border-box;
+	display: block !important;
+	margin: 0;
+	padding: 4px 14px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 4px;
+	background: linear-gradient(180deg, rgba(87, 57, 31, 0.94), rgba(42, 26, 16, 0.94));
+	box-shadow: inset 0 1px 0 rgba(255, 233, 184, 0.22), 0 2px 5px rgba(0, 0, 0, 0.45);
+	color: #f0dcae;
+	font: 17px/24px var(--ng-font);
+	text-shadow: 0 1px 2px #000;
+	white-space: nowrap;
+	cursor: pointer;
+	opacity: 1;
+}
+#window #noname-hand-tools > div:hover {
+	border-color: var(--ng-gold);
+	filter: brightness(1.2);
+}
+#window #noname-hand-tools > div.hidden {
+	display: none !important;
+}
+/* 皮肤自带的整理按钮和它重复 */
+body:has(#noname-hand-tools.shown) img:is([src$="uibutton/zhengli.png"], [src$="uibutton/zhenglix.png"], [src$="uibutton/hs_zhengli.png"], [src$="uibutton/code_zhengli.png"], [src$="uibutton/new_zhengli.png"]) {
+	display: none !important;
+}
+@media (pointer: coarse) {
+	#noname-hand-tools {
+		left: 270px;
+		bottom: 122px;
+	}
+	#window #noname-hand-tools > div {
+		min-height: 42px;
+		padding: 7px 16px;
+		font-size: 20px;
+	}
+}
+
+/* ── 技能栏：主动技是玉石按钮，被动技是金字，分两列排在下面 ── */
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) {
+	z-index: 9;
+	width: auto;
+	max-width: 230px;
+}
+#window :is(.skill-control, .skill-controlzuoshou) {
+	top: auto;
+	bottom: 58px;
+	height: auto;
+}
+#window .skill-control {
+	left: auto;
+	right: 168px;
+}
+/* 没有手牌数图标的两套皮肤可以放低一点 */
+#window :is(.skill-control, .skill-controlzuoshou):has(> .combined) {
+	bottom: 30px;
+}
+#window :is(.skill-control, .skill-controlzuoshou):not(:has(> .combined)) {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 6px;
+}
+#window .skill-controlzuoshou:not(:has(> .combined)) {
+	align-items: flex-start;
+}
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) > :is(.enable, .trigger, .combined) {
+	position: relative;
+	display: flex;
+	flex-flow: row wrap !important;
+	align-content: flex-start;
+	justify-content: flex-end;
+	gap: 5px 8px;
+	width: auto;
+	height: auto;
+	/* 主动技一行一个，被动技一行两个，不往左挤到手牌 */
+	max-width: 116px;
+	max-height: none !important;
+	margin: 0;
+	overflow: visible !important;
+	background: none;
+}
+/* 主动技特别多时排两列，不往上顶到别人的武将 */
+#window :is(.skill-control, .skill-controlzuoshou) > .enable:has(> :nth-child(4)),
+#window :is(.skill-control, .skill-controlzuoshou) > .combined:has(> .enable-skill ~ .enable-skill ~ .enable-skill ~ .enable-skill) {
+	max-width: 224px;
+}
+#window .skill-controlzuoshou > :is(.enable, .trigger, .combined) {
+	justify-content: flex-start;
+}
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) > :is(.enable, .trigger, .combined)::after {
+	content: none;
+}
+/* 两类共用 */
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) :is(.skillitem, .xiandingji) {
+	position: relative;
+	box-sizing: border-box;
+	float: none;
+	flex: none;
+	margin: 0;
+	text-align: center;
+	white-space: nowrap;
+	-webkit-text-stroke: 0;
+	-webkit-text-fill-color: currentColor;
+	-webkit-background-clip: border-box;
+	transform: none;
+	transition: filter 0.12s;
+}
+/* 皮肤自带的重影字和“限”字标记，由这里统一画 */
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) :is(.skillitem, .xiandingji) > :is(.skillitem-child, .xiandingji-mark),
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) .xiandingji > * {
+	display: none;
+}
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) .xiandingji::before {
+	content: none;
+}
+/* 主动技 */
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) :is(.enable > .skillitem, .enable > .xiandingji, .enable-skill) {
+	order: -1;
+	width: 106px;
+	height: 42px;
+	padding: 0;
+	border: 12px solid transparent;
+	border-width: 11px 13px;
+	border-image: url("/online/art/button-stone.svg") 24 fill / 15px stretch;
+	background: none;
+	box-shadow: none;
+	color: #ffe9a8;
+	font: 24px/20px var(--ng-font);
+	letter-spacing: 0.06em;
+	text-shadow: 0 0 3px #2d2410, 0 1px 3px #2d2410, 0 0 6px #2d2410;
+	filter: grayscale(0.55) brightness(0.62);
+	cursor: default;
+}
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) :is(.enable > .usable, .enable-skill.usable) {
+	filter: none;
+	cursor: pointer;
+}
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) :is(.enable > .usable, .enable-skill.usable):hover {
+	filter: brightness(1.15);
+}
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) :is(.enable > .select, .enable-skill.select) {
+	border-image-source: url("/online/art/button-red.svg");
+	filter: none;
+}
+/* 限定技：右上角一个“限”字 */
+#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) .xiandingji::after {
+	content: "限";
+	position: absolute;
+	top: -15px;
+	right: -15px;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: var(--ng-red);
+	color: #ffe9a8;
+	font: 12px/18px var(--ng-text);
+	letter-spacing: 0;
+}
+/* 被动技 */
+#window :is(.skill-control, .skill-controlzuoshou) :is(.trigger > .skillitem, .trigger-skill) {
+	width: auto;
+	min-width: 52px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: #f1c85f;
+	font: 23px/28px var(--ng-font);
+	letter-spacing: 0.04em;
+	text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 5px #000;
+	filter: none;
+	opacity: 1;
+}
+/* 锁定技：颜色偏冷，和一般被动区分 */
+#window :is(.skill-control, .skill-controlzuoshou) :is(.trigger > .locked, .trigger-skill.locked) {
+	color: #cbd3c4;
+}
+#window :is(.skill-control, .skill-controlzuoshou) :is(.trigger > .usable, .trigger-skill.usable) {
+	color: #fff3c4;
+	text-shadow: 0 0 4px #ff9d2e, 0 0 9px #ff9d2e, 0 1px 3px #000;
+	cursor: pointer;
+}
+/* 公共技能（例如重铸）放在自己武将的左上方，不和上面的挤在一起 */
+#window .gskill-control {
+	position: absolute;
+	right: 168px;
+	bottom: 188px;
+}
+@media (pointer: coarse) {
+	#window :is(.skill-control, .skill-controlzuoshou, .gskill-control) :is(.enable > .skillitem, .enable > .xiandingji, .enable-skill) {
+		width: 114px;
+		height: 52px;
+		line-height: 30px;
+	}
+}

@@ -282,17 +282,59 @@
 	width: 100%;
 	padding: 12px 4px 90px 18px;
 }
-#window .ng-full .menu-content > div:not(.ng-account) > .right.pane > div:not(.menu-buttons):has(> .config) {
+#window .ng-full .menu-content > div:not(.ng-account) :is(.right.pane, .ng-section) > div:not(.menu-buttons):has(> .config) {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
 	align-items: start;
 	align-content: start;
 	gap: 8px 14px;
 }
-#window .ng-full .right.pane > div:has(> .config) > :not(.config),
-#window .ng-full .right.pane > div > .config.more {
+#window .ng-full :is(.right.pane, .ng-section) > div:has(> .config) > :not(.config),
+#window .ng-full :is(.right.pane, .ng-section) > div > .config.more {
 	grid-column: 1 / -1;
 }
+/* 各类接成一页 */
+#window .ng-sections {
+	display: block;
+	padding: 0 4px 70px 18px;
+}
+#window .ng-sections[hidden] {
+	display: none !important;
+}
+#window .ng-section {
+	scroll-margin-top: 0;
+	margin-bottom: 26px;
+	border: 1px solid rgba(125, 90, 43, 0.6);
+	border-radius: 5px;
+	background: linear-gradient(180deg, rgba(120, 74, 34, 0.2), rgba(0, 0, 0, 0.16) 90px);
+}
+#window .ng-section > header {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 50px;
+	padding: 4px 16px;
+	border-bottom: 1px solid var(--ng-gold-dark);
+	border-radius: 5px 5px 0 0;
+	background: linear-gradient(90deg, #6b2418, #3a2114 55%, #2a1a10);
+}
+#window .ng-section > header .ng-title {
+	font-size: 23px;
+}
+#window .ng-section > div {
+	position: relative;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 14px 16px 16px;
+}
+/* 每类有自己的“开始”，不再需要右下角那个 */
+#window .ng-joined .menu-content > div:has(.ng-sections) > .menubutton.round {
+	display: none;
+}
+
 /* 武将、卡牌页：设置在上，图片在下面挨着排 */
 #window .ng-full .right.pane > div.menu-buttons {
 	display: flex;
@@ -349,7 +391,7 @@
 }
 #window .ng-full .right.pane .config.config.hidden,
 #window .ng-full .right.pane .config.config[style*="display: none"],
-#window .ng-full .right.pane > div:not(.expanded) > .config.auto-hide {
+#window .ng-full :is(.right.pane, .ng-section) > div:not(.expanded) > .config.auto-hide {
 	display: none;
 }
 #window .ng-full .right.pane .config.config.ng-found {
@@ -579,7 +621,7 @@
 		left: 150px;
 		width: calc(100% - 150px);
 	}
-	#window .ng-full .menu-content > div:not(.ng-account) > .right.pane > div:not(.menu-buttons):has(> .config) {
+	#window .ng-full .menu-content > div:not(.ng-account) :is(.right.pane, .ng-section) > div:not(.menu-buttons):has(> .config) {
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
 	}
 }

@@ -10,6 +10,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const site = await createSite({ code: path.resolve(import.meta.dirname, "../../../noname"), media: process.env.GAME_DIR ?? "D:/claude/noname" });
 const page = await launch({ images: !!out, ...size });
 page.onDialog = () => true;
+if (mobile) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
 const shot = name => out && page.screenshot(path.join(out, `${style}-${device}-${name}.png`));
 const result = {};
 let bad = 1;

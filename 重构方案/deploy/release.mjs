@@ -52,7 +52,7 @@ const preload = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "prelo
 	if (blocks?.length !== 1 || !blocks[0].includes("serviceWorker.register")) throw new Error("index.html：找不到 Service Worker 的注册代码");
 	fs.writeFileSync(file, text.replace(blocks[0], () => '<script type="module">\nnavigator.serviceWorker?.getRegistrations().then(list => list.forEach(r => /\\/online\\/sw\\.js/.test((r.active ?? r.waiting ?? r.installing)?.scriptURL) || r.unregister()));\n</script>'));
 }
-patch("index.html", [[`\t<meta charset="UTF-8" />\n`, `\t<meta charset="UTF-8" />\n${preload.map(url => `<link rel="modulepreload" href="${url}">\n`).join("")}`, 1]]);
+patch("index.html", [[`\t<meta charset="UTF-8" />\n`, `\t<meta charset="UTF-8" />\n\t<meta name="darkreader-lock">\n${preload.map(url => `<link rel="modulepreload" href="${url}">\n`).join("")}`, 1]]);
 
 // ── 服务端 ──
 const copy = (from, to, filter) => fs.cpSync(path.join(plan, from), path.join(app, to), { recursive: true, filter });

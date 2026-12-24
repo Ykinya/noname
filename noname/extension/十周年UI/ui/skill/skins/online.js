@@ -370,6 +370,7 @@ export function createOnlineSkillPlugin(lib, game, ui, get, ai, _status, app) {
 
 					node = ui.create.div(".skillitem.trigger-skill", this.node.combined, finalName);
 					node.dataset.id = item.id;
+					if (get.is.locked(item.id, game.me)) node.classList.add("locked");
 
 					// 添加悬浮提示
 					skillButtonTooltip.attach(node, item.id, game.me);
