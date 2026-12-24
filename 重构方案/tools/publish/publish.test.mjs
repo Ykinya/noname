@@ -12,7 +12,7 @@ await sodium.ready;
 const git = ["D:/py+nodejs/git/PortableGit/cmd/git.exe"].find(f => fs.existsSync(f)) ?? "git";
 const GITHUB_TOKEN = "ghp_" + "a1B2".repeat(9), DOCKER_TOKEN = "dckr_pat_" + "Zz9_".repeat(6), JWT = "fake-jwt-value-123456";
 
-async function setup({ scopes = "repo, workflow", github = null, docker = null, dockerFile = `testuser\n${DOCKER_TOKEN}\n`, conclusion = "success", refuseImage = false, refusePrivacy = false } = {}) {
+async function setup({ scopes = "repo, workflow", github = null, docker = null, dockerFile = `testuser\n${DOCKER_TOKEN}\n`, conclusion = "success", refuseImage = false, refusePrivacy = false, refuseOverview = false } = {}) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "publish-test-"));
 	const repo = path.join(dir, "repo"), remote = path.join(dir, "remote.git"), credentials = path.join(dir, "cred");
 	const g = (...args) => execFileSync(git, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -36,7 +36,9 @@ async function setup({ scopes = "repo, workflow", github = null, docker = null, 
 		state.calls.push(key);
 		// 没登录的人只看得到公开的
 		if (!req.headers.authorization && key === "GET /github/repos/tester/noname") return state.github?.private === false ? send(200, state.github) : send(404);
-		if (key === "GET /docker/v2/repositories/testuser/noname/") return state.docker?.is_private === false ? send(200, state.docker) : send(404);
+		if (!req.headers.authorization && key === "GET /docker/v2/repositories/testuser/noname/") return state.docker?.is_private === false ? send(200, state.docker) : send(404);
+		if (key === "GET /docker/v2/repositories/testuser/noname/") return state.docker ? send(200, state.docker) : send(404);
+		if (key === "PATCH /docker/v2/repositories/testuser/noname/" && body.full_description) return refuseOverview || req.headers.authorization !== `Bearer ${JWT}` ? send(403, { message: "insufficient scope" }) : (Object.assign(state.docker, body), send(200));
 		if (req.url.startsWith("/docker/v2/repositories/")) return refusePrivacy || req.headers.authorization !== `Bearer ${JWT}` ? send(403) : ((state.docker.is_private = body.is_private), send(200));
 		if (req.url.startsWith("/github/") && req.headers.authorization !== `Bearer ${GITHUB_TOKEN}`) return send(401);
 		if (req.url.startsWith("/docker/v2/namespaces") && req.headers.authorization !== `Bearer ${JWT}`) return send(401);
@@ -107,6 +109,32 @@ test("--public：推送后两边都公开；之后不带参数再运行也不会
 		assert.equal(t.state.github.private, false);
 	} finally {
 		t.clean();
+	}
+});
+
+test("同步 Docker Hub 的使用说明；没变就不重复提交；不让改时说明怎么手动贴，且不影响推送", async () => {
+	const t = await setup();
+	try {
+		const { code, output } = await t.run();
+		assert.equal(code, 0, output);
+		assert.match(output, /使用说明已更新/);
+		assert.match(t.state.docker.full_description, /testuser\/noname setup/);
+		assert.ok(!t.state.docker.full_description.includes("makotokids"));
+		assert.ok(t.state.docker.description.length <= 100 && Buffer.byteLength(t.state.docker.full_description) < 25_000);
+		assert.equal(t.state.docker.is_private, true);
+		const before = t.state.calls.filter(c => c.startsWith("PATCH /docker")).length;
+		assert.match((await t.run()).output, /使用说明已是最新/);
+		assert.equal(t.state.calls.filter(c => c.startsWith("PATCH /docker")).length, before);
+	} finally {
+		t.clean();
+	}
+	const blocked = await setup({ refuseOverview: true });
+	try {
+		const { code, output } = await blocked.run();
+		assert.equal(code, 0, output);
+		assert.match(output, /可以自己贴/);
+	} finally {
+		blocked.clean();
 	}
 });
 

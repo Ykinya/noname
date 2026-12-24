@@ -182,6 +182,17 @@ async function main() {
 		else say(`！Docker Hub 不让令牌改可见性，请自己点一下：打开 https://hub.docker.com/repository/docker/${user}/${name}/settings ，点 Make public`);
 	}
 
+	// ── Docker Hub 页面上的使用说明 ──
+	const overview = fs.readFileSync(path.join(import.meta.dirname, "../../deploy/docker/DOCKERHUB.md"), "utf8").replaceAll("\r\n", "\n").replaceAll("makotokids/noname", `${user}/${name}`).trim();
+	const summary = "无名杀网页版 + 联机大厅，一条命令安装，断线自动恢复（非官方）";
+	const hub = `${DOCKER}/v2/repositories/${user}/${name}/`, synced = async () => (await request(hub, { token: jwt })).data.full_description?.trim() === overview;
+	if (await synced()) say("✔ Docker Hub 的使用说明已是最新");
+	else {
+		const written = await request(hub, { method: "PATCH", token: jwt, body: { description: summary, full_description: overview } });
+		if (written.ok && (await synced())) say(`✔ Docker Hub 的使用说明已更新：https://hub.docker.com/r/${user}/${name}`);
+		else say(`！Docker Hub 不让令牌改使用说明（${written.status}：${written.why}）。可以自己贴：打开 https://hub.docker.com/repository/docker/${user}/${name}/general ，在 Repository overview 点编辑，粘贴 重构方案/deploy/docker/DOCKERHUB.md 的内容`);
+	}
+
 	// ── 等构建结果 ──
 	const results = path.join(repo, ".publish");
 	// 只有 main 会构建和发布
