@@ -4,6 +4,7 @@
  */
 import { ACCOUNT_FLAG } from "./account-keys.ts";
 import "./mobile.ts";
+import { friendBadge, friendsEnabled, startFriends, toggleFriends } from "./friends.ts";
 import { chooseAvatar, useEngine } from "./gallery.ts";
 import { enlargePictures, joinSections, scrollTo } from "./sections.ts";
 import { arrangeTable } from "./table.ts";
@@ -29,7 +30,7 @@ const GEAR = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke
 
 // 暗色扩展（Dark Reader 等）会把本来就是深色的界面再改一遍：背景变黑、按钮变白。这是它约定的“不要改这个网页”的标记
 if (!document.querySelector('meta[name="darkreader-lock"]')) document.head.append(Object.assign(document.createElement("meta"), { name: "darkreader-lock" }));
-for (const name of ["theme", "buttons", "settings", "mobile", "table", "gallery"]) {
+for (const name of ["theme", "buttons", "settings", "mobile", "table", "gallery", "home"]) {
 	const link = document.createElement("link");
 	link.rel = "stylesheet";
 	link.href = `/online/${name}.css`;
@@ -158,7 +159,17 @@ export function dressMenu({ lib, game, ui, get, _status }: Engine, container: HT
 	});
 	if (connect) return;
 	// 菜单建好说明游戏已经载入完，可以趁大厅里空闲预取素材。牌局进行中不抢带宽
-	arrangeTable({ game, ui, _status });
+	arrangeTable({ lib, game, ui, _status });
+	startFriends({ lib, game, ui, get, _status });
+	if (friendsEnabled()) {
+		const node: HTMLElement = ui.create.system("好友", null, true);
+		node.id = "friendsbutton";
+		node.addEventListener("click", () => toggleFriends());
+		// 在房间里等人时，这个按钮就是用来邀请的
+		const word = node.firstChild!;
+		setInterval(() => (word.textContent = _status.waitingForPlayer && !_status.gameStarted ? "邀请好友" : "好友"), 700);
+		friendBadge(node);
+	}
 	warmUp(() => !!_status.gameStarted && !_status.over);
 
 	// ── 右上角的按钮 ──

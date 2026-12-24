@@ -112,7 +112,7 @@ export function chatPanel({ lib, game, ui, get, _status }: Engine, button: HTMLE
 		badge.textContent = "";
 		list.scrollTop = list.scrollHeight;
 		// 手机上自动弹出键盘会挡住牌桌
-		if (!lib.config.touchscreen) input.focus();
+		if (!lib.config.touchscreen) input.focus({ preventScroll: true });
 	};
 	closeButton.onclick = () => toggle(false);
 	button.addEventListener("click", () => toggle());

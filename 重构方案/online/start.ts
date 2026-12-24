@@ -186,8 +186,8 @@ async function start(): Promise<boolean> {
 	if (safe) for (const name of [...old, ...extensions]) store.put(false, `extension_${name}_enable`);
 	store.put([...new Set([...old, ...extensions])], "extensions");
 
-	// 直接进大厅的玩家：开房时不弹新手向导，它会挡住房间。可以在“其它”里重新打开
-	if (account?.autoLobby) defaults.new_tutorial = true;
+	// 联机的玩家：开房时不弹新手向导，它会挡住房间。可以在“其它”里重新打开
+	if (account) defaults.new_tutorial = true;
 	for (const [key, value] of Object.entries(defaults)) if ((await wait(store.get(key))) === undefined) store.put(value, key);
 
 	const lobby = account?.lobbyUrl || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${lobbyPath}`;
@@ -201,7 +201,8 @@ async function start(): Promise<boolean> {
 		store.put(true, "touchscreen");
 		if (/iphone|android/.test(agent)) store.put(true, "phonelayout");
 	}
-	if (account?.autoLobby && !safe) {
+	// 接受好友邀请时，不管有没有打开“自动进大厅”都要先到大厅
+	if ((account?.autoLobby || (account && sessionStorage.getItem("noname_join_room"))) && !safe) {
 		// 直接进联机模式并自动连接（mode/connect.js 的补丁 E4）
 		store.put("connect", "mode");
 		localStorage.setItem(PREFIX + "directstart", "true");

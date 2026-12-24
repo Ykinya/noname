@@ -1,0 +1,476 @@
+/* 大厅：模式选择页和联机大厅 */
+
+/* ── 共用：左上角头像昵称、右下角圆按钮 ── */
+.ng-profile {
+	display: flex;
+	align-items: center;
+	gap: 0;
+	text-align: left;
+}
+.ng-portrait {
+	flex: none;
+	width: 84px;
+	height: 84px;
+	padding: 3px;
+	border: 0;
+	border-radius: 8px;
+	background: linear-gradient(145deg, var(--ng-gold-light), var(--ng-gold) 40%, var(--ng-gold-dark));
+	box-shadow: 0 0 0 1px #120a05, 0 4px 12px rgba(0, 0, 0, 0.6);
+	cursor: pointer;
+}
+.ng-portrait img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 6px;
+	background: #120b06;
+	object-fit: cover;
+	object-position: 50% 8%;
+}
+.ng-nickname {
+	min-width: 170px;
+	max-width: 320px;
+	margin-left: -2px;
+	padding: 8px 34px 8px 18px;
+	border: 0;
+	background: linear-gradient(90deg, rgba(42, 26, 16, 0.94), rgba(42, 26, 16, 0.7) 70%, transparent);
+	color: var(--ng-paper);
+	text-align: left;
+	cursor: pointer;
+}
+.ng-nickname b {
+	display: block;
+	overflow: hidden;
+	color: var(--ng-gold-light);
+	font: 25px/1.3 var(--ng-font);
+	text-overflow: ellipsis;
+	text-shadow: 0 1px 3px #000;
+	white-space: nowrap;
+}
+.ng-nickname small {
+	color: var(--ng-muted);
+	font: 14px/1.4 var(--ng-text);
+}
+.ng-dock {
+	display: flex;
+	gap: 18px;
+}
+.ng-dock button {
+	position: relative;
+	display: grid;
+	justify-items: center;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+.ng-dock img {
+	width: 66px;
+	height: 66px;
+	filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+}
+.ng-dock span {
+	position: relative;
+	margin-top: -12px;
+	padding: 0 10px;
+	color: #ffe9a8;
+	font: 21px/1.3 var(--ng-font);
+	text-shadow: 0 0 3px #1b0f07, 0 0 3px #1b0f07, 0 1px 4px #000;
+}
+.ng-dock .ng-chat-unread {
+	position: absolute;
+	top: 0;
+	right: 0;
+	margin: 0;
+}
+.ng-dock button:is(:hover, :focus-visible) img {
+	filter: brightness(1.25) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+}
+.ng-dock button:focus-visible,
+.ng-profile button:focus-visible {
+	outline: 2px solid var(--ng-gold-light);
+	outline-offset: 2px;
+	border-radius: 8px;
+}
+.ng-rename {
+	width: min(400px, calc(100vw - 32px));
+	padding: 22px;
+}
+.ng-rename::backdrop {
+	background: rgba(0, 0, 0, 0.65);
+}
+.ng-rename form {
+	display: grid;
+	gap: 16px;
+}
+.ng-rename .ng-actions {
+	position: static;
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+}
+
+/* ── 模式选择页 ── */
+#splash.ng-splash {
+	z-index: 1;
+	overflow: hidden;
+	white-space: normal;
+}
+#noname-home {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-template: "head head" auto "main main" minmax(0, 1fr) "more dock" auto / minmax(0, 1fr) auto;
+	gap: 18px 28px;
+	box-sizing: border-box;
+	padding: 20px max(5vw, env(safe-area-inset-right)) 18px max(5vw, env(safe-area-inset-left));
+	background: linear-gradient(180deg, rgba(15, 9, 5, 0.6), rgba(15, 9, 5, 0.18) 30%, rgba(15, 9, 5, 0.3) 70%, rgba(15, 9, 5, 0.75));
+	font: 16px/1.5 var(--ng-text);
+	animation: ng-appear 0.25s;
+}
+@keyframes ng-appear {
+	from {
+		opacity: 0;
+	}
+}
+#noname-home > .ng-profile {
+	grid-area: head;
+}
+#noname-home > .ng-dock {
+	grid-area: dock;
+	align-self: end;
+}
+.ng-modes {
+	grid-area: main;
+	display: grid;
+	grid-template: "a b c c" minmax(0, 1fr) "a b d e" minmax(0, 1fr) / 1.35fr 1.1fr 0.8fr 0.8fr;
+	gap: 18px;
+	width: 100%;
+	max-width: 1500px;
+	max-height: 620px;
+	margin: auto;
+	height: 100%;
+}
+.ng-mode {
+	position: relative;
+	min-width: 0;
+	min-height: 0;
+	padding: 5px;
+	overflow: hidden;
+	border: 0;
+	border-radius: 10px;
+	background: linear-gradient(160deg, #e9c98a, #8d6530 35%, #5b3b1a 65%, #b98a48);
+	box-shadow: 0 0 0 1px #120a05, 0 8px 22px rgba(0, 0, 0, 0.55);
+	color: #ffe9a8;
+	cursor: pointer;
+	transition: transform 0.14s, box-shadow 0.14s;
+}
+.ng-mode:is(:hover, :focus-visible) {
+	outline: none;
+	box-shadow: 0 0 0 1px #120a05, 0 0 0 4px var(--ng-gold-light), 0 12px 30px rgba(0, 0, 0, 0.65);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.ng-mode:hover {
+		transform: translateY(-4px);
+	}
+}
+.ng-mode.chosen {
+	filter: brightness(1.3);
+}
+.ng-mode img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 7px;
+	background: #120b06;
+	object-fit: cover;
+	object-position: 50% 12%;
+}
+.ng-mode > span {
+	position: absolute;
+	right: 5px;
+	bottom: 5px;
+	left: 5px;
+	padding: 34px 12px 9px;
+	border-radius: 0 0 7px 7px;
+	background: linear-gradient(180deg, transparent, rgba(40, 22, 10, 0.88) 42%, rgba(40, 22, 10, 0.96));
+	font: 32px/1.15 var(--ng-font);
+	letter-spacing: 0.1em;
+	text-align: center;
+	text-shadow: 0 2px 4px #000;
+}
+.ng-mode > span small {
+	display: block;
+	color: #d9c39a;
+	font: 14px/1.4 var(--ng-text);
+	letter-spacing: 0;
+}
+.ng-mode[data-mode="connect"] {
+	grid-area: a;
+}
+.ng-mode[data-mode="identity"] {
+	grid-area: b;
+}
+.ng-mode[data-mode="doudizhu"] {
+	grid-area: c;
+}
+.ng-mode[data-mode="guozhan"] {
+	grid-area: d;
+}
+.ng-mode[data-mode="versus"] {
+	grid-area: e;
+}
+.ng-more {
+	position: relative;
+	grid-area: more;
+	display: flex;
+	gap: 12px;
+	align-items: flex-end;
+	overflow: auto hidden;
+	padding: 6px 4px;
+	scrollbar-width: none;
+}
+#noname-home > .ng-more {
+	position: relative;
+}
+.ng-more .ng-mode {
+	flex: 0 0 128px;
+	height: 86px;
+	padding: 3px;
+	border-radius: 7px;
+}
+.ng-more .ng-mode img {
+	border-radius: 5px;
+	object-position: 50% 22%;
+}
+.ng-more .ng-mode > span {
+	right: 3px;
+	bottom: 3px;
+	left: 3px;
+	padding: 14px 4px 3px;
+	font-size: 21px;
+}
+
+/* ── 联机大厅 ── */
+#noname-hall {
+	position: absolute;
+	inset: 0;
+	/* 在房间列表之上，点击穿过去；只有头像和右下角按钮接收点击 */
+	z-index: 22;
+	pointer-events: none;
+}
+/* 进了房间或开了局，大厅就收起来 */
+#window:not(:has(> .connectevents)) > #noname-hall {
+	display: none;
+}
+#noname-hall :is(.ng-profile, .ng-dock) {
+	pointer-events: auto;
+}
+#noname-hall > .ng-profile {
+	position: absolute;
+	top: 58px;
+	left: max(4vw, env(safe-area-inset-left));
+}
+#noname-hall > .ng-title {
+	position: absolute;
+	top: 76px;
+	left: 50%;
+	font-size: 34px;
+	transform: translateX(-50%);
+}
+#noname-hall > .ng-dock {
+	position: absolute;
+	right: max(4vw, env(safe-area-inset-right));
+	bottom: 18px;
+}
+.ng-hall-empty {
+	position: absolute;
+	top: 44%;
+	left: 50%;
+	margin: 0;
+	padding: 14px 30px;
+	border: 1px solid rgba(211, 173, 104, 0.5);
+	border-radius: 6px;
+	background: rgba(23, 15, 10, 0.72);
+	transform: translateX(-50%);
+	white-space: nowrap;
+	color: var(--ng-paper);
+	font: 20px var(--ng-text);
+	text-align: center;
+	text-shadow: 0 1px 4px #000;
+}
+#window > .dialog.ng-roombase {
+	top: 160px !important;
+	bottom: 116px;
+	left: 12% !important;
+	z-index: 5;
+	width: 76% !important;
+	height: auto !important;
+	background: none;
+	box-shadow: none;
+}
+#window .ng-roombase .popup.text.pointerdiv {
+	box-sizing: border-box;
+	width: 100% !important;
+	margin: 0 0 10px;
+	padding: 0;
+	border-radius: 6px;
+	background: none;
+	box-shadow: none;
+	white-space: normal !important;
+}
+.ng-room {
+	position: relative !important;
+	display: grid;
+	grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 80px 70px;
+	align-items: center;
+	gap: 14px;
+	min-height: 62px;
+	padding: 6px 22px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 6px;
+	background: linear-gradient(90deg, rgba(107, 52, 28, 0.92), rgba(42, 26, 16, 0.92));
+	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+	color: var(--ng-paper);
+	font: 17px/1.4 var(--ng-text);
+	text-align: left;
+}
+.ng-room:hover {
+	border-color: var(--ng-gold-light);
+	filter: brightness(1.15);
+}
+.ng-room > * {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ng-room b {
+	color: var(--ng-gold-light);
+	font: 22px/1.4 var(--ng-font);
+}
+.ng-room .ng-room-packs {
+	color: var(--ng-muted);
+	font-size: 14px;
+}
+.ng-room .ng-room-state {
+	color: #9fe0b5;
+}
+.ng-room.playing .ng-room-state {
+	color: #ff9f86;
+}
+.ng-room strong {
+	color: var(--ng-gold-light);
+	font: 23px var(--ng-font);
+	text-align: right;
+}
+/* 引擎的三个按钮：创建房间放中间，其余靠左下 */
+#window:has(> #noname-hall) > .menubutton.large.connectevents {
+	bottom: 34px;
+	z-index: 6;
+	transform: none;
+}
+#window:has(> #noname-hall) > .menubutton.large.connectevents.left2 {
+	right: auto;
+	left: 50%;
+	padding: 10px 40px !important;
+	background: linear-gradient(180deg, #cf5239, #9c2f20 50%, #57130c) !important;
+	font-size: 34px;
+	transform: translateX(-50%);
+}
+#window:has(> #noname-hall) > .menubutton.large.connectevents.left {
+	right: auto;
+	left: 4vw;
+}
+#window:has(> #noname-hall) > .menubutton.large.connectevents:not(.left, .left2) {
+	right: auto;
+	left: calc(4vw + 108px);
+}
+#window:has(> #noname-hall) > .menubutton.icon.connectevents {
+	right: auto;
+	bottom: 72px;
+	left: calc(4vw + 180px);
+	z-index: 7;
+	transform: none;
+}
+#window:has(> #noname-hall) > .menubutton.icon.connectevents.left {
+	left: calc(4vw + 70px);
+}
+/* 两个弹窗跟着按钮到左边 */
+#window:has(> #noname-hall) > .dialog.popped.onlineclient {
+	right: auto !important;
+	left: 4vw !important;
+	bottom: 100px !important;
+}
+
+/* ── 横着拿的手机 ── */
+@media (max-height: 480px) {
+	#noname-home {
+		grid-template: "head dock" auto "main main" minmax(0, 1fr) "more more" auto / minmax(0, 1fr) auto;
+		gap: 10px 20px;
+		padding-top: 10px;
+		padding-bottom: 8px;
+	}
+	.ng-portrait {
+		width: 64px;
+		height: 64px;
+	}
+	.ng-nickname {
+		padding-top: 4px;
+		padding-bottom: 4px;
+	}
+	.ng-dock img {
+		width: 54px;
+		height: 54px;
+	}
+	.ng-modes {
+		gap: 12px;
+	}
+	.ng-mode > span {
+		padding-top: 20px;
+		font-size: 26px;
+	}
+	.ng-more .ng-mode {
+		height: 66px;
+	}
+	#noname-hall > .ng-profile {
+		top: 60px;
+	}
+	#noname-hall > .ng-title {
+		top: 66px;
+		font-size: 28px;
+	}
+	#window > .dialog.ng-roombase {
+		top: 134px !important;
+		bottom: 96px;
+	}
+	#noname-hall > .ng-dock {
+		bottom: 10px;
+	}
+	#window:has(> #noname-hall) > .menubutton.large.connectevents {
+		bottom: 20px;
+	}
+	#window:has(> #noname-hall) > .menubutton.icon.connectevents {
+		bottom: 62px;
+	}
+	#window:has(> #noname-hall) > .menubutton.large.connectevents:not(.left, .left2) {
+		left: calc(4vw + 118px);
+	}
+}
+/* ── 竖着拿：卡片排成两列 ── */
+@media (orientation: portrait) and (pointer: coarse) {
+	#noname-home {
+		zoom: 2.2;
+		grid-template: "head" auto "main" minmax(0, 1fr) "more" auto "dock" auto / minmax(0, 1fr);
+		padding: 16px;
+	}
+	#noname-home > .ng-dock {
+		justify-self: end;
+	}
+	.ng-modes {
+		grid-template: "a a" 1.3fr "b c" 1fr "d e" 1fr / 1fr 1fr;
+		gap: 12px;
+	}
+	.ng-mode > span {
+		font-size: 25px;
+	}
+}

@@ -36,7 +36,7 @@ http://127.0.0.1:8079 {
 	}
 
 	# 只读接口，以及由文件服务现场打补丁的文件。清单要与 online/engine-patches.mjs 的 patchedPaths 一致
-	@backend path /start /login /admin /account/* /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir /online/* /noname/game/index.js /noname/library/index.js /noname/library/element/player.js /mode/connect.js /noname/init/import.js /noname/ui/click/index.js /noname/ui/create/index.js /noname/ui/create/menu/index.js /extension/十周年UI/src/core/decadeUI.js /extension/十周年UI/src/ui/cardPrompt.js
+	@backend path /start /login /admin /account/* /checkFile /readFile /getFileList /writeFile /createDir /removeFile /removeDir /online/* /noname/game/index.js /noname/library/index.js /noname/library/element/player.js /mode/connect.js /noname/init/import.js /noname/ui/click/index.js /noname/ui/create/index.js /noname/ui/create/menu/index.js /noname/init/onload/default-splash.js /extension/十周年UI/src/core/decadeUI.js /extension/十周年UI/src/ui/cardPrompt.js
 	handle @backend {
 		reverse_proxy 127.0.0.1:8124
 	}

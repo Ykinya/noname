@@ -4,12 +4,18 @@
 /** 各套皮肤右上角的菜单按钮，里面都有“托管” */
 const MENU = "img[src$='CD/button3.png'], img[src$='CD/hs_caidan.png'], img[src$='CD/codecaidan.png'], img[src$='CD/new_button3.png'], img[src$='lbtn/shousha/button.png'], .caidanbutton";
 
-export function arrangeTable({ game, ui, _status }: any): void {
+export function arrangeTable({ lib, game, ui, _status }: any): void {
 	document.getElementById("noname-hand-tools")?.remove();
 	const tools = document.createElement("div");
 	tools.id = "noname-hand-tools";
 	ui.arena.append(tools);
+	let started = false;
 	const arrange = () => {
+		// 手机上工具条会挡住上排武将：开局时收起，点小圆钮再展开
+		if (_status.gameStarted && !started && lib.config.phonelayout) for (const bar of [ui.system1, ui.system2]) bar?.classList.remove("shown");
+		started = !!_status.gameStarted;
+		// 开局、换模式时引擎会清空牌桌
+		if (!tools.isConnected) ui.arena.append(tools);
 		ui.window.classList.toggle("ng-has-menu", !!document.querySelector(MENU));
 		// 单机时这个按钮是“暂停”，留在工具条上
 		const history = _status.connectMode && ui.pause?.textContent === "记录" ? ui.pause : null;

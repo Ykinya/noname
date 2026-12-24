@@ -38,9 +38,22 @@ const plain = (html: unknown): string =>
 		.replace(/\s+/g, " ")
 		.trim();
 
+/** 还没进模式时，技能和译名分散在各个武将包里（一个武将的技能可能写在别的包），合起来用 */
+let merged: { translate: Record<string, string>; skill: Record<string, any> } | undefined;
+function raw() {
+	if (merged) return merged;
+	const { lib } = engine, value = { translate: { ...lib.translate }, skill: {} };
+	for (const pack of Object.values<any>(lib.imported?.character ?? {})) {
+		Object.assign(value.translate, pack.translate);
+		Object.assign(value.skill, pack.skill);
+	}
+	return (merged = value);
+}
+const rawSkills = (): Record<string, any> => (engine.lib.imported ? raw().skill : {});
+
 /** 主动、锁定、限定……只用于在图鉴里标注 */
 function kindOf(skill: string): string {
-	const info = engine.lib.skill?.[skill];
+	const info = engine.lib.skill?.[skill] ?? rawSkills()[skill];
 	if (!info) return "";
 	if (info.limited) return "限定技";
 	if (info.juexingji) return "觉醒技";
@@ -73,7 +86,7 @@ function characters(): Item[] {
 		}
 	} else
 		for (const [key, pack] of Object.entries<any>(lib.imported?.character ?? {})) {
-			const words = { ...lib.translate, ...pack.translate };
+			const words = raw().translate;
 			for (const [id, info] of Object.entries(pack.character ?? {})) push(id, info, plain(words[key + "_character_config"] ?? key), words, s => words[s + "_info"]);
 		}
 	return result;
@@ -249,7 +262,7 @@ export function openGallery({ kind, title, pick, selected }: GalleryOptions): vo
 	};
 	document.body.append(root);
 	refresh();
-	if (matchMedia("(hover: hover)").matches) search.focus();
+	if (matchMedia("(hover: hover)").matches) search.focus({ preventScroll: true });
 }
 
 // ── 头像 ──

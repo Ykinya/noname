@@ -95,7 +95,10 @@
 }
 .ng-card {
 	position: relative;
-	display: block;
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: flex-start;
 	padding: 0 0 8px;
 	overflow: hidden;
 	border: 1px solid var(--ng-gold-dark);

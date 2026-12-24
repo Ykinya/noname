@@ -49,6 +49,8 @@ write("record", seal(`<path d="M21 19H40a4 4 0 0 1 4 4V45H25a4 4 0 0 1-4-4Z"/><p
 write("smile", seal(`<circle cx="32" cy="32" r="14"/><path d="M26 28v.1M38 28v.1" stroke-width="4"/><path d="M25 35.500c3.500 5.500 10.500 5.500 14 0"/>`));
 write("flower", seal(`<path d="M32 34c-7 0-10-4-10-11 4 0 6 1 7 3 0-4 1-6 3-8 2 2 3 4 3 8 1-2 3-3 7-3 0 7-3 11-10 11Z"/><path d="M32 34V47M32 43c-4 0-6-1-8-4M32 40c3 0 5-1 7-3" stroke-width="2.800"/>`));
 write("robe", seal(`<path d="M26 18 17 24 21 31 24 29V46H40V29L43 31 47 24 38 18C37 22 27 22 26 18Z"/><path d="M32 22V46" stroke-width="2.200"/>`));
+write("friends", seal(`<circle cx="26" cy="26" r="6"/><path d="M15 45c0-8 5-12 11-12s11 4 11 12"/><path d="M38 21a5.500 5.500 0 0 1 0 11M42 36c4 1.500 6.500 5 6.500 9" stroke-width="2.800"/>`));
+write("cards", seal(`<rect x="19" y="21" width="16" height="22" rx="2" transform="rotate(-10 27 32)"/><rect x="29" y="20" width="16" height="22" rx="2" transform="rotate(10 37 31)" fill="#4e3219"/>`));
 write("chat", seal(`<path d="M19 21H45V39H33L26 46V39H19Z"/><path d="M26 28H38M26 33H34" stroke-width="2.600"/>`));
 
 // 整理手牌：令牌边框里画三张展开的牌

@@ -20,14 +20,18 @@
 	color: var(--ng-paper);
 	font: 16px/1.5 var(--ng-text);
 	text-align: left;
-	transform: translateX(105%);
+	opacity: 0;
 	visibility: hidden;
-	transition: transform 0.18s, visibility 0s 0.18s;
+	transition: opacity 0.15s, visibility 0s 0.15s;
 }
 #window > .ng-chat.open {
-	transform: none;
+	opacity: 1;
 	visibility: visible;
-	transition: transform 0.18s;
+	transition: opacity 0.15s;
+}
+/* 引擎把所有 div 都设成绝对定位 */
+#window .ng-chat div {
+	position: relative;
 }
 #window .ng-chat > header {
 	display: flex;
@@ -173,14 +177,14 @@
 	color: var(--ng-paper);
 	font: 16px/1.5 var(--ng-text);
 	text-align: left;
-	transform: translateX(105%);
+	opacity: 0;
 	visibility: hidden;
-	transition: transform 0.18s, visibility 0s 0.18s;
+	transition: opacity 0.15s, visibility 0s 0.15s;
 }
 #noname-friends.open {
-	transform: none;
+	opacity: 1;
 	visibility: visible;
-	transition: transform 0.18s;
+	transition: opacity 0.15s;
 }
 #noname-friends > header {
 	display: flex;

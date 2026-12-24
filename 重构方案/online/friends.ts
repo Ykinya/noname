@@ -42,11 +42,11 @@ async function request(path: string, body: unknown): Promise<any> {
 /** 现在能邀请别人进来的房间号；不在等人的房间里就没有 */
 const openRoom = (): string | null => {
 	const { game, _status } = engine;
-	return _status.waitingForPlayer && typeof game.roomId === "string" ? game.roomId : null;
+	return _status.waitingForPlayer && !_status.gameStarted && typeof game.roomId === "string" ? game.roomId : null;
 };
 const whereAmI = () => {
 	const { game, _status } = engine;
-	if (_status.waitingForPlayer) return "在房间里";
+	if (_status.waitingForPlayer && !_status.gameStarted) return "在房间里";
 	if (game.onlinehall && !_status.gameStarted) return "在大厅";
 	if (_status.gameStarted || game.phaseNumber > 0) return _status.connectMode ? "联机对局中" : "单机对局中";
 	return "在线";

@@ -106,6 +106,10 @@ export const patches = {
         game.ip = ip;
         game.servermode = servermode;`,
 		],
+		// E17 有了好友邀请，不再每次进大厅都问“是否输入邀请链接”
+		[`          if (!_status.requestReadClipboard && get.config("read_clipboard", "connect")) {`, `          if (!localStorage.getItem("noname_account") && !_status.requestReadClipboard && get.config("read_clipboard", "connect")) {`],
+		// E16 联机大厅的新界面
+		[`          ui.create.connectRooms(list);`, `          ui.create.connectRooms(list);\n          import("/online/home.js").then((home) => ui.rooms && home.dressHall({ lib, game, ui, get, _status }));`],
 		// E3 回到座位时核对身份凭据，只知道座位编号不够
 		[
 			`} else if (config.id && lib.playerOL && lib.playerOL[config.id]) {`,
@@ -186,12 +190,17 @@ export const patches = {
 			`				ui.ipbutton = button;\n`,
 			`				ui.ipbutton = button;\n				if (sessionStorage.getItem("noname_online_rejoin")) {\n					sessionStorage.removeItem("noname_online_rejoin");\n					_status.requestReadClipboard = true;\n					setTimeout(connect, 500);\n				}\n`,
 		],
-		[`if (get.config("read_clipboard", "connect")) {`, `if (!_status.requestReadClipboard && get.config("read_clipboard", "connect")) {`],
+		[`if (get.config("read_clipboard", "connect")) {`, `if (!localStorage.getItem("noname_account") && !_status.requestReadClipboard && get.config("read_clipboard", "connect")) {`],
 	],
 };
 
 /** 可有可无的功能，每个文件各自独立：对不上就用原文件，不影响断线恢复 */
 export const optionalPatches = {
+	"noname/init/onload/default-splash.js": [
+		// E16 模式选择页换成新的大厅
+		[`import { game } from "../../game/index.js";\n`, `import { game } from "../../game/index.js";\nimport { get } from "../../get/index.js";\nimport { _status } from "../../status/index.js";\nimport { mountHome } from "/online/home.js";\n`],
+		[`    this.resolve = resolve;\n    if (lib.config.touchscreen) {`, `    this.resolve = resolve;\n    if (mountHome({ lib, game, ui, get, _status }, node, (mode, chosen) => this.click(mode, chosen))) return;\n    if (lib.config.touchscreen) {`],
+	],
 	"noname/ui/create/menu/index.js": [
 		// E13 全屏设置界面，从右上角打开
 		[`import { game } from "../../../game/index.js";\n`, `import { game } from "../../../game/index.js";\nimport { dressMenu, settingsTabs } from "/online/settings.js";\n`],
@@ -260,7 +269,7 @@ export function applyPatch(file, source) {
 }
 
 /** 由 .ts 转换来的模块：网址 → 源文件 */
-export const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts", "/online/settings.js": "settings.ts", "/online/mobile.js": "mobile.ts", "/online/warm.js": "warm.ts", "/online/chat.js": "chat.ts", "/online/table.js": "table.ts", "/online/gallery.js": "gallery.ts", "/online/sections.js": "sections.ts", "/online/friends.js": "friends.ts" };
+export const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts", "/online/settings.js": "settings.ts", "/online/mobile.js": "mobile.ts", "/online/warm.js": "warm.ts", "/online/chat.js": "chat.ts", "/online/table.js": "table.ts", "/online/gallery.js": "gallery.ts", "/online/sections.js": "sections.ts", "/online/friends.js": "friends.ts", "/online/home.js": "home.ts" };
 
 /** 所有由文件服务现场生成的网址。入口（Caddy、Nginx）必须把它们转给文件服务，不能直接发原文件 */
 export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)];
