@@ -91,12 +91,17 @@ if (/firefox/.test(ua)) {
 		const db = await wait(open);
 		const tx = db.transaction("config", "readwrite"), store = tx.objectStore("config");
 		const done = new Promise((ok, no) => { tx.oncomplete = ok; tx.onabort = tx.onerror = () => no(tx.error); });
-		const [saved, touched, lastIp] = await Promise.all(["extensions", "totouched", "last_ip"].map(key => wait(store.get(key))));
+		const [saved, touched, lastIp, background] = await Promise.all(["extensions", "totouched", "last_ip", "image_background"].map(key => wait(store.get(key))));
 		const old = Array.isArray(saved) ? saved : [];
 		for (const name of extensions) if (!old.includes(name)) store.put(true, "extension_" + name + "_enable");
 		if (safe) for (const name of [...old, ...extensions]) store.put(false, "extension_" + name + "_enable");
 		store.put([...new Set([...old, ...extensions])], "extensions");
 		if (!lastIp) store.put((location.protocol === "https:" ? "wss://" : "ws://") + location.host + lobbyPath, "last_ip");
+		// 第一次来的玩家还没有背景设置：默认用“星梦”。自己选过的（包括选了“默认”）不改
+		if (background === undefined) {
+			store.put("planetarian_bg", "image_background");
+			localStorage.setItem("noname_0.9_background", "planetarian_bg");
+		}
 		if (!touched && "ontouchstart" in document) {
 			store.put(true, "totouched");
 			store.put(true, "touchscreen");

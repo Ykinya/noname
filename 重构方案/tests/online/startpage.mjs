@@ -19,6 +19,20 @@ try {
 	await wait(`!localStorage.getItem("noname_boot_pending")`, "进入后清除标记");
 	result.首次直接进入 = true;
 	result.扩展已启用 = await evaluate("!!window.decadeUI");
+	const background = () => evaluate("document.querySelector('.background')?.style.backgroundImage ?? ''");
+	result.首次进入背景是星梦 = /planetarian_bg/.test(await background());
+
+	// 玩家自己选过背景（包括选回“默认”）以后，再进来不能被改掉
+	await wait(`(async () => { const { lib } = await import("/noname.js"); return lib.config.menu_loaded !== undefined || !!lib.configMenu; })()`, "设置可用");
+	for (const [choice, expected] of [["taoyuan_bg", /taoyuan_bg/], ["default", /^$|none/]]) {
+		await evaluate(`(async () => { const { game } = await import("/noname.js"); await game.promises.saveConfig("image_background", "${choice}"); const { lib } = await import("/noname.js"); lib.init.background(); })()`);
+		await sleep(500);
+		await page.goto(`${site.url}/start`);
+		await sleep(300);
+		await wait(IN_GAME, "再次进入");
+		await sleep(1000);
+		result["保留玩家选的 " + choice] = expected.test(await background());
+	}
 
 	await evaluate(`localStorage.setItem("noname_boot_pending", "1")`);
 	await page.goto(`${site.url}/start`);
