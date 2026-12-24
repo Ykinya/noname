@@ -86,6 +86,29 @@ try {
 	await first.shot("自动进入大厅");
 	log("注册并进大厅");
 
+	// ── 游戏里的账号页、开房界面 ──
+	const press = "const press = n => n.dispatchEvent(new MouseEvent('click', { bubbles: true }));";
+	await first.run("document.getElementById('noname-settings-button').click()");
+	await first.run(press + " press([...ui.menuContainer.querySelectorAll('.menu-tab > div')].find(d => d.textContent === '账号'));");
+	await first.until("/账号：赵子龙/.test(ui.menuContainer.textContent)", "账号页");
+	await first.shot("账号页");
+	await first.run("const [name] = document.querySelectorAll('.ng-account form'); name.querySelector('input').value = '子龙'; name.requestSubmit();");
+	await first.run("const form = document.querySelectorAll('.ng-account form')[1], [a, b, c] = form.querySelectorAll('input'); a.value = 'zilong-pass'; b.value = c.value = 'zilong-new'; form.requestSubmit();");
+	await first.until("/已修改/.test(document.querySelector('.ng-account').textContent)", "改密码");
+	result.账号页能改昵称和密码 = (await first.run("return lib.config.connect_nickname")) === "子龙" && !!(await accounts.login("赵子龙", "zilong-new"));
+	await accounts.setPassword(2, "zilong-pass", (await first.send("Network.getCookies")).cookies.find(c => c.name === "noname_session").value);
+	await first.run("ui.menuContainer.querySelector('.ng-settings-close').click()");
+	await first.run(press + " press([...document.querySelectorAll('.menubutton')].find(d => d.textContent === '创建房间' && d.offsetParent && !d.closest('.ng-full')));");
+	await first.until("ui.connectMenuContainer && !ui.connectMenuContainer.classList.contains('hidden')", "开房界面");
+	await first.shot("创建房间");
+	await first.run(press + " press(ui.connectMenuContainer.querySelector('.menubutton.round'));");
+	await first.until("_status.waitingForPlayer && game.roomId", "房间建好");
+	result.开房界面能用 = await first.run("return ui.connectMenuContainer.classList.contains('hidden')");
+	await first.shot("房间");
+	await first.goto(site.url);
+	await first.hall();
+	log("开房");
+
 	// ── 改设置，另一台设备登录后自动载入 ──
 	await first.run("game.saveConfig('connect_nickname', '常山赵云'); game.saveConfig('connect_avatar', 'zhaoyun'); game.saveConfig('image_background', 'taoyuan_bg'); game.saveConfig('player_number', '5', 'identity'); game.saveConfig('ui_zoom', 'big');");
 	for (let i = 0; i < 50 && accounts.profile(2).connect_avatar !== "zhaoyun"; i++) await sleep(100);

@@ -192,6 +192,22 @@ export const patches = {
 
 /** 可有可无的功能，每个文件各自独立：对不上就用原文件，不影响断线恢复 */
 export const optionalPatches = {
+	"noname/ui/create/menu/index.js": [
+		// E13 全屏设置界面，从右上角打开
+		[`import { game } from "../../../game/index.js";\n`, `import { game } from "../../../game/index.js";\nimport { dressMenu, settingsTabs } from "/online/settings.js";\n`],
+		[`    menux = createMenu(connectMenu, ["开始", "选项", "武将", "卡牌", "扩展", "其它"], {
+      position: cacheMenuContainer,`, `    menux = createMenu(connectMenu, settingsTabs(["开始", "选项", "武将", "卡牌", "扩展", "其它"]), {
+      position: cacheMenuContainer,
+      init: 1,`],
+		[`  menuxpages = menux.pages.slice(0);
+  let startButton = ui.create.startMenu(connectMenu);`, `  menuxpages = menux.pages.slice(0);
+  let startButton = ui.create.startMenu(connectMenu);
+  dressMenu({ lib, game, ui }, cacheMenuContainer, menux.menu, menux.pages, startButton, !!connectMenu);`],
+		// 下拉框不超出屏幕
+		[`  node.style.top = idealtop + "px";
+  node.style.left = left + "px";`, `  node.style.top = Math.max(10, Math.min(idealtop, popupContainer.offsetHeight - height - 10)) + "px";
+  node.style.left = Math.max(10, Math.min(left, popupContainer.offsetWidth - node.offsetWidth - 10)) + "px";`],
+	],
 	"noname/init/import.js": [
 		// E7 加载扩展前检查 info.json 写明的最低版本，不满足就跳过
 		[`import { _status } from "../status/index.js";\n`, `import { _status } from "../status/index.js";\nimport { shouldSkip } from "/online/extensions.js";\n`],
@@ -232,7 +248,7 @@ export function applyPatch(file, source) {
 	return text;
 }
 
-const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts" };
+const modules = { "/online/client.js": "client.ts", "/online/protocol.js": "protocol.ts", "/online/extensions.js": "extensions.ts", "/online/room.js": "room.ts", "/online/profile.js": "profile.ts", "/online/account-keys.js": "account-keys.ts", "/online/start.js": "start.ts", "/online/settings.js": "settings.ts" };
 
 /** 所有由文件服务现场生成的网址。入口（Caddy、Nginx）必须把它们转给文件服务，不能直接发原文件 */
 export const patchedPaths = [...Object.keys(modules), ...[...Object.keys(patches), ...Object.keys(optionalPatches), ...Object.keys(extensionPatches)].map(name => "/" + name)];

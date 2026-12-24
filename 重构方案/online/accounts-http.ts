@@ -115,7 +115,7 @@ export function createAccountsHttp(accounts: Accounts, { lobbyPath, status }: Ac
 		/** 联机网关用来核对身份 */
 		"GET /account/whoami": (req, res) => {
 			const user = requireUser(req);
-			send(res, 200, { id: user.id, name: user.name, onlineKey: accounts.onlineKey(user.id) });
+			send(res, 200, { id: user.id, name: user.name, role: user.role, onlineKey: accounts.onlineKey(user.id) });
 		},
 		"PATCH /account/profile": async (req, res) => {
 			const user = requireUser(req), { changes, reset } = await readBody(req);

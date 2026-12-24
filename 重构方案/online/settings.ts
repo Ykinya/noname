@@ -1,0 +1,209 @@
+/**
+ * 设置界面的外壳：右上角的按钮、全屏页面、搜索、账号页。
+ * 几百个设置项本身和它们的逻辑仍由引擎创建，这里只负责摆放和查找，所以引擎或扩展新增的设置会自动出现。
+ */
+import { ACCOUNT_FLAG } from "./account-keys.ts";
+
+interface Engine {
+	lib: any;
+	game: any;
+	ui: any;
+}
+interface Row {
+	name: string;
+	group: string;
+	tab: string;
+	node: HTMLElement;
+	nav: HTMLElement;
+}
+
+const ACCOUNT_TAB = "账号";
+const GEAR = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 2.8h3.4l.5 2.7 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.7.5v3.4l-2.7.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.7h-3.4l-.5-2.7-1.7-.7-2.3 1.6L3.4 19.400l1.600-2.300-.7-1.700-2.700-.5v-3.400l2.700-.5.7-1.700L3.400 7l2.400-2.400 2.300 1.600 1.700-.7z"/><circle cx="12" cy="13" r="3.300"/></svg>`;
+
+for (const name of ["theme", "settings"]) {
+	const link = document.createElement("link");
+	link.rel = "stylesheet";
+	link.href = `/online/${name}.css`;
+	document.head.append(link);
+}
+
+const element = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) => {
+	const node = Object.assign(document.createElement(tag), props);
+	node.append(...children);
+	return node;
+};
+const plain = (html: unknown) => {
+	const node = document.createElement("div");
+	node.innerHTML = String(html ?? "");
+	return (node.textContent ?? "").replace(/\s+/g, " ").trim();
+};
+
+/** 启用了账号的网站多一个“账号”标签 */
+export const settingsTabs = (tabs: string[]): string[] => (localStorage.getItem(ACCOUNT_FLAG) ? [...tabs, ACCOUNT_TAB] : tabs);
+
+/** 引擎建好菜单后调用。connect：这是联机开房时的“房间设置” */
+export function dressMenu({ lib, game, ui }: Engine, container: HTMLElement, menu: HTMLElement, pages: HTMLElement[], startButton: HTMLElement, connect: boolean): void {
+	// 引擎的按钮在触屏模式下只认触摸。不冒泡：引擎在整个页面上的触摸处理需要真实的触点
+	const press = (node: HTMLElement) => node.dispatchEvent(lib.config.touchscreen ? new Event("touchend") : new MouseEvent("click"));
+	const openTab: (tab: string) => void = ui.click.menuTab;
+	const close = () => {
+		if (!container.classList.contains("hidden")) connect ? ui.click.connectMenu() : ui.click.configMenu();
+	};
+	container.classList.add("ng-full");
+
+	const title = element("h1", { className: "ng-title ng-settings-title", textContent: connect ? "房间设置" : "设置" });
+	const closeButton = element("button", { type: "button", className: "ng-btn small ng-settings-close", textContent: "关闭", onclick: close });
+	const search = element("input", { type: "search", className: "ng-settings-search", placeholder: "搜索设置", autocomplete: "off", spellcheck: false });
+	const found = element("div", { className: "ng-settings-found", hidden: true });
+	menu.append(title, search, closeButton, found);
+
+	// 引擎在圆按钮里写“启”“设”两个字，看不出是做什么的
+	const label = () => (startButton.dataset.label = startButton.textContent === "设" ? "应用设置" : connect ? "创建房间" : "开始游戏");
+	label();
+	new MutationObserver(label).observe(startButton, { childList: true, characterData: true, subtree: true });
+
+	// ── 搜索 ──
+	let rows: Row[] | null = null;
+	const collect = (): Row[] => {
+		const names = [...menu.querySelectorAll<HTMLElement>(".menu-tab > div")].map(tab => tab.textContent ?? ""), result: Row[] = [];
+		// 前面几页是“分类 → 一条条设置”的结构；武将、卡牌等页面不是
+		for (const [i, page] of pages.slice(0, connect ? 1 : 2).entries())
+			for (const nav of page.querySelectorAll<any>(".left.pane > .menubutton")) {
+				if (!nav.link) nav._initLink?.();
+				for (const node of nav.link?.querySelectorAll(".config") ?? []) {
+					const name = plain(node._link?.config?.name);
+					if (name) result.push({ name, group: plain(nav.innerHTML), tab: names[i], node, nav });
+				}
+			}
+		return result;
+	};
+	const jump = ({ tab, nav, node }: Row) => {
+		found.hidden = true;
+		openTab(tab);
+		if (!nav.classList.contains("active")) press(nav);
+		const page = node.parentElement as any;
+		if (node.classList.contains("auto-hide") && !page.classList.contains("expanded")) page.morenodes?._onclick.call(page.morenodes, "expand");
+		// 收在“自动发动”“双将禁配”里的：展开它所在的那一组
+		if (node.style.display === "none") {
+			let head = node.previousElementSibling as HTMLElement | null;
+			while (head && !head.classList.contains("more")) head = head.previousElementSibling as HTMLElement | null;
+			if (head) press(head);
+		}
+		for (const old of menu.querySelectorAll(".ng-found")) old.classList.remove("ng-found");
+		node.classList.add("ng-found");
+		node.scrollIntoView({ block: "center" });
+	};
+	const refresh = () => {
+		const words = search.value.trim().toLowerCase();
+		found.hidden = !words;
+		if (!words) return;
+		rows ??= collect();
+		const matches = rows.filter(row => `${row.name} ${row.group}`.toLowerCase().includes(words)).slice(0, 40);
+		found.replaceChildren(...(matches.length ? matches.map(row => element("button", { type: "button", onclick: () => jump(row) }, row.name, element("small", { textContent: `${row.tab} · ${row.group}` }))) : [element("p", { textContent: "没有找到这个设置" })]));
+	};
+	search.addEventListener("input", refresh);
+	search.addEventListener("focus", refresh);
+	// 不让游戏的快捷键抢走输入
+	search.addEventListener("keydown", event => {
+		event.stopPropagation();
+		if (event.key === "Enter") (found.querySelector("button") as HTMLElement | null)?.click();
+		if (event.key === "Escape") search.value ? ((search.value = ""), refresh()) : close();
+	});
+	menu.addEventListener("pointerdown", event => {
+		if (!found.contains(event.target as Node) && event.target !== search) found.hidden = true;
+	});
+	document.addEventListener("keydown", event => {
+		if (event.key === "Escape" && ui.window?.contains(container)) close();
+	});
+	if (connect) return;
+
+	// ── 右上角的按钮 ──
+	document.getElementById("noname-settings-button")?.remove();
+	const button = element("button", { type: "button", id: "noname-settings-button", title: "设置", onclick: () => (container.classList.contains("hidden") ? ui.click.config() : close()) });
+	button.innerHTML = `${GEAR}<span>设置</span>`;
+	button.setAttribute("aria-label", "设置");
+	ui.window.append(button);
+	ui.window.classList.add("ng-has-settings");
+
+	const tab = [...menu.querySelectorAll<HTMLElement>(".menu-tab > div")].findIndex(node => node.textContent === ACCOUNT_TAB);
+	if (tab >= 0) accountPage(pages[tab], { game, lib, close, findAvatar: () => (rows ??= collect()).find(row => row.name === "联机头像"), jump });
+}
+
+// ── 账号页 ──
+interface AccountTools {
+	game: any;
+	lib: any;
+	close: () => void;
+	findAvatar: () => Row | undefined;
+	jump: (row: Row) => void;
+}
+async function request(path: string, body?: unknown): Promise<any> {
+	const response = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Noname": "1" }, body: JSON.stringify(body) }).catch(() => null);
+	if (!response) throw new Error("连不上服务器，请检查网络");
+	const data = await response.json().catch(() => ({}));
+	if (!response.ok) throw new Error(data.error ?? "服务器没有响应");
+	return data;
+}
+
+function accountPage(page: HTMLElement, { game, lib, findAvatar, jump }: AccountTools): void {
+	page.classList.add("ng-account");
+	const field = (text: string, props: Partial<HTMLInputElement>) => {
+		const input = element("input", props);
+		input.addEventListener("keydown", event => event.stopPropagation());
+		return { input, node: element("label", { className: "ng-field" }, text, input) };
+	};
+	const say = (node: HTMLElement, text: string, good = false) => ((node.textContent = text), node.classList.toggle("good", good));
+
+	const who = element("p", { className: "ng-account-name", textContent: "正在读取……" }), links = element("div", { className: "ng-actions" });
+	const nickname = field("昵称（联机时别人看到的名字）", { value: lib.config.connect_nickname ?? "", maxLength: 12 }), nameNote = element("div", { className: "ng-error" });
+	const nameForm = element("form", { className: "ng-panel" }, element("h2", { className: "ng-title", textContent: "玩家信息" }), nickname.node, nameNote);
+	const avatar = element("button", { type: "button", className: "ng-btn small", textContent: "换头像", onclick: () => {
+		const row = findAvatar();
+		if (row) jump(row);
+	} });
+	nameForm.append(element("div", { className: "ng-actions" }, avatar, element("button", { className: "ng-btn small primary", textContent: "保存昵称" })));
+	nameForm.onsubmit = event => {
+		event.preventDefault();
+		const name = nickname.input.value.trim();
+		if (!name) return say(nameNote, "昵称不能为空");
+		game.saveConfig("connect_nickname", name);
+		game.saveConfig("connect_nickname", name, "connect");
+		if (game.onlinehall) game.send("server", "changeAvatar", name, lib.config.connect_avatar);
+		say(nameNote, "已保存", true);
+	};
+
+	const current = field("原来的密码", { type: "password", autocomplete: "current-password", required: true });
+	const next = field("新密码（6 位以上）", { type: "password", autocomplete: "new-password", required: true, minLength: 6, maxLength: 100 });
+	const again = field("再输一次新密码", { type: "password", autocomplete: "new-password", required: true });
+	const passwordNote = element("div", { className: "ng-error" });
+	const passwordForm = element("form", { className: "ng-panel" }, element("h2", { className: "ng-title", textContent: "修改密码" }), current.node, next.node, again.node, passwordNote, element("div", { className: "ng-actions" }, element("button", { className: "ng-btn small primary", textContent: "修改密码" })));
+	passwordForm.onsubmit = async event => {
+		event.preventDefault();
+		if (next.input.value !== again.input.value) return void say(passwordNote, "两次输入的新密码不一样");
+		try {
+			await request("/account/password", { current: current.input.value, next: next.input.value });
+			passwordForm.reset();
+			say(passwordNote, "已修改，其他设备需要重新登录", true);
+		} catch (error) {
+			say(passwordNote, (error as Error).message);
+		}
+	};
+
+	links.append(element("button", { type: "button", className: "ng-btn small", textContent: "退出登录", onclick: async () => {
+		if (!confirm("退出登录？设置已经存在账号里，下次登录会自动载入。")) return;
+		try {
+			await request("/account/logout", {});
+			location.href = "/login";
+		} catch (error) {
+			alert((error as Error).message);
+		}
+	} }));
+	request("/account/whoami").then(
+		({ name, role }) => {
+			who.textContent = `账号：${name}${role === "admin" ? "（管理员）" : ""}`;
+			if (role === "admin") links.prepend(element("button", { type: "button", className: "ng-btn small primary", textContent: "管理后台", onclick: () => (location.href = "/admin") }));
+		},
+		error => (who.textContent = error.message)
+	);
+	page.replaceChildren(element("div", { className: "ng-account-body" }, element("section", { className: "ng-panel" }, who, element("p", { textContent: "昵称、头像、背景和各项设置都存在账号里，换一台设备登录会自动载入。" }), links), nameForm, passwordForm));
+}

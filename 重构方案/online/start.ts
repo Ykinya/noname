@@ -129,6 +129,8 @@ async function start(): Promise<boolean> {
 	if (safe) for (const name of [...old, ...extensions]) store.put(false, `extension_${name}_enable`);
 	store.put([...new Set([...old, ...extensions])], "extensions");
 
+	// 直接进大厅的玩家：开房时不弹新手向导，它会挡住房间。可以在“其它”里重新打开
+	if (account?.autoLobby) defaults.new_tutorial = true;
 	for (const [key, value] of Object.entries(defaults)) if ((await wait(store.get(key))) === undefined) store.put(value, key);
 
 	const lobby = account?.lobbyUrl || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${lobbyPath}`;

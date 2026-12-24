@@ -88,7 +88,8 @@ export function createFilesServer({ root, mediaRoot = root, extensions = [], lob
 				if (req.headers["if-none-match"]?.includes(etag.slice(1, -1))) return send(304, undefined, headers);
 				return send(200, script, { ...headers, "Content-Type": "text/javascript; charset=utf-8" });
 			}
-			if (url.pathname === "/online/theme.css") return send(200, fs.readFileSync(path.join(pages, "theme.css")), { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-cache" });
+			const css = /^\/online\/(theme|settings)\.css$/.exec(url.pathname);
+			if (css) return send(200, fs.readFileSync(path.join(pages, css[1] + ".css")), { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-cache" });
 			if (url.pathname === "/start") return send(200, startPage, { "Content-Type": "text/html; charset=utf-8" });
 			if (url.pathname === "/healthz") {
 				const ok = fs.existsSync(path.join(root, "noname.js"));

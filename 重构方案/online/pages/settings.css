@@ -1,0 +1,632 @@
+/* 全屏设置界面。引擎、主题和十周年 UI 都给菜单写过样式，这里一律从 #window 起头，保证压得住 */
+
+/* ── 右上角按钮 ── */
+#noname-settings-button {
+	position: absolute;
+	top: 8px;
+	right: max(8px, env(safe-area-inset-right));
+	z-index: 32;
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	box-sizing: border-box;
+	height: 40px;
+	padding: 0 12px 0 9px;
+	border: 1px solid var(--ng-gold);
+	border-radius: 4px;
+	background: linear-gradient(180deg, #6d4826, #432a15 55%, #352010);
+	box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.5);
+	color: var(--ng-gold-light);
+	font: 19px/1 var(--ng-font);
+	letter-spacing: 0.06em;
+	text-shadow: 0 1px 2px #000;
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+#noname-settings-button:hover {
+	filter: brightness(1.2);
+}
+#noname-settings-button:active {
+	filter: brightness(0.85);
+}
+#noname-settings-button:focus-visible {
+	outline: 2px solid var(--ng-gold-light);
+	outline-offset: 2px;
+}
+/* 原来的“选项”由它代替；右边的工具条给它让位 */
+#window.ng-has-settings #system1 > div:first-child {
+	display: none;
+}
+#window.ng-has-settings #system2 {
+	margin-right: calc(92px + env(safe-area-inset-right));
+}
+@media (max-width: 600px), (max-height: 480px) {
+	#noname-settings-button {
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		justify-content: center;
+	}
+	#noname-settings-button span {
+		display: none;
+	}
+	#window.ng-has-settings #system2 {
+		margin-right: calc(54px + env(safe-area-inset-right));
+	}
+}
+
+/* ── 外框 ── */
+#window .ng-full {
+	z-index: 40;
+	transition: opacity 0.15s;
+}
+#window .popup-container {
+	z-index: 41;
+}
+#window .ng-full:not(.hidden) {
+	background: rgba(0, 0, 0, 0.6);
+}
+#window .ng-full > .menu.main.menu.main {
+	inset: 0 !important;
+	display: grid;
+	grid-template: "title tabs search close" 60px "body body body body" minmax(0, 1fr) / auto minmax(0, 1fr) 220px auto;
+	align-items: center;
+	gap: 0 14px;
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0 max(14px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px, env(safe-area-inset-left));
+	border: 0;
+	border-radius: 0;
+	background: radial-gradient(90% 60% at 50% 0, #4a2c17, transparent 70%), repeating-linear-gradient(45deg, rgba(211, 173, 104, 0.025) 0 2px, transparent 2px 9px), var(--ng-ink);
+	box-shadow: none;
+	color: var(--ng-paper);
+	font: 16px/1.5 var(--ng-text);
+	text-shadow: none;
+	transform-origin: 100% 0;
+	transition: transform 0.18s, opacity 0.18s;
+	backdrop-filter: none;
+}
+#window .ng-full.hidden > .menu.main.menu.main {
+	transform: scale(0.97);
+}
+#window .ng-settings-title {
+	grid-area: title;
+	font-size: 28px;
+	white-space: nowrap;
+}
+#window .ng-settings-search {
+	grid-area: search;
+	box-sizing: border-box;
+	width: 100%;
+	height: 38px;
+	padding: 0 12px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.45);
+	color: var(--ng-paper);
+	font: 16px var(--ng-text);
+	user-select: text;
+	-webkit-user-select: text;
+}
+#window .ng-settings-search:focus {
+	border-color: var(--ng-gold-light);
+	outline: none;
+}
+#window .ng-settings-close {
+	grid-area: close;
+}
+#window .ng-settings-found {
+	position: absolute;
+	top: 56px;
+	right: max(14px, env(safe-area-inset-right));
+	z-index: 5;
+	width: min(420px, calc(100% - 28px));
+	max-height: calc(100% - 76px);
+	overflow-y: auto;
+	border: 1px solid var(--ng-gold);
+	border-radius: 4px;
+	background: var(--ng-ink);
+	box-shadow: 0 10px 40px #000;
+}
+#window .ng-settings-found > button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	width: 100%;
+	min-height: 46px;
+	padding: 6px 14px;
+	border: 0;
+	border-bottom: 1px solid rgba(125, 90, 43, 0.4);
+	background: none;
+	color: var(--ng-paper);
+	font: 16px/1.4 var(--ng-text);
+	text-align: left;
+	cursor: pointer;
+}
+#window .ng-settings-found > button:is(:hover, :focus-visible) {
+	background: rgba(211, 173, 104, 0.18);
+	outline: none;
+}
+#window .ng-settings-found small {
+	color: var(--ng-muted);
+	white-space: nowrap;
+}
+#window .ng-settings-found p {
+	margin: 0;
+	padding: 16px;
+	color: var(--ng-muted);
+}
+
+/* ── 标签 ── */
+#window .ng-full > .menu.main > .menu-tab {
+	grid-area: tabs;
+	display: flex;
+	left: 0;
+	top: 0;
+	align-self: end;
+	width: 100%;
+	height: 48px;
+	padding: 0;
+	border: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+#window .ng-full > .menu.main > .menu-tab-bar {
+	display: none;
+}
+#window .ng-full > .menu.main > .menu-tab > div,
+#window .ng-full > .menu.main > .menu-tab > div:not(.active):not(*:hover) {
+	left: 0;
+	flex: none;
+	width: auto;
+	height: 48px;
+	margin: 0;
+	padding: 0 18px;
+	background: none;
+	color: var(--ng-muted);
+	font: 21px/48px var(--ng-font);
+	cursor: pointer;
+}
+#window .ng-full > .menu.main > .menu-tab > div:hover {
+	color: var(--ng-paper);
+}
+#window .ng-full > .menu.main > .menu-tab > div.active {
+	color: var(--ng-gold-light);
+	background: linear-gradient(0deg, rgba(156, 47, 32, 0.55), transparent);
+	box-shadow: inset 0 -3px var(--ng-red);
+}
+
+/* ── 内容 ── */
+#window .ng-full > .menu.main > .menu-content {
+	grid-area: body;
+	align-self: stretch;
+	width: 100%;
+	height: auto;
+	border-top: 1px solid var(--ng-gold-dark);
+	font: 16px/1.5 var(--ng-text);
+	text-shadow: none;
+}
+#window .ng-full .menu-content > div {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+#window .ng-full .menu-content > div > .pane {
+	top: 0;
+	height: 100%;
+	overflow: hidden auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--ng-gold-dark) transparent;
+}
+#window .ng-full .menu-content > div > .left.pane {
+	left: 0;
+	box-sizing: border-box;
+	width: 190px;
+	padding: 10px 12px 20px 0;
+	border-right: 1px solid rgba(125, 90, 43, 0.55);
+}
+#window .ng-full .menu-content > div > .right.pane {
+	left: 190px;
+	width: calc(100% - 190px);
+}
+#window .ng-full .left.pane > div {
+	top: 0;
+	box-sizing: border-box;
+	width: 100%;
+	height: auto;
+	min-height: 44px;
+	margin: 0 0 4px;
+	padding: 8px 12px;
+	overflow: hidden;
+	border-left: 3px solid transparent;
+	border-radius: 2px;
+	background: none !important;
+	box-shadow: none !important;
+	color: var(--ng-muted);
+	font: 19px/28px var(--ng-font);
+	font-family: var(--ng-font) !important;
+	text-align: left;
+	text-overflow: ellipsis;
+}
+#window .ng-full .left.pane > div:not(.active):hover {
+	background: rgba(211, 173, 104, 0.12) !important;
+	color: var(--ng-paper);
+}
+#window .ng-full .left.pane > div.active {
+	border-left-color: var(--ng-gold);
+	background: linear-gradient(90deg, var(--ng-red), rgba(156, 47, 32, 0.15)) !important;
+	color: var(--ng-gold-light);
+}
+#window .ng-full .left.pane > .lefttext {
+	min-height: 40px;
+	margin-left: 0;
+	color: var(--ng-gold);
+	font-size: 17px;
+	line-height: 24px;
+}
+#window .ng-full .left.pane > div img {
+	max-height: 28px !important;
+	margin: 0 !important;
+}
+
+/* 一条条的设置 */
+#window .ng-full .right.pane > div {
+	position: relative;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 12px 4px 90px 18px;
+}
+#window .ng-full .menu-content > div:not(.ng-account) > .right.pane > div:not(.menu-buttons):has(> .config) {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+	align-items: start;
+	align-content: start;
+	gap: 8px 14px;
+}
+#window .ng-full .right.pane > div:has(> .config) > :not(.config),
+#window .ng-full .right.pane > div > .config.more {
+	grid-column: 1 / -1;
+}
+/* 武将、卡牌页：设置在上，图片在下面挨着排 */
+#window .ng-full .right.pane > div.menu-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	gap: 10px;
+	width: 100% !important;
+	margin: 0;
+	padding: 12px 4px 90px 18px !important;
+}
+#window .ng-full .right.pane > div.menu-buttons > :is(.button, .card) {
+	position: relative;
+	flex: none;
+	margin: 0;
+}
+#window .ng-full .right.pane > div.menu-buttons > .config.config,
+#window .ng-full .right.pane > div.menu-buttons > :not(.config, .button, .card) {
+	flex: 1 1 100%;
+}
+#window .ng-full .right.pane > div button:not(.ng-btn) {
+	min-height: 40px;
+	padding: 6px 18px;
+	border: 1px solid var(--ng-gold);
+	border-radius: 4px;
+	background: linear-gradient(180deg, #6d4826, #432a15 55%, #352010);
+	color: var(--ng-gold-light);
+	font: 17px var(--ng-font);
+	cursor: pointer;
+}
+#window .ng-full .right.pane .config.config {
+	left: 0 !important;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	box-sizing: border-box;
+	width: 100% !important;
+	height: auto;
+	min-height: 48px;
+	margin: 0 !important;
+	padding: 8px 12px;
+	border: 1px solid rgba(125, 90, 43, 0.45);
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.26);
+	color: var(--ng-paper);
+	line-height: 1.45;
+	text-align: left !important;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	opacity: 1;
+	transition: none;
+}
+#window .ng-full .right.pane .config.indent {
+	margin-left: 0;
+}
+#window .ng-full .right.pane .config.config.hidden,
+#window .ng-full .right.pane .config.config[style*="display: none"],
+#window .ng-full .right.pane > div:not(.expanded) > .config.auto-hide {
+	display: none;
+}
+#window .ng-full .right.pane .config.config.ng-found {
+	border-color: var(--ng-gold-light);
+	background: rgba(156, 47, 32, 0.45);
+}
+#window .ng-full .config.switcher > div {
+	position: relative;
+	right: 0;
+	flex: 0 1 auto;
+	min-width: 60px;
+	height: auto;
+	margin: 0 0 0 auto;
+	padding: 5px 26px 5px 12px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 3px;
+	background: linear-gradient(180deg, #57391f, #382312);
+	color: var(--ng-gold-light);
+	text-align: center;
+}
+#window .ng-full .config.switcher > div::after {
+	content: "";
+	position: absolute;
+	right: 10px;
+	top: calc(50% - 5px);
+	width: 6px;
+	height: 6px;
+	border: solid var(--ng-gold);
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+#window .ng-full .config.switcher > div[contenteditable] {
+	min-width: 110px !important;
+	padding-right: 12px;
+	background: rgba(0, 0, 0, 0.45);
+	color: var(--ng-paper);
+}
+#window .ng-full .config.switcher > div[contenteditable]::after {
+	content: none;
+}
+#window .ng-full .config.switcher.on > div {
+	border-color: var(--ng-gold-light);
+}
+#window .ng-full .config.config.toggle > div {
+	position: relative;
+	right: 0;
+	flex: none;
+	box-sizing: border-box;
+	width: 58px;
+	height: 30px;
+	margin: 0 0 0 auto;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 4px;
+	background: #1d130c;
+	box-shadow: inset 0 1px 4px #000;
+}
+#window .ng-full .config.config.toggle > div::before {
+	content: none;
+}
+#window .ng-full .config.config.toggle > div > div {
+	visibility: visible;
+	left: 2px;
+	top: 2px;
+	width: 24px;
+	height: 24px;
+	border-radius: 3px;
+	background: linear-gradient(180deg, #a58d62, #64502f);
+	box-shadow: 0 1px 3px #000;
+	transition: left 0.12s;
+}
+#window .ng-full .config.config.toggle.on > div {
+	border-color: var(--ng-gold);
+	background: linear-gradient(180deg, var(--ng-jade-dark), var(--ng-jade));
+}
+#window .ng-full .config.config.toggle.on > div > div {
+	left: 30px;
+	background: linear-gradient(180deg, var(--ng-gold-light), var(--ng-gold));
+}
+#window .ng-full .right.pane .config.more {
+	min-height: 44px;
+	border-color: transparent;
+	background: rgba(211, 173, 104, 0.12);
+	color: var(--ng-gold-light);
+	font: 19px var(--ng-font);
+	cursor: pointer;
+}
+#window .ng-full .right.pane .config.pointerspan {
+	color: var(--ng-gold);
+	cursor: pointer;
+}
+#window .ng-full .config select,
+#window .ng-full .right.pane select,
+#window .ng-full .right.pane input:not([type="checkbox"], [type="radio"], [type="file"], [type="search"]) {
+	min-height: 36px;
+	border: 1px solid var(--ng-gold-dark);
+	border-radius: 3px;
+	background: var(--ng-ink);
+	color: var(--ng-paper);
+	font-size: 16px;
+}
+
+/* 开始 / 应用：引擎原来是写着“启”字的圆按钮 */
+#window .ng-full > .menu.main .menu-content div.menubutton.round {
+	left: auto;
+	top: auto;
+	right: 14px;
+	bottom: 14px;
+	z-index: 3;
+	box-sizing: border-box;
+	width: auto;
+	height: 52px;
+	padding: 0 30px;
+	border: 2px solid var(--ng-gold);
+	border-radius: 4px;
+	background: linear-gradient(180deg, #c04a34, var(--ng-red) 50%, var(--ng-red-dark));
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+	font-size: 0;
+	line-height: 48px;
+}
+#window .ng-full .menubutton.round::before {
+	content: attr(data-label);
+	color: var(--ng-gold-light);
+	font: 23px/48px var(--ng-font);
+	letter-spacing: 0.08em;
+	text-shadow: 0 1px 2px #000;
+}
+#window .ng-full > .menu.main .menubutton.round.glowing {
+	box-shadow: 0 0 0 3px rgba(244, 220, 164, 0.5), 0 0 18px var(--ng-gold) !important;
+}
+
+/* ── 下拉框 ── */
+#window .popup-container > .menu:not(.main) {
+	max-height: calc(100% - 20px);
+	max-width: calc(100% - 20px);
+	border: 1px solid var(--ng-gold);
+	border-radius: 4px;
+	background: var(--ng-ink);
+	box-shadow: 0 10px 40px #000;
+	color: var(--ng-paper);
+	font: 16px/1.5 var(--ng-text);
+	text-shadow: none;
+	overflow: hidden auto;
+}
+#window .popup-container > .menu:not(.visual, .main) > div {
+	min-height: 26px;
+	padding: 9px 20px;
+	background-image: none;
+}
+#window .popup-container > .menu:not(.visual, .main) > div:hover {
+	background: var(--ng-red);
+	color: var(--ng-gold-light);
+}
+
+/* ── 账号页 ── */
+#window .ng-account {
+	text-align: left;
+	overflow-y: auto;
+}
+#window .ng-account-body {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+	align-items: start;
+	gap: 16px;
+	max-width: 1080px;
+	margin: 0 auto;
+	padding: 18px 4px 30px;
+}
+#window .ng-account-body > .ng-panel {
+	display: grid;
+	gap: 14px;
+	padding: 20px;
+}
+#window .ng-account-body .ng-title {
+	font-size: 22px;
+}
+#window .ng-account-body p {
+	margin: 0;
+	color: var(--ng-muted);
+}
+#window .ng-account-body .ng-account-name {
+	color: var(--ng-gold-light);
+	font: 24px var(--ng-font);
+}
+#window .ng-account-body input {
+	user-select: text;
+	-webkit-user-select: text;
+}
+#window .ng-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 10px;
+}
+#window .ng-error.good {
+	color: #a5dcb6;
+}
+
+/* ── 横着拿的手机：省高度 ── */
+@media (max-height: 480px) {
+	#window .ng-full > .menu.main.menu.main {
+		grid-template-rows: 54px minmax(0, 1fr);
+		grid-template-columns: auto minmax(0, 1fr) 150px auto;
+	}
+	#window .ng-settings-title {
+		font-size: 22px;
+	}
+	#window .ng-full > .menu.main > .menu-tab,
+	#window .ng-full > .menu.main > .menu-tab > div,
+	#window .ng-full > .menu.main > .menu-tab > div:not(.active):not(*:hover) {
+		height: 52px;
+		padding: 0 14px;
+		font-size: 20px;
+		line-height: 52px;
+	}
+	#window .ng-full > .menu.main > .menu-tab {
+		padding: 0;
+	}
+	#window .ng-settings-found {
+		top: 52px;
+		max-height: calc(100% - 58px);
+	}
+	#window .ng-full .menu-content > div > .left.pane {
+		width: 150px;
+		padding-top: 6px;
+	}
+	#window .ng-full .menu-content > div > .right.pane {
+		left: 150px;
+		width: calc(100% - 150px);
+	}
+	#window .ng-full .menu-content > div:not(.ng-account) > .right.pane > div:not(.menu-buttons):has(> .config) {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+	}
+}
+/* ── 竖着拿的手机：标签另起一行 ── */
+@media (orientation: portrait) and (pointer: coarse) {
+	/* 游戏页在手机上按 980 宽排版再整体缩小，竖屏时字只剩四成大，所以放大回来 */
+	#window .ng-full,
+	#window .popup-container {
+		zoom: 2.2;
+	}
+	#window .popup-container > .menu:not(.main) {
+		left: 50% !important;
+		top: 50% !important;
+		transform: translate(-50%, -50%);
+	}
+	#noname-settings-button {
+		zoom: 2;
+	}
+}
+@media (max-width: 700px) and (min-height: 481px), (orientation: portrait) and (pointer: coarse) {
+	#window .ng-full > .menu.main.menu.main {
+		grid-template: "title search close" 56px "tabs tabs tabs" 46px "body body body" minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+		gap: 0 10px;
+		padding-top: env(safe-area-inset-top);
+	}
+	#window .ng-settings-title {
+		font-size: 23px;
+	}
+	#window .ng-full > .menu.main > .menu-tab > div,
+	#window .ng-full > .menu.main > .menu-tab > div:not(.active):not(*:hover) {
+		height: 46px;
+		padding: 0 13px;
+		font-size: 19px;
+		line-height: 46px;
+	}
+	#window .ng-full .menu-content > div > .left.pane {
+		width: 100px;
+		padding-right: 6px;
+	}
+	#window .ng-full .menu-content > div > .right.pane {
+		left: 100px;
+		width: calc(100% - 100px);
+	}
+	#window .ng-full .left.pane > div {
+		padding: 8px 6px;
+		font-size: 17px;
+	}
+	#window .ng-full .right.pane > div {
+		padding-left: 10px;
+	}
+}
