@@ -72,6 +72,15 @@ export const patches = {
         };
         lib.node.torespondtimeout[slot] = setTimeout(expire, time + 5e3);`,
 		],
+		// E22 房主自己也在回答时（几个人同时被问无懈），别人的回答不写到房主的询问上，否则会盖掉房主刚做的选择
+		[
+			`    _status.event.result = result;
+    _status.event.resultOL = lib.node.torespond;`,
+			`    if (typeof proceed != "function" || _status.event.name == "_wuxie" || !_status.event.isMine?.()) {
+      _status.event.result = result;
+    }
+    _status.event.resultOL = lib.node.torespond;`,
+		],
 	],
 	"noname/library/index.js": [
 		// E11 回到房间：房主没回来时先等着；轮到自己当房主时沿用原来的房间设置
@@ -326,6 +335,13 @@ const choicePatches = {
 /** 可有可无的功能，每个文件各自独立：对不上就用原文件，不影响断线恢复 */
 export const optionalPatches = {
 	...choicePatches,
+	"card/standard.js": [
+		// E23 问无懈时，别人的回答可能在房主的询问弹出之前、或房主刚回答完时送到。原来只在房主停下来等的时候才记，漏记后整局会一直等下去
+		[`            return () => {
+              if (get.event().name === "_wuxie" && _status.paused`, `            return () => {
+              event.resultOL ??= _status.event.resultOL;
+              if (get.event().name === "_wuxie" && _status.paused`],
+	],
 	"noname/init/polyfill.js": [
 		// E20 本体没有配图的武将，用同一个人的另一张图
 		["import \"../../noname.js\";\n", "import \"../../noname.js\";\nimport { standIn } from \"/online/portraits.js\";\n"],
@@ -334,6 +350,15 @@ export const optionalPatches = {
 	"noname/library/element/content.js": [
 		// E19 手气卡：联机发完起始手牌，每位玩家都可以换
 		[`import { ai } from "../../ai/index.js";\n`, `import { ai } from "../../ai/index.js";\nimport { luckyDraw } from "/online/house.js";\n`],
+		// E21 检查时就已经回答了的（扩展替玩家按了确定），不再停下来等：按钮已经收起，等下去怎么点都没反应
+		...["        ", "          "].map(tab => [`\n${tab}const ok = game.check();
+${tab}const cardinfo = get.info(get.card()) || {};
+${tab}const skillinfo = get.info(event.skill) || {};
+${tab}if (!ok || !lib.config.auto_confirm || cardinfo?.manualConfirm || skillinfo?.manualConfirm) {`, `\n${tab}const answer = event.result;
+${tab}const ok = game.check();
+${tab}const cardinfo = get.info(get.card()) || {};
+${tab}const skillinfo = get.info(event.skill) || {};
+${tab}if (event.result === answer && (!ok || !lib.config.auto_confirm || cardinfo?.manualConfirm || skillinfo?.manualConfirm)) {`]),
 		[`    event.changeCard = get.config("change_card");\n`, `    if (_status.connectMode) {
       await Promise.all(waitings);
       await luckyDraw(event, { game, get });

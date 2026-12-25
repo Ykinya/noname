@@ -23,18 +23,6 @@ export function onCardGhostEffectClick(bool) {
  */
 export function onAutoSelectClick(bool) {
 	game.saveConfig("extension_十周年UI_autoSelect", bool);
-	game.saveConfig("auto_confirm", !bool);
-	lib.config.auto_confirm = !bool;
-}
-
-/**
- * 自动选择更新处理
- */
-export function onAutoSelectUpdate() {
-	if (lib.config.extension_十周年UI_autoSelect !== false) {
-		game.saveConfig("auto_confirm", false);
-		lib.config.auto_confirm = false;
-	}
 }
 
 /**

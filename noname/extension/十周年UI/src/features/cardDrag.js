@@ -29,6 +29,8 @@ let aimed = null;
 const inHand = card => !!card?.parentNode && (card.parentNode === ui.handcards1 || card.parentNode === ui.handcards2);
 const zoom = () => game.documentZoom || 1;
 const myTurnToPick = event => !!event?.isMine?.() && !!event.filterCard && !_status.auto && !_status.video && ui.arena.classList.contains("selecting");
+/** 引擎还在等我回答这个询问。不能看 event.result：联机时别人的回答也会写在上面 */
+const waiting = event => !!event && _status.event === event && !!_status.paused;
 /** @returns {[number, number]} */
 const range = select => get.select(select);
 
@@ -114,12 +116,12 @@ function play(x, y) {
 		if (!player.classList.contains("selectable")) return void game.check();
 		click("target", player);
 	}
-	if (_status.event !== event || event.result) return; // 已经自动确定了
+	if (!waiting(event)) return; // 已经自动确定了
 	let ok = game.check();
 	const left = () => [...game.players, ...game.dead].filter(p => p.classList.contains("selectable") && !p.classList.contains("selected"));
 	if (!ok && needsTarget && !player && left().length === 1 && ui.selected.targets.length + 1 >= range(event.selectTarget)[0]) {
 		click("target", left()[0]);
-		if (_status.event !== event || event.result) return;
+		if (!waiting(event)) return;
 		ok = game.check();
 	}
 	if (!ok) return;
@@ -185,7 +187,7 @@ function onMove(e) {
 function finish(e) {
 	if (!drag) return;
 	const { card, mode, event, usable, picked, armed, scroll } = drag, moved = mode !== "wait";
-	const same = _status.event === event && !event?.result;
+	const same = waiting(event);
 	if (moved) {
 		_status.mousedown = false;
 		if (e?.type === "pointerup") swallowClick();
@@ -213,7 +215,7 @@ function finish(e) {
 		if (ui.handcards1Container) ui.handcards1Container.scrollLeft = scroll;
 	}
 	// 用出去了：等它从松手的地方飞走，再把剩下的牌排好
-	const used = mode === "lift" && !(_status.event === event && !event?.result);
+	const used = mode === "lift" && !waiting(event);
 	setTimeout(() => window.decadeUI?.layout?.updateHand?.(), used ? 400 : 0);
 }
 

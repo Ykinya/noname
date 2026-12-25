@@ -30,6 +30,9 @@ npm ci --prefix "D:\claude-work\重构方案\online"
 | 联机 19 种玩法的候选武将数和手气卡，每次一种（名单见文件开头）；最后一项是选将数量 | `node tests/online/modes.mjs identity 截图目录 50` | 40 秒 |
 | 单机各模式的选将数量，每次一种 | `node tests/visual/choices.mjs identity 50 截图目录` | 20 秒 |
 | 牌桌操作：拖牌、装备按钮、技能详情、结算框，六套皮肤（`desktop` `wide` `phone`） | `node tests/visual/table.mjs on desktop 截图目录` | 35 秒 |
+| 单机的无懈可击、闪：“自动选择”“自动确认”各种开关下都不卡住（四种开关写成 `11` `10` `01` `00`，后面是皮肤和 `desktop` `phone`） | `node tests/visual/wuxie.mjs 11 on desktop 截图目录` | 40 秒 |
+| 联机的无懈可击：两人同时被问、先后抵消、同时回答 | `node tests/online/wuxie.mjs 11 截图目录` | 45 秒 |
+| 玩家改过的设置：全部改一遍，重新打开、换设备后逐项对比 | `node tests/online/habits.mjs` | 35 秒 |
 | 代码缓存：不重复下载、更新后换新、装不上时照常 | `node tests/online/cache.mjs` | 25 秒 |
 | 设置界面（`desktop` `phone` `portrait`） | `node tests/visual/settings.mjs phone 截图目录` | 15 秒 |
 | 六套皮肤的按钮：点得到、不重叠、够大 | `node tests/visual/buttons.mjs on phone 截图目录` | 20 秒 |

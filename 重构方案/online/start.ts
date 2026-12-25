@@ -189,6 +189,8 @@ async function start(): Promise<boolean> {
 	if (account) defaults.new_tutorial = true;
 	// 点开武将时直接看技能，简介在旁边一页
 	defaults.show_charactercardMode ??= "skill";
+	// 没动过“自动确认”的，保持选好以后再点一次确定；自己打开过的就一直开着
+	defaults.auto_confirm ??= false;
 	for (const [key, value] of Object.entries(defaults)) if ((await wait(store.get(key))) === undefined) store.put(value, key);
 
 	const lobby = account?.lobbyUrl || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${lobbyPath}`;

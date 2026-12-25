@@ -4,7 +4,7 @@
  * @module config/definitions/card
  */
 import { createCollapseTitle, createCollapseEnd, getAllCardSkinPresets } from "../utils.js";
-import { onCardGhostEffectClick, onAutoSelectClick, onAutoSelectUpdate, onHandTipHeightBlur, onHandTipHeightUpdate, onCardScaleBlur, onCardScaleUpdate, onDiscardScaleBlur, onDiscardScaleUpdate, onHandFoldMinBlur, onHandFoldMinUpdate, onCardPrettifyClick, onCardkmhClick, onCardkmhUpdate, onChupaizhishiUpdate, onCardAlternateNameClick } from "../handlers/card-handlers.js";
+import { onCardGhostEffectClick, onAutoSelectClick, onHandTipHeightBlur, onHandTipHeightUpdate, onCardScaleBlur, onCardScaleUpdate, onDiscardScaleBlur, onDiscardScaleUpdate, onHandFoldMinBlur, onHandFoldMinUpdate, onCardPrettifyClick, onCardkmhClick, onCardkmhUpdate, onChupaizhishiUpdate, onCardAlternateNameClick } from "../handlers/card-handlers.js";
 
 /**
  * 卡牌相关折叠标题
@@ -29,10 +29,9 @@ export const cardGhostEffect = {
  */
 export const autoSelect = {
 	name: "自动选择",
-	intro: "开启后会关闭自动确认，自动选择单个合法目标和手牌，重启生效",
+	intro: "开启后，只有一个合法目标时自动选他，需要响应时自动选好能用的牌；用不用仍由你点确定",
 	init: true,
 	onclick: onAutoSelectClick,
-	update: onAutoSelectUpdate,
 };
 
 /**

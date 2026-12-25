@@ -178,6 +178,20 @@ const performAutoSelectCard = () => {
 };
 
 /**
+ * 刷新界面，但不触发引擎的“自动确认”：牌和目标是程序替玩家选的，用不用要由玩家决定。
+ * 而且这时引擎往往还没停下来等玩家（chooseToUse 先检查、再暂停），抢先确认会让它之后一直等下去，怎么点都没反应
+ */
+const checkWithoutConfirm = () => {
+	const before = _status.touchnocheck;
+	_status.touchnocheck = true;
+	try {
+		game.check();
+	} finally {
+		_status.touchnocheck = before;
+	}
+};
+
+/**
  * 初始化自动选择模块
  */
 export function setupAutoSelect() {
@@ -223,7 +237,7 @@ export function setupAutoSelect() {
 
 		const changed = performAutoSelectCard() || performAutoSelectTarget();
 		if (changed) {
-			game.check();
+			checkWithoutConfirm();
 			if (!event.forced && !event.fakeforce && ui.confirm?.str === "o") {
 				ui.create.confirm("oc");
 			}
